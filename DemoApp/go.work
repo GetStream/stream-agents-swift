@@ -1,0 +1,8 @@
+// Lets go run ./configure and go run ./backend work from DemoApp. CI checks each module on
+// its own, with GOWORK=off.
+go 1.25.0
+
+use (
+	./backend
+	./configure
+)

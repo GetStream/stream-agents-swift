@@ -195,6 +195,32 @@ Pass `approval:` to have the person allow each call before it runs. See [Client-
 
 The app only does what a device may: the agent's config, minting user tokens and moving a guest's history onto an account are your backend's, through a server SDK or the Stream CLI. The [demo app](DemoApp) shows both halves: `configure/` writes its agent and `backend/` signs the user's token.
 
+## Run the demo app
+
+[Juno](DemoApp) is a complete assistant built on these modules, and its agent runs on Stream's hosted router. You need the [Stream CLI](https://getstream.io/cli/docs/install/), Go 1.25 or newer and Xcode 26 or newer.
+
+1. Pick or create the Stream app the agent runs in, and write its API key and secret to `DemoApp/.env`, which git ignores:
+
+   ```bash
+   cd DemoApp
+   getstream init              # pick or create a Stream app
+   getstream agents credit     # shows the organization's balance, then claims $5 of trial credit
+   getstream env --target web  # writes STREAM_API_KEY and STREAM_API_SECRET to .env
+   ```
+
+2. Store the agent in that app, then leave the demo's backend running. The app asks the backend for its user's Stream token:
+
+   ```bash
+   set -a; source .env; set +a
+   go run ./configure
+   go run ./backend   # listens on :8098
+   ```
+
+3. Put the `STREAM_API_KEY` from `.env` in `Assistant.streamAPIKey`, in `DemoApp/SwiftAssistant/Assistant.swift`.
+4. Open `StreamAgents.xcworkspace` and run the `SwiftAssistant` scheme on a simulator. On a device, put your Mac's address on the network in `Assistant.backendURL`.
+
+What the app shows, connecting Gmail and Linear, interactive UI and running against a local router are in [DemoApp/README.md](DemoApp/README.md).
+
 ## Development
 
 Open `StreamAgents.xcworkspace`. It holds the package, with its tests in the `StreamAgents` scheme, and the demo app, the `SwiftAssistant` scheme. Run the tests on an iOS Simulator from the repository root:

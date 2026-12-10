@@ -23,27 +23,23 @@ SwiftAssistant/      the phone half: SwiftUI over StreamAgentsCore and StreamAge
 
 ## Run it
 
-The agent runs on the router, which is in [GetStream/Agents](https://github.com/GetStream/Agents).
-Start it and its Postgres and Redis from the root of a checkout of that repository, with
-`ROUTER_AUTH_MODE=proxy` in its `.env` so it trusts the customer and user ids the phone sends. Not
-`noauth`, which takes every caller for the backend: the phone's user would never join its own
-chat channel. In proxy mode the router starts without `ROUTER_DEV_KEK`, but connectors need it, so
-make one if `.env` has none, and only once: running it again leaves the secrets already stored
-unreadable.
-
-```bash
-git clone https://github.com/GetStream/Agents && cd Agents
-grep -q '^ROUTER_DEV_KEK=.' .env || echo "ROUTER_DEV_KEK=$(openssl rand -hex 32)" >> .env
-docker compose up --build
-```
-
-Store the agent, from this directory. This is the [Go SDK](https://github.com/GetStream/agents-go)
-doing what a phone is not allowed to do:
+The agent runs on Stream's hosted router. You need the
+[Stream CLI](https://getstream.io/cli/docs/install/), Go 1.25 or newer and Xcode 26 or newer. From this
+directory, pick or create the Stream app the agent runs in, and write its API key and secret to
+`.env`. Git ignores `.env` and the `.stream/` that `getstream init` writes.
 
 ```bash
 cd DemoApp
-STREAM_ACCELERATION_URL=http://localhost:8080 \
-STREAM_ACCELERATION_CUSTOMER_ID=examples \
+getstream init              # pick or create a Stream app
+getstream agents credit     # shows the organization's balance, then claims $5 of trial credit
+getstream env --target web  # writes STREAM_API_KEY and STREAM_API_SECRET to .env
+```
+
+Store the agent in that app. This is the [Go SDK](https://github.com/GetStream/agents-go) doing
+what a phone is not allowed to do, and it reads the key and secret from the environment:
+
+```bash
+set -a; source .env; set +a
 go run ./configure
 ```
 
@@ -51,37 +47,77 @@ go run ./configure
 which `agent.yaml` has no field for: the first shows a step for the phone's own tools on a reply,
 and the second adds `vision`, which looks through the phone's camera on a call. It leaves the
 agent answering in Markdown, until the app's settings choose [interactive UI](#interactive-ui).
+Run it again whenever `agent.yaml` or `instructions.md` changes.
 
-A config belongs to one customer, and `Assistant.customerID` in `SwiftAssistant/Assistant.swift`
-has to match the one you store it under. The app is told which agent it talks to
-(`Assistant.agentName`, the name in `agent.yaml`) rather than looking it up, because reading the
-configs is server-side only.
+The app is told which agent it talks to (`Assistant.agentName`, the name in `agent.yaml`) rather
+than looking it up, because reading the configs is server-side only.
 
-Leave the backend running. It signs the Stream token the phone is its user with, does what only
-a server may with the person's Gmail connection: send a mail through it, and changes what the
-agent is told when the app's settings choose how it answers. It takes the secret of the Stream
-app the router runs in.
+Leave the backend running, with the same key and secret in its environment. It signs the Stream
+token the phone is its user with, does what only a server may with the person's Gmail
+connection: send a mail through it, and changes what the agent is told when the app's settings
+choose how it answers.
 
 ```bash
-STREAM_API_SECRET=<the router's STREAM_API_SECRET> \
-STREAM_ACCELERATION_URL=http://localhost:8080 \
-STREAM_ACCELERATION_CUSTOMER_ID=examples \
 go run ./backend
 ```
 
-It listens on `:8098`.
+It listens on `:8098`. The simulator reaches it on the Mac's `localhost`; on a device, put the
+Mac's address on the network in `Assistant.backendURL`.
 
-Put the `STREAM_API_KEY` the router runs with in `Assistant.streamAPIKey`, in
+Put the app's `STREAM_API_KEY`, from `.env`, in `Assistant.streamAPIKey`, in
 `SwiftAssistant/Assistant.swift`, then open `StreamAgents.xcworkspace` at the root of this
-repository in Xcode 26 or newer and run the `SwiftAssistant` scheme on a simulator. The app takes
-its views from the repository's own package: `StreamAgentsUI`, with its renderers of A2UI and
-OpenUI, `StreamAgentsA2UI` and `StreamAgentsOpenUI`, so a change to the SDK shows in the app at
-once.
+repository and run the `SwiftAssistant` scheme on a simulator. The app takes its views from the
+repository's own package: `StreamAgentsUI`, with its renderers of A2UI and OpenUI,
+`StreamAgentsA2UI` and `StreamAgentsOpenUI`, so a change to the SDK shows in the app at once.
 
-The router needs `GOOGLE_API_KEY` for the agent's model, and `DEEPGRAM_API_KEY` and
+The hosted router runs the agent's model, its voice and web search on the organization's credit,
+so there are no provider keys to set.
+
+### Against a local router
+
+To try the app on a router change that is not deployed yet, run the router from a checkout of
+[GetStream/Agents](https://github.com/GetStream/Agents) with `ROUTER_AUTH_MODE=proxy` in its
+`.env`, so it trusts the customer and user ids the phone sends. Not `noauth`, which takes every
+caller for the backend: the phone's user would never join its own chat channel. Connectors need
+`ROUTER_DEV_KEK`, so make one if `.env` has none, and only once: running it again leaves the
+secrets already stored unreadable.
+
+```bash
+git clone https://github.com/GetStream/Agents && cd Agents
+grep -q '^ROUTER_DEV_KEK=.' .env || echo "ROUTER_DEV_KEK=$(openssl rand -hex 32)" >> .env
+docker compose up --build
+```
+
+Then, in a shell without the hosted app's `.env` loaded:
+
+```bash
+cd DemoApp
+STREAM_ACCELERATION_URL=http://localhost:8080 STREAM_ACCELERATION_CUSTOMER_ID=examples \
+  go run ./configure
+STREAM_API_SECRET=<the router's STREAM_API_SECRET> \
+STREAM_ACCELERATION_URL=http://localhost:8080 STREAM_ACCELERATION_CUSTOMER_ID=examples \
+  go run ./backend
+```
+
+In `Assistant.agents`, make the client with
+`StreamAgents(url: URL(string: "http://localhost:8080")!, customerID: "examples", apiKey: streamAPIKey)`,
+and put the `STREAM_API_KEY` the router runs with in `Assistant.streamAPIKey`. On a device, use
+the Mac's address there too.
+
+A local router needs `GOOGLE_API_KEY` for the agent's model, and `DEEPGRAM_API_KEY` and
 `INWORLD_API_KEY` for a call. Web search needs one of `EXA_API_KEY`, `TAVILY_API_KEY` or
 `PERPLEXITY_API_KEY`; without one the agent is never offered the tool, and only the router's
-log says so.
+log says so. Gmail and Linear need `ROUTER_CONNECTORS_ENABLED=true`, `ROUTER_DEV_KEK` and
+`ROUTER_PUBLIC_URL=http://localhost:8080` (restart the router after a change). Linear needs
+nothing more, since its MCP server registers the router's client by itself. Gmail needs a Google
+OAuth client of your own: in a Google Cloud project, enable `gmail.googleapis.com` and
+`gmailmcp.googleapis.com`, and enroll the project in the
+[Workspace Developer Preview](https://developers.google.com/workspace/preview), which the Gmail
+MCP server is part of. Set up the consent screen with the `gmail.readonly` and `gmail.compose`
+scopes, then create a client of type Web application, marked for an AI-powered agent, with
+`http://localhost:8080/v1/agents/connectors/oauth/callback` as an authorized redirect URI. Set it
+as the app's own with `PUT /v1/agents/connectors/gmail/oauth-client`. Without one, the agent says
+Gmail cannot be connected here.
 
 ## Gmail and Linear
 
@@ -112,24 +148,13 @@ Google's Gmail MCP server searches, reads, labels and drafts, but cannot send, s
 through the router's proxy for the same connection. Asked to send before Gmail is connected, it
 tells the agent to call a Gmail tool first, which asks for the sign-in.
 
-To try the sign-in again, delete the person's connection in the Volt dashboard, under Library ›
-Connectors › Connections, or with `DELETE /v1/agents/connections/{id}`.
+To try the sign-in again, delete the person's connection, from this directory:
+`getstream agents connections delete linear --user juno-owner`.
 
-What it takes, once, besides the router's `ROUTER_CONNECTORS_ENABLED=true`, `ROUTER_DEV_KEK`
-and `ROUTER_PUBLIC_URL=http://localhost:8080` in the `.env` of your GetStream/Agents checkout (restart the router after
-a change), and `go run ./configure` again, which binds both:
-
-- Linear needs nothing more, since its MCP server registers the router's client by itself
-  (dynamic client registration).
-- Gmail needs a Google OAuth client. In a Google Cloud project, enable
-  `gmail.googleapis.com` and `gmailmcp.googleapis.com`, and enroll the project in the
-  [Workspace Developer Preview](https://developers.google.com/workspace/preview), which the
-  Gmail MCP server is part of. Set up the consent screen with the `gmail.readonly` and
-  `gmail.compose` scopes, then create a client of type Web application, marked for an
-  AI-powered agent, with `http://localhost:8080/v1/agents/connectors/oauth/callback` as an
-  authorized redirect URI. Set it as the app's own with
-  `PUT /v1/agents/connectors/gmail/oauth-client`. Without one, the agent says Gmail cannot be
-  connected here.
+On the hosted router both sign in with no setup, and `go run ./configure` binds both. To show
+your app's name on Google's consent screen instead of Stream's, set your own OAuth client, as
+[Sign-in and OAuth clients](https://getstream.io/agents/docs/connectors/sign-in/) says. A local
+router takes more, under [Against a local router](#against-a-local-router).
 
 ## What the app shows
 
@@ -255,5 +280,5 @@ also the app's own views (`TripComponents.swift`). Tapping a free table asks to 
   begins a fresh one.
 - A conversation from before this has no `return_url`, so its sign-ins go back to the dashboard
   and the sheet never comes back. Start a new chat.
-- **Memory across conversations** needs `MEM0_API_KEY` on the router and a `memory` on the
-  session, which `SessionOptions` has no field for.
+- **Memory across conversations.** The app opens its sessions without `SessionOptions.memory`,
+  so Juno recalls nothing from one conversation in the next.

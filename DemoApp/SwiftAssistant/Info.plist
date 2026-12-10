@@ -30,7 +30,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>So you can show Juno what you are looking at.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To reach the acceleration router running on your Mac.</string>
+	<string>To reach the demo backend running on your Mac.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>So Juno can answer questions about where you are.</string>
 	<key>NSMicrophoneUsageDescription</key>
