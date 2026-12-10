@@ -1,0 +1,68 @@
+name: Contract drift
+# The router and its spec live in GetStream/Agents, and Contract/ is the copy of them this
+# repository is built against (Scripts/sync-contract.sh). A router change never runs this
+# repository's CI, so this checks every day whether the SDK still matches GetStream/Agents' main:
+# whether the client must be regenerated, and whether the session socket writes a frame or the
+# spec documents a value the SDK has no name for. A red run is answered with a pull request that
+# syncs Contract/, regenerates the client and names what is new (DEVELOPMENT.md).
+on:
+  schedule:
+    - cron: '17 6 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'GetStream/Agents branch, tag or commit to check against'
+        default: 'main'
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.6"
+
+      - name: Sync Contract/ from GetStream/Agents
+        run: Scripts/sync-contract.sh "${{ inputs.ref || 'main' }}"
+
+      - name: What changed
+        run: git diff --stat -- Contract/
+
+      - name: The client is up to date with the router's spec
+        run: uv run Scripts/generate.py --check
+
+  wire:
+    # See ci.yml about this runner.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '27.0'
+
+      - name: Sync Contract/ from GetStream/Agents
+        run: Scripts/sync-contract.sh "${{ inputs.ref || 'main' }}"
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/spm
+          key: swiftpm-${{ runner.os }}-xcode27-${{ hashFiles('Package.swift', 'StreamAgents.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: swiftpm-${{ runner.os }}-xcode27-
+
+      # Only the tests that read Contract/: WireTests (every frame sessionws.go writes has a
+      # name in AgentEvent.Kind) and PostureTests (the client reaches only what the spec opens
+      # to a device).
+      - name: The SDK names every frame the router writes
+        timeout-minutes: 30
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c "import json, sys; devices = json.load(sys.stdin)['devices']; print(next(d['udid'] for runtime, found in devices.items() if 'iOS' in runtime for d in found if d['name'].startswith('iPhone')))")
+          xcodebuild test -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination "platform=iOS Simulator,id=$device" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO -disable-concurrent-destination-testing -collect-test-diagnostics never \
+            -only-testing:StreamAgentsTests/WireTests -only-testing:StreamAgentsTests/PostureTests

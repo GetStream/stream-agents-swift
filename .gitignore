@@ -7,8 +7,9 @@
 # Xcode
 #
 # gitignore contributors: remember to update Global/Xcode.gitignore, Objective-C.gitignore & Swift.gitignore
+# The package's own resolution is not a promise to apps; the demo app's is committed.
 Package.resolved
-!StreamChat.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+!StreamAgents.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
 ## Build generated
 build/
@@ -73,8 +74,6 @@ fastlane/performance
 fastlane/sonar
 fastlane/mint
 **/metrics/
-StreamChatCore.framework.coverage.txt
-StreamChatCoreTests.xctest.coverage.txt
 vendor/bundle/
 .bundle/
 .swiftpm
@@ -92,7 +91,6 @@ app-thinning.plist
 *.dmg
 *.pkg*
 *LinkMap.txt
-stream-chat-test-mock-server
 
 # gcloud
 google-cloud-sdk
@@ -109,5 +107,17 @@ Dependencies/
 .vscode
 buildServer.json
 
-# Claude
-.claude/
+# Claude: settings stay local, skills are shared
+.claude/*
+!.claude/skills/
+
+# The demo's Go halves, built with `go build`
+/DemoApp/backend/backend
+/DemoApp/configure/configure
+
+# The client generator's scratch directory (Scripts/generate.py)
+/.codegen/
+
+# Python (Scripts/)
+__pycache__/
+.pytest_cache/
