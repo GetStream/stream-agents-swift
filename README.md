@@ -7,11 +7,14 @@
   <a href="https://developer.apple.com/xcode/"><img src="https://img.shields.io/badge/Xcode-26%2B-blue" alt="Xcode 26+" /></a>
 </p>
 
+> [!NOTE]
+> This is the iOS SDK for Stream Agents. The Go backend that runs your agents, the server SDKs and the examples are in the main repo, [GetStream/Agents](https://github.com/GetStream/Agents).
+
 The official iOS SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat, voice and vision into a SwiftUI app: use the drop-in views, or build your own on the same state.
 
 ## Quick Links
 
-- [Quickstart](https://getstream.io/agents/docs/quickstart/?client=swift&server=go-golang): build an agent and connect an iOS app to it
+- Quickstarts: build an agent and connect an iOS app to it, with the backend in [Python](https://getstream.io/agents/docs/quickstart/?client=swift&server=python), [Go](https://getstream.io/agents/docs/quickstart/?client=swift&server=go-golang), [Node](https://getstream.io/agents/docs/quickstart/?client=swift&server=javascript), [Ruby](https://getstream.io/agents/docs/quickstart/?client=swift&server=ruby), [PHP](https://getstream.io/agents/docs/quickstart/?client=swift&server=php), [.NET](https://getstream.io/agents/docs/quickstart/?client=swift&server=dotnet-csharp) or [Rust](https://getstream.io/agents/docs/quickstart/?client=swift&server=rust)
 - [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=swift): a custom UI on `AgentSessionState` and `VoiceState`
 - [UI and theming](https://getstream.io/agents/docs/ui/?client=swift): `AIAppearance` and the component factories
@@ -65,9 +68,11 @@ Add the `Info.plist` usage descriptions for what your app uses:
 
 ## Quickstart
 
-### 1. Sign in and open a session
+### 1. Create the client, a session and a response
 
 Create `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a `UserTokenProvider` closure that fetches the token from your backend; it is asked again when the token expires.
+
+A session is one conversation with an agent, which you name by what it does rather than by its model. `responses.create` asks it something, and the answer streams in on the session's events:
 
 ```swift
 import StreamAgentsCore
@@ -82,13 +87,26 @@ func signIn() {
 func startSession() async throws -> AgentSession {
     try await agents.agent("my-agent").sessions.create()
 }
+
+// Without any UI: ask something and print the answer as it arrives
+@MainActor
+func ask() async throws {
+    let session = try await startSession()
+    let events = session.events() // take the stream before asking: it replays nothing
+    try await session.responses.create("Where is order 1042?")
+
+    for try await event in events {
+        if event.kind == .responseDelta { print(event.text, terminator: "") }
+        if event.kind == .responded { break }
+    }
+}
 ```
 
 The same user and token sign in to Stream Chat and Stream Video. If your app already has a `StreamVideo`, hand it over with `agents.use(streamVideo)`.
 
 ### 2. Show a chat screen
 
-`AgentSessionState` holds the conversation: messages streaming in, reasoning, tool calls. `AgentSessionView` shows it:
+`AgentSessionState` holds the conversation: messages streaming in, reasoning, tool calls. `AgentSessionView` shows it, and its composer calls `responses.create` for you:
 
 ```swift
 import StreamAgentsUI
