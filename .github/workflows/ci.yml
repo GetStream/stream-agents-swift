@@ -47,6 +47,42 @@ jobs:
       - name: generate.py tests
         run: uv run --no-project --with pytest --with pyyaml pytest -c /dev/null --rootdir=Scripts --confcutdir=Scripts Scripts/test_generate.py
 
+      # Stream Video is StreamAgentsVoice's dependency only under the package's Voice trait, so an
+      # app that takes every other product resolves without fetching it, its WebRTC binary or
+      # SwiftProtobuf. A dependency on it outside the trait would make every app fetch them
+      # again. The app reaches the package through a link named as the repository is, since a
+      # package depended on by path is named after its directory.
+      - name: An app without voice fetches no Stream Video
+        run: |
+          app="$RUNNER_TEMP/no-voice"
+          mkdir -p "$app/Sources/App"
+          ln -sfn "$GITHUB_WORKSPACE" "$RUNNER_TEMP/stream-agents-swift"
+          cat > "$app/Package.swift" <<EOF
+          // swift-tools-version:6.1
+          import PackageDescription
+          let package = Package(
+              name: "NoVoice",
+              platforms: [.iOS(.v15)],
+              dependencies: [.package(path: "$RUNNER_TEMP/stream-agents-swift")],
+              targets: [
+                  .target(name: "App", dependencies: [
+                      .product(name: "StreamAgentsCore", package: "stream-agents-swift"),
+                      .product(name: "StreamAgentsUI", package: "stream-agents-swift"),
+                      .product(name: "StreamAgentsA2UI", package: "stream-agents-swift"),
+                      .product(name: "StreamAgentsOpenUI", package: "stream-agents-swift"),
+                  ]),
+              ]
+          )
+          EOF
+          touch "$app/Sources/App/App.swift"
+          swift package --package-path "$app" resolve
+          grep -q '"stream-core-swift"' "$app/Package.resolved"
+          if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf)"' "$app/Package.resolved"; then
+            echo "An app without StreamAgentsVoice fetched Stream Video:"
+            grep '"identity"' "$app/Package.resolved"
+            exit 1
+          fi
+
       # Both builds resolve into one checkout directory, so the Stream SDKs and WebRTC are
       # fetched once a run. Each compiles into its own DerivedData: the demo app takes the
       # versions its Package.resolved pins, the package's tests those Package.swift allows, and

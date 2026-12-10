@@ -24,42 +24,44 @@ The official iOS SDK for [Stream Agents](https://getstream.io/agents/docs/). Bui
 
 ## Requirements
 
-iOS 15 or later (iOS only), Swift 6.0 and Xcode 26 or later.
+iOS 15 or later (iOS only), Swift 6.1 and Xcode 26 or later.
 
 ## Modules
 
-Add only the products your app needs. An app that only chats never compiles or links Stream Video and WebRTC.
+Add only the products your app needs. An app that only chats never downloads, compiles or links Stream Video and WebRTC: they come with the package's `Voice` trait, which only `StreamAgentsVoice` needs.
 
 | Module | What it provides | Depends on |
 | --- | --- | --- |
 | `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice and camera over Stream Video: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`. | `StreamAgentsCore`, `StreamVideo` |
+| `StreamAgentsVoice` | Real-time voice and camera over Stream Video: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamVideo` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
 ## Installation
 
-In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/GetStream/stream-agents-swift.git` and pick **Up to Next Major Version** from `0.9.0`. Or in `Package.swift`:
+In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/GetStream/stream-agents-swift.git` and pick **Up to Next Major Version** from `0.9.0`. For voice, open your project's **Package Dependencies** and turn on **Voice** in the package's **Traits** column. Or in `Package.swift`:
 
 ```swift
 platforms: [.iOS(.v15)],
 dependencies: [
     .package(url: "https://github.com/GetStream/stream-agents-swift.git", from: "0.9.0"),
+    // For real-time voice, with the Voice trait (your manifest needs swift-tools-version:6.1):
+    // .package(url: "https://github.com/GetStream/stream-agents-swift.git", from: "0.9.0", traits: ["Voice"]),
 ],
 targets: [
     .target(
         name: "MyApp",
         dependencies: [
             .product(name: "StreamAgentsUI", package: "stream-agents-swift"),
-            // Only for real-time voice
+            // Only for real-time voice, with the Voice trait on
             .product(name: "StreamAgentsVoice", package: "stream-agents-swift"),
         ]
     ),
 ]
 ```
 
-Stream Video comes with `StreamAgentsVoice`, so you don't add it yourself. Reading a conversation needs no Stream Chat SDK: `StreamAgentsCore` connects to Stream Chat itself.
+Stream Video comes with the `Voice` trait, so you don't add it yourself. Without the trait, `StreamAgentsVoice` fails to build and says so. Reading a conversation needs no Stream Chat SDK: `StreamAgentsCore` connects to Stream Chat itself.
 
 Add the `Info.plist` usage descriptions for what your app uses:
 
