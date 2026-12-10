@@ -17,10 +17,9 @@
 // A demo has nobody signed in, so it acts for whichever user the phone names. A real one
 // would act for the user its own sign-in vouched for.
 //
-//	STREAM_API_SECRET=<the secret of the Stream app the router runs in> \
-//	STREAM_ACCELERATION_URL=http://localhost:8080 \
-//	STREAM_ACCELERATION_CUSTOMER_ID=examples \
-//	go run ./backend
+// Run it from DemoApp, with the key and secret of the Stream app configure stored the agent in:
+//
+//	STREAM_API_KEY=<key> STREAM_API_SECRET=<secret> go run ./backend
 package main
 
 import (
@@ -80,7 +79,7 @@ func main() {
 func run(ctx context.Context, addr, dir string) error {
 	secret := os.Getenv("STREAM_API_SECRET")
 	if secret == "" {
-		return errors.New("STREAM_API_SECRET is needed: the secret of the Stream app the router runs in")
+		return errors.New("STREAM_API_SECRET is needed: the secret of the Stream app the agent runs in")
 	}
 	agent, err := agents.New(agents.Options{Dir: dir})
 	if err != nil {

@@ -5,11 +5,10 @@
 // the agent this leaves behind. agent.yaml says what runs it and instructions.md what it is
 // told; the Go SDK reads both and syncs them in one request.
 //
-// Run it once, and again whenever the directory changes:
+// Run it from DemoApp once, and again whenever the directory changes, with the key and secret
+// of the Stream app the agent runs in (getstream env --target web writes them to .env):
 //
-//	STREAM_ACCELERATION_URL=http://localhost:8080 \
-//	STREAM_ACCELERATION_CUSTOMER_ID=examples \
-//	go run ./configure
+//	STREAM_API_KEY=<key> STREAM_API_SECRET=<secret> go run ./configure
 package main
 
 import (
@@ -68,7 +67,7 @@ func run(ctx context.Context, dir string) error {
 	}
 	fmt.Printf("visible    %v\n", visible)
 	fmt.Printf("skills     %v\n", skills)
-	fmt.Printf("\nnext       STREAM_API_SECRET=<the router's> go run ./backend\n")
-	fmt.Printf("           open StreamAgents.xcworkspace and run the SwiftAssistant scheme\n")
+	fmt.Printf("\nnext       go run ./backend, with the same STREAM_API_KEY and STREAM_API_SECRET\n")
+	fmt.Printf("           put STREAM_API_KEY in Assistant.streamAPIKey, then run the SwiftAssistant scheme\n")
 	return nil
 }

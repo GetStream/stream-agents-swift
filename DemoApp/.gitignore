@@ -1,0 +1,5 @@
+# The Stream app's credentials, which `getstream init` and `getstream env` write here.
+.env
+.stream/
+# What `go run ./configure` last synced to that app.
+.agent_sync

@@ -1,19 +1,16 @@
 import Foundation
 import StreamAgentsCore
 
-/// Where the router is, where the token backend is, and who this phone is.
+/// Which Stream app this is, where the token backend is, and who this phone is.
 ///
-/// There is no sign-in. The router runs in the mode where it trusts the customer and user ids
-/// it is given, `ROUTER_AUTH_MODE=proxy`, so these constants are the whole configuration. In
-/// front of a real deployment the router is reached by the key and the same token, and
-/// nothing else here would change.
+/// The agent runs on Stream's hosted router, which the app reaches with the Stream app's API
+/// key and a user token its backend signs. There is no sign-in: the backend signs a token for
+/// whichever user the phone names, so these constants are the whole configuration.
 enum Assistant {
-    /// The simulator reaches the Mac's localhost. On a device, put your Mac's address on the
-    /// network here, for example http://192.168.1.20:8080.
-    static let routerURL = URL(string: "http://localhost:8080")!
-
     /// This app's backend, `go run ./backend`. A phone holds no secret to sign a Stream token
     /// with and may not reach its person's Gmail connection on the router, so it asks this.
+    /// The simulator reaches the Mac's localhost. On a device, put your Mac's address on the
+    /// network here, for example http://192.168.1.20:8098.
     static let backendURL = URL(string: "http://localhost:8098")!
 
     /// The scheme the router sends a sign-in sheet back to, once the person has answered the
@@ -24,11 +21,8 @@ enum Assistant {
     /// Where the sign-ins a conversation asks for go back to, kept with its session.
     static let returnURL = URL(string: callbackScheme + ":/connected")!
 
-    /// The customer `go run ./configure` stored the agent under.
-    static let customerID = "examples"
-
-    /// The `STREAM_API_KEY` the router runs with, which the conversations' channels and calls
-    /// are in.
+    /// The `STREAM_API_KEY` of the Stream app `go run ./configure` stored the agent in, which
+    /// the conversations' channels and calls are in too.
     static let streamAPIKey = ""
 
     /// The agent `go run ./configure` stored, by the name in `agent.yaml`.
@@ -38,7 +32,7 @@ enum Assistant {
     static let user = User(id: "juno-owner", name: "Alex")
 
     static let agents: StreamAgents = {
-        let agents = StreamAgents(url: routerURL, customerID: customerID, apiKey: streamAPIKey)
+        let agents = StreamAgents(apiKey: streamAPIKey)
         // StreamCore's token provider: the same closure would connect `StreamVideo`.
         agents.setUser(user) { completion in
             Task {
