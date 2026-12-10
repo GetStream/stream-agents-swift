@@ -1,4 +1,4 @@
-// swift-tools-version:6.0
+// swift-tools-version:6.1
 import PackageDescription
 
 // The Stream Agents Swift SDK. An app adds this repository's URL, and each `X.Y.Z` tag of it is a
@@ -25,6 +25,13 @@ let package = Package(
         .library(name: "StreamAgentsA2UI", targets: ["StreamAgentsA2UI"]),
         .library(name: "StreamAgentsOpenUI", targets: ["StreamAgentsOpenUI"]),
     ],
+    // `Voice` is off by default, so an app that only writes never fetches Stream Video, its
+    // StreamWebRTC binary or SwiftProtobuf (about 200 MB), not only never links them. An app that
+    // takes `StreamAgentsVoice` turns it on: `traits: ["Voice"]` where it adds this package, or
+    // Voice in the Traits column of an Xcode project's package dependencies.
+    traits: [
+        .trait(name: "Voice", description: "StreamAgentsVoice, and the Stream Video it joins calls with."),
+    ],
     // StreamCore is what Chat and Video stand on: the generated client runs on its runtime, as
     // theirs does, and `User`, `RawJSON` and `UserToken` are its own. `AIAppearance` and the views
     // stand on its StreamCoreUI. Stream Chat is not a dependency: core reads a conversation's
@@ -46,7 +53,7 @@ let package = Package(
             name: "StreamAgentsVoice",
             dependencies: [
                 "StreamAgentsCore",
-                .product(name: "StreamVideo", package: "stream-video-swift"),
+                .product(name: "StreamVideo", package: "stream-video-swift", condition: .when(traits: ["Voice"])),
             ]
         ),
         .target(
@@ -69,7 +76,8 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         // One test target for every module: the voice and UI tests stand on the fake router and
-        // fixtures the core tests define.
+        // fixtures the core tests define. It builds with Voice on, which the demo project turns
+        // on for the workspace.
         .testTarget(
             name: "StreamAgentsTests",
             dependencies: ["StreamAgentsCore", "StreamAgentsVoice", "StreamAgentsUI", "StreamAgentsA2UI", "StreamAgentsOpenUI"]

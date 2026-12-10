@@ -332,6 +332,9 @@
 		B2000B01 /* XCLocalSwiftPackageReference "." */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = .;
+			traits = (
+				Voice,
+			);
 		};
 /* End XCLocalSwiftPackageReference section */
 

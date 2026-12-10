@@ -115,8 +115,11 @@ xcodebuild test -workspace StreamAgents.xcworkspace -scheme StreamAgents -destin
 ```
 
 The workspace is what makes the package's test target reachable beside the demo app's project: a
-project that only references the package locally cannot run its tests. Opening `Package.swift`
-on its own works too, with Xcode's `stream-agents-swift-Package` scheme.
+project that only references the package locally cannot run its tests. It also turns on the
+package's `Voice` trait, which `StreamAgentsVoice` and so the test target need: the demo
+project's reference to the package turns it on, and that holds for the whole workspace. Opened on
+its own, `Package.swift` builds with its default traits, so the products other than voice build
+there but the tests do not.
 
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` is needed whenever
 `xcode-select -p` points at `/Library/Developer/CommandLineTools`, which has no simulator.

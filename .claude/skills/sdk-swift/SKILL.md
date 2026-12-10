@@ -30,10 +30,16 @@ One package, published from this repository, with these products:
   (`AIVoiceGlowView`, `AIVoiceWaveView`). It depends on `StreamAgentsCore` and
   `stream-video-swift` (`StreamVideo` only), never on `StreamAgentsUI`, so only an app that
   takes it compiles and links Stream Video and its `StreamWebRTC` binary (an app taking only
-  `StreamAgentsUI` does not, checked by building that scheme alone on 2026-12-07). Every app
-  still resolves and downloads both, since
-  the package declares them (checked on 2026-12-07 with an app depending on it by path):
-  only a package of its own for voice, in a repository of its own, would spare that.
+  `StreamAgentsUI` does not, checked by building that scheme alone on 2026-12-07). Nor does it
+  download them: `StreamVideo` is voice's dependency only under the package's `Voice` trait,
+  which is off by default, so SwiftPM and Xcode fetch none of `stream-video-swift`,
+  `swift-protobuf` or StreamWebRTC for an app that leaves it off (checked on 2026-12-10 with
+  `swift package resolve` and `xcodebuild -resolvePackageDependencies`). An app on a call turns
+  it on (`traits: ["Voice"]`, or the Traits column of an Xcode project's package dependencies),
+  as the demo project's reference to the package does, which turns it on for the whole
+  workspace and so for the test target. Without it, `VoiceTrait.swift`'s `#error` says what is
+  missing beside `import StreamVideo` failing. CI resolves an app that takes every other
+  product and fails if Stream Video is fetched.
 - `StreamAgentsUI` (`Sources/StreamAgentsUI`, with the C Markdown parser in `StreamAgentsCMark`): the views, Stream Chat's AI components ported onto this
   SDK's own types; see [Views](#views). `StreamAgentsOpenUI` and `StreamAgentsA2UI` beside it
   draw a reply's generated UI, one product per format.
@@ -752,4 +758,5 @@ Reject it if it:
 - adds a view to core, or a second package beside it;
 - imports `StreamVideo` or `StreamWebRTC` into `StreamAgentsCore` or `StreamAgentsUI` rather
   than `StreamAgentsVoice`, or makes voice and the UI depend on each other;
+- makes any target depend on `stream-video-swift` other than under the `Voice` trait;
 - asserts that a method was called.
