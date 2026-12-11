@@ -17,5 +17,6 @@
 - The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance.
 - The composer follows the new design: one field with a shadow, the attachment button inside it at the start, and the dictation button beside the send button at the end. Once it's focused or holds text, the text gets a row of its own above the buttons. The stop button is filled like the send button.
 - `AgentSessionView` floats the composer and the suggestions over the end of the conversation, which scrolls on beneath them and fades out behind the composer, softly on iOS 26 and later.
+- `floatingComposer(content:)` floats a composer the same way over a screen of your own built around `MessageList`.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).

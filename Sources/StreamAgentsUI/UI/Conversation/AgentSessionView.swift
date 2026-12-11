@@ -75,7 +75,7 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
                         componentFactory.makeConnectingView(options: .init())
                     }
                 }
-                .modifier(FloatingBar(bar: composerBar))
+                .floatingComposer { composerBar }
             }
         }
         .background(bg.ignoresSafeArea())
@@ -94,24 +94,6 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
             }
 
             componentFactory.makeMessageComposer(options: .init(state: state))
-        }
-    }
-}
-
-// Floats the composer over the conversation, which scrolls on beneath it, while the list keeps
-// its last message clear of it. Where the system has it, the conversation blurs away softly
-// under the composer, as it does under a navigation bar.
-@available(iOS 15.0, macOS 12.0, *)
-private struct FloatingBar<Bar: View>: ViewModifier {
-    let bar: Bar
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            content
-                .safeAreaBar(edge: .bottom, spacing: 0) { bar }
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) { bar }
         }
     }
 }

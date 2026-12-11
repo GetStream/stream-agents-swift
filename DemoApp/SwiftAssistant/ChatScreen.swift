@@ -74,7 +74,7 @@ struct ChatScreen: View {
         .onAppear { chat.apply(brand) }
         .onChange(of: brand) { _, brand in chat.apply(brand) }
         .scrollDismissesKeyboard(.interactively)
-        .modifier(ComposerBar(bar: composerBar))
+        .floatingComposer { composerBar }
         .fullScreenCover(isPresented: $isVoiceShown) {
             if let session = state.session {
                 VoiceMode(chat: chat, session: session)
@@ -240,24 +240,6 @@ private final class DefaultMessageComposerFactory: MessageComposerFactory {
                 .contentShape(Circle())
         }
         .accessibilityLabel("Talk to Juno")
-    }
-}
-
-/// Floats the composer over the conversation, which scrolls on beneath it, while the list keeps
-/// the latest message clear of it. Where the system has it, the conversation blurs away under
-/// the composer as it does under the navigation bar, softly rather than at a hairline, so the
-/// composer does not read as a bar of its own.
-private struct ComposerBar<Bar: View>: ViewModifier {
-    let bar: Bar
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content
-                .safeAreaBar(edge: .bottom, spacing: 0) { bar }
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) { bar }
-        }
     }
 }
 
