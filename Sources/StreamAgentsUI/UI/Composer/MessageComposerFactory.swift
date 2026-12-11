@@ -11,11 +11,17 @@ import SwiftUI
 ///
 /// | Slot | Default |
 /// |------|---------|
-/// | Leading (left of the input field) | ``AddAttachmentsButton`` |
-/// | Input (the text field area) | ``MessageComposerInputView`` |
-/// | Input trailing (inside the field, while it is empty) | ``SpeechToTextButton`` |
-/// | Trailing (right of the input field) | `EmptyView` |
+/// | Leading (at the start of the field) | ``AddAttachmentsButton`` |
+/// | Input (the field) | ``MessageComposerInputView`` |
+/// | Input trailing (in the field, after the text) | ``SpeechToTextButton`` |
+/// | Trailing (in the field, in the send button's place while there is nothing to send) | `EmptyView` |
 /// | Picker (attachment sheet) | `MessageComposerPickerView` |
+///
+/// ``MessageComposerInputView`` asks the factory for the views of the leading, input trailing
+/// and trailing slots, and draws them in the field: an input view of your own places them, or
+/// leaves them out. Their views are made again as the field moves between its one-row and
+/// two-row layouts, so they keep any state outside themselves, as ``SpeechToTextButton`` keeps
+/// its in the composer's ``SpeechHandler``.
 ///
 /// ## Creating a custom factory
 ///
@@ -47,7 +53,7 @@ import SwiftUI
 public protocol MessageComposerFactory {
     /// The view type returned by ``makeLeadingComposerView(options:)``.
     associatedtype LeadingComposerViewType: View
-    /// Returns the view rendered to the left of the input field.
+    /// Returns the view rendered at the start of the field, on the row of its buttons.
     ///
     /// The default implementation renders ``AddAttachmentsButton``.
     /// - Parameter options: The tap handler that opens the attachment picker.
@@ -55,17 +61,20 @@ public protocol MessageComposerFactory {
 
     /// The view type returned by ``makeTrailingComposerView(options:)``.
     associatedtype TrailingComposerViewType: View
-    /// Returns the view rendered to the right of the input field.
+    /// Returns the view rendered at the end of the field, in the send button's place, while
+    /// there is nothing to send and no response is generating. It gives way to the send button
+    /// once there is something to send, and to the stop button while a response is generating.
     ///
     /// The default implementation returns `EmptyView`. Override to add a custom action
-    /// button, a mode toggle, or any other control.
+    /// button, such as a way into voice mode. A filled circle in
+    /// `AIAppearance.colors.composerSendButtonBackground` matches the send button.
     /// - Parameter options: Reserved for future configuration; currently empty.
     func makeTrailingComposerView(options: MessageComposerTrailingViewOptions) -> TrailingComposerViewType
 
     /// The view type returned by ``makeComposerInputView(options:)``.
     associatedtype ComposerInputViewType: View
-    /// Returns the central input view that contains the text field, send button, and
-    /// optional speech-to-text control.
+    /// Returns the field: the text field, the send and stop buttons, and the views of the
+    /// leading, input trailing and trailing slots.
     ///
     /// The default implementation renders ``MessageComposerInputView``.
     /// Replace this to take full control of the text-entry surface, while keeping
@@ -75,9 +84,8 @@ public protocol MessageComposerFactory {
 
     /// The view type returned by ``makeComposerInputTrailingView(options:)``.
     associatedtype ComposerInputTrailingViewType: View
-    /// Returns the view rendered inside the text field, after the text, while the field
-    /// is empty and no response is generating. It gives way to the send button once there
-    /// is text, and to the stop button while a response is generating.
+    /// Returns the view rendered inside the field, after the text and before the send
+    /// button's place.
     ///
     /// The default implementation renders ``SpeechToTextButton``, which dictates into the
     /// field. Return `EmptyView` to leave dictation out.
@@ -108,14 +116,9 @@ public extension MessageComposerFactory {
 
     func makeComposerInputView(options: MessageComposerInputViewOptions) -> some View {
         MessageComposerInputView(
+            factory: self,
             composerState: options.composerState,
             speechHandler: options.speechHandler,
-            trailingView: makeComposerInputTrailingView(
-                options: .init(
-                    composerState: options.composerState,
-                    speechHandler: options.speechHandler
-                )
-            ),
             onMessageSend: options.onMessageSend,
             onStopGenerating: options.onStopGenerating
         )
@@ -166,14 +169,9 @@ public final class DefaultMessageComposerFactory: MessageComposerFactory {
 
     public func makeComposerInputView(options: MessageComposerInputViewOptions) -> some View {
         MessageComposerInputView(
+            factory: self,
             composerState: options.composerState,
             speechHandler: options.speechHandler,
-            trailingView: makeComposerInputTrailingView(
-                options: .init(
-                    composerState: options.composerState,
-                    speechHandler: options.speechHandler
-                )
-            ),
             placeholder: placeholder,
             onMessageSend: options.onMessageSend,
             onStopGenerating: options.onStopGenerating

@@ -15,34 +15,22 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     let onStopGenerating: (() -> Void)?
 
     @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: layout.spacingXs) {
-            viewFactory.makeLeadingComposerView(
-                options: .init(onTap: {
-                    composerState.sheetShown = true
-                })
+        viewFactory.makeComposerInputView(
+            options: .init(
+                composerState: composerState,
+                speechHandler: speechHandler,
+                onMessageSend: onMessageSend,
+                onStopGenerating: onStopGenerating
             )
-            // A smaller view sits level with the field's last line.
-            .frame(minHeight: layout.buttonVisualHeightLg)
-
-            viewFactory.makeComposerInputView(
-                options: .init(
-                    composerState: composerState,
-                    speechHandler: speechHandler,
-                    onMessageSend: onMessageSend,
-                    onStopGenerating: onStopGenerating
-                )
-            )
-            // Only the field: a view beside it, such as a filled button, keeps its own colors.
-            .foregroundStyle(Color(colors.composerText))
-
-            viewFactory.makeTrailingComposerView(options: .init())
-                .frame(minHeight: layout.buttonVisualHeightLg)
-        }
-        .padding(.horizontal, layout.spacingMd)
-        .padding(.vertical, layout.spacingXs)
+        )
+        // Only the field's text: a view in it, such as a filled button, keeps its own colors.
+        .foregroundStyle(Color(colors.composerText))
+        .padding(layout.spacingMd)
+        .background(fade)
         .sheet(isPresented: $composerState.sheetShown) {
             let picker = viewFactory.makeComposerPickerView(options: .init(composerState: composerState))
             if #available(iOS 16, *) {
@@ -64,5 +52,26 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
         // A stack would split its height evenly between the messages and the composer. Sized
         // first, the field grows to five lines, and gives lines back only on a short screen.
         .layoutPriority(1)
+    }
+
+    // Before iOS 26, what scrolls on beneath the field fades out behind it, down to the bottom of
+    // the screen. From iOS 26 the field is glass, which it shows through, and a floating composer
+    // has the system blur it away beneath (`floatingComposer(content:)`).
+    @ViewBuilder
+    private var fade: some View {
+        if #available(iOS 26, macOS 26, *) {
+            EmptyView()
+        } else {
+            let background = Color(tokenColors.backgroundCoreElevation1)
+            LinearGradient(
+                stops: [
+                    .init(color: background.opacity(0), location: 0),
+                    .init(color: background, location: 0.5)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(.container, edges: .bottom)
+        }
     }
 }

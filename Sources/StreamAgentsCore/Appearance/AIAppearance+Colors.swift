@@ -16,15 +16,16 @@ extension AIAppearance {
 
         // MARK: - Composer
 
+        /// The fill of the field before iOS 26. From iOS 26 the field is glass.
         public lazy var composerBackground: UIColor = colors.backgroundCoreElevation1
-        /// The outline of the text field and of the attachment button.
+        /// The outline of the field before iOS 26. From iOS 26 the field is glass.
         public lazy var composerBorder: UIColor = colors.buttonSecondaryBorder
         public lazy var composerText: UIColor = colors.inputTextDefault
         public lazy var composerPlaceholder: UIColor = colors.inputTextPlaceholder
-        /// The dictation and stop-generating buttons.
+        /// The dictation button.
         public lazy var composerIcon: UIColor = colors.buttonSecondaryText
-        public lazy var composerAttachmentButtonBackground: UIColor = colors.backgroundCoreElevation1
         public lazy var composerAttachmentButtonIcon: UIColor = colors.buttonSecondaryText
+        /// The filled circle of the send and stop-generating buttons.
         public lazy var composerSendButtonBackground: UIColor = colors.buttonPrimaryBackground
         public lazy var composerSendButtonIcon: UIColor = colors.buttonPrimaryTextOnAccent
         /// The chips of the selected chat option and of the message being edited.

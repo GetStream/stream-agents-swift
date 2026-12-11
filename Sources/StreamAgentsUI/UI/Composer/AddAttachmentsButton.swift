@@ -7,7 +7,8 @@ import SwiftUI
 
 /// The default leading button for ``MessageComposer``.
 ///
-/// Renders a circular `+` icon that, when tapped, opens the attachment picker sheet.
+/// Renders a `+` icon at the start of the field that, when tapped, opens the attachment picker
+/// sheet.
 /// The ``MessageComposerFactory/makeLeadingComposerView(options:)`` default implementation
 /// returns this view. Supply your own factory method to replace it.
 @available(iOS 15.0, macOS 12.0, *)
@@ -31,13 +32,7 @@ public struct AddAttachmentsButton: View {
                 .font(fonts.composerIcon)
                 .foregroundStyle(Color(colors.composerAttachmentButtonIcon))
                 .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
-                .padding(layout.buttonPaddingYLg)
-                .background(
-                    Circle()
-                        .fill(Color(colors.composerAttachmentButtonBackground))
-                        .elevation(light: layout.lightElevation1, dark: layout.darkElevation1)
-                )
-                .overlay(Circle().strokeBorder(Color(colors.composerBorder)))
+                .padding(layout.buttonPaddingYSm)
                 .contentShape(Circle())
         }
         .accessibilityLabel(L10n.Composer.addAttachments)

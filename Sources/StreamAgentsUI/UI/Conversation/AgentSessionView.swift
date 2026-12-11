@@ -8,8 +8,9 @@ import SwiftUI
 /// Drop-in text chat view backed by an ``AgentSessionState``.
 ///
 /// Orchestrates connection lifecycle (connecting, ready, offline banner, failed with retry),
-/// message list, quick-start suggestions, and the prompt composer. Customize any slot by
-/// conforming to ``AgentSessionComponentFactory``.
+/// message list, quick-start suggestions, and the prompt composer, which floats over the end of
+/// the message list as it scrolls on beneath. Customize any slot by conforming to
+/// ``AgentSessionComponentFactory``.
 @available(iOS 15.0, macOS 12.0, *)
 public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
     @ObservedObject public var state: AgentSessionState
@@ -74,20 +75,26 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
                         componentFactory.makeConnectingView(options: .init())
                     }
                 }
-
-                if !suggestions.isEmpty, !state.hasMessages {
-                    componentFactory.makeSuggestionsView(
-                        options: .init(suggestions: suggestions) { suggestion in
-                            state.createResponse(suggestion)
-                        }
-                    )
-                }
-
-                componentFactory.makeMessageComposer(options: .init(state: state))
+                .floatingComposer { composerBar }
             }
         }
         .background(bg.ignoresSafeArea())
         .environment(\.showToolCalls, showToolCalls)
+    }
+
+    // The suggestions and the composer, over the end of the conversation.
+    private var composerBar: some View {
+        VStack(spacing: 0) {
+            if !suggestions.isEmpty, !state.hasMessages {
+                componentFactory.makeSuggestionsView(
+                    options: .init(suggestions: suggestions) { suggestion in
+                        state.createResponse(suggestion)
+                    }
+                )
+            }
+
+            componentFactory.makeMessageComposer(options: .init(state: state))
+        }
     }
 }
 
