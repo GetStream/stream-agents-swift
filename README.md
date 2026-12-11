@@ -10,7 +10,76 @@
 > [!NOTE]
 > This is the iOS SDK for Stream Agents. The Go backend that runs your agents, the server SDKs and the examples are in the main repo, [GetStream/Agents](https://github.com/GetStream/Agents).
 
-The official iOS SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat, voice and vision into a SwiftUI app: use the drop-in views, or build your own on the same state.
+The official iOS SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat, real-time voice, camera vision, and interactive generative UI into a SwiftUI app — start with polished drop-in views, customize any layer, or build your own UI on the same state.
+
+## Why Stream Agents on iOS?
+
+- **Swap AI models and prompts without an App Store release.** Your app connects to a named agent (`agents.agent("my-agent")`) rather than a hardcoded provider SDK. Change LLMs, STT/TTS voice providers, prompts, or reasoning settings on the backend with zero client updates — and never ship provider API keys in your iOS binary.
+- **Polished, AI-native SwiftUI out of the box.** Drop-in views for streaming Markdown (tables and syntax-highlighted code blocks), collapsible live reasoning, tool-call status rows, human-in-the-loop approval cards, OAuth connector sign-in prompts, photo/file attachments, voice dictation, and Metal-backed voice visualizations (`VoiceGlow`, `VoiceWave`).
+- **Flexible at every layer.** Theme the built-in views with `AIAppearance`, replace individual slots via `AgentSessionComponentFactory`, `MessageComposerFactory`, and `VoiceViewFactory`, or build a completely custom UI on top of `AgentSessionState`, `VoiceState`, or raw `AsyncThrowingStream` events.
+- **Chat, real-time voice, and camera vision in one session.** Switch between typing and a live voice + camera call on the same `AgentSession` with one continuous transcript and shared tools.
+- **Streaming Generative UI (OpenUI & A2UI).** Let agents stream interactive native SwiftUI cards, charts, forms, and your own custom SwiftUI components directly into chat or voice, with incremental patches and actions that feed back into the conversation.
+- **On-device tools, approvals, and OAuth connectors.** Register local `async` Swift tools (`AgentTool`) for private on-device data (Calendar, Reminders, Location, local DBs) with built-in approval prompts, and handle third-party OAuth sign-in (`ASWebAuthenticationSession`) while tokens stay sealed on your backend.
+- **Production iOS resilience & lightweight footprint.** Automatic cursor-based WebSocket resumption across network drops and app backgrounding, full conversation history (query, search, pin, rename, fork, incognito, and pre-signup guest users), iOS 15+ support, and Swift 6 strict concurrency. Voice is an opt-in SwiftPM trait, so chat-only apps never download or link Stream Video / WebRTC (~200 MB) or the Stream Chat SDK.
+- **One agent across every platform.** Connect iOS, Android, React Native, and Web to the exact same agent definition without duplicating orchestration logic on each client.
+
+## UI Components
+
+Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with factories and `AIAppearance`:
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/chat.png" alt="Chat UI with live reasoning, Markdown tables, and syntax-highlighted code blocks" width="260" /><br />
+      <strong>Chat, Reasoning & Markdown</strong><br />
+      <sub>Streaming text, collapsible reasoning, tables, code blocks, dictation & attachments</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/tools.png" alt="On-device tool calls, OAuth connector sign-in card, and human-in-the-loop approval card" width="260" /><br />
+      <strong>Tools, Approvals & OAuth</strong><br />
+      <sub>Device tools, human-in-the-loop approval cards, and in-chat connector sign-in</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/voice.png" alt="Real-time VoiceView with Metal VoiceGlow visualization, live captions, and call controls" width="260" /><br />
+      <strong>Real-Time Voice & Vision</strong><br />
+      <sub>Metal-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions, tool activity & camera vision</sub>
+    </td>
+  </tr>
+</table>
+
+## Generative UI
+
+With `StreamAgentsOpenUI` and `StreamAgentsA2UI`, agents can reply with interactive native SwiftUI views instead of plain text — combining built-in components (charts, forms, tabs, callouts, follow-ups) with your own app-specific SwiftUI views:
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/genui-openui.png" alt="OpenUI generative UI card with native Swift Charts bar chart, callout, filter chips, and follow-up actions" width="280" /><br />
+      <strong>Built-in OpenUI Components</strong><br />
+      <sub>Charts, callouts, interactive forms, chips, and follow-up actions with zero custom view code</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/genui-custom.png" alt="Custom native SwiftUI components inside an OpenUI card: restaurant cards, availability gauge, and interactive table selector" width="280" /><br />
+      <strong>Custom Native SwiftUI Components</strong><br />
+      <sub>Mix your own branded views (<code>RestaurantCard</code>, <code>AvailabilityGauge</code>, <code>SeatSelector</code>) into agent replies</sub>
+    </td>
+  </tr>
+</table>
+
+Wire one or both renderers into `AgentSessionView` with `AIUIHost`:
+
+```swift
+import StreamAgentsOpenUI
+import StreamAgentsUI
+
+let ui = AIUIHost(components: MyCustomComponents.all) {
+    OpenUIRenderer()
+} send: { action in
+    state.createResponse(action.label, uiAction: action.json)
+}
+
+AgentSessionView(state: state, ui: ui)
+```
 
 ## Quick Links
 
@@ -207,13 +276,9 @@ tools:
 
 Pass `approval:` to have the person allow each call before it runs. See [Client-side tools](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=swift#client-side-tools).
 
-## What else is in the box
+### Client vs. backend responsibilities
 
-- **Custom UI at any depth.** Theme the views with `AIAppearance`, replace single slots with `AgentSessionComponentFactory`, `MessageComposerFactory` and `VoiceViewFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
-- **Conversation history.** Query, search, pin, rename and fork sessions, keep a guest's history before they sign up, and list the reminders an agent scheduled.
-- **Connections that recover.** A dropped session socket reconnects by itself and picks up after the last event it read, including after the app comes back from the background.
-
-The app only does what a device may: the agent's config, minting user tokens and moving a guest's history onto an account are your backend's, through a server SDK or the Stream CLI. The [demo app](DemoApp) shows both halves: `configure/` writes its agent and `backend/` signs the user's token.
+The app only does what a device may: configuring agents, switching models, minting user tokens, and moving a guest's history onto an account belong on your backend, through a server SDK or the Stream CLI. The [demo app](DemoApp) shows both halves: `configure/` writes its agent and `backend/` signs the user's token.
 
 ## Run the demo app
 
