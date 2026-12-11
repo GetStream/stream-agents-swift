@@ -20,9 +20,8 @@ struct SelectedAttachmentThumbnail: View {
     @State private var didFail = false
 
     @Environment(\.displayScale) private var displayScale
-    @Injected(\.aiAppearance.colors) private var colors
-    @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     /// The photo's width and height.
@@ -35,7 +34,7 @@ struct SelectedAttachmentThumbnail: View {
             // Inside the photo, so it stays the photo's size.
             .overlay(
                 RoundedRectangle(cornerRadius: layout.radiusLg)
-                    .strokeBorder(Color(colors.composerAttachmentBorder))
+                    .strokeBorder(Color(tokenColors.borderCoreOpacitySubtle))
             )
             .padding(layout.spacingXxs)
             .overlay(alignment: .topTrailing) {
@@ -57,14 +56,16 @@ struct SelectedAttachmentThumbnail: View {
             }
     }
     
-    // A filled circle with a ring that sets it off from the photo, and a cross.
+    // A filled circle with a ring that sets it off from the photo, and a cross. It inverts
+    // with the appearance: black on a light screen, white on a dark one.
     private var removeBadge: some View {
         images.composerRemove
-            .font(fonts.composerAttachmentRemoveIcon)
-            .foregroundStyle(Color(colors.composerAttachmentRemoveIcon))
+            // The design's cross is about 7 pt across, smaller than any icon size token.
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Color(tokenColors.textOnInverse))
             .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
-            .background(Circle().fill(Color(colors.composerAttachmentRemoveBackground)))
-            .overlay(Circle().strokeBorder(Color(colors.composerAttachmentRemoveBorder), lineWidth: layout.iconStrokeEmphasis))
+            .background(Circle().fill(Color(tokenColors.backgroundCoreInverse)))
+            .overlay(Circle().strokeBorder(Color(tokenColors.borderCoreOnInverse), lineWidth: layout.iconStrokeEmphasis))
     }
 
     private func loadImage() async -> UIImage? {

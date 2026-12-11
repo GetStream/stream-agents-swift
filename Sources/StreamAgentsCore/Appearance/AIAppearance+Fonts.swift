@@ -26,8 +26,6 @@ extension AIAppearance {
         public lazy var composerSendButtonIcon: Font = .system(size: layout.iconSizeMd, weight: .semibold)
         /// The chips of the selected chat option and of the message being edited.
         public lazy var composerChatOption: Font = fonts.footnoteBold
-        /// The cross on a picked photo's remove button.
-        public lazy var composerAttachmentRemoveIcon: Font = .system(size: 9, weight: .bold)
         public lazy var chatOptionTitle: Font = fonts.headline
         public lazy var chatOptionDescription: Font = fonts.subheadline
         public lazy var suggestion: Font = fonts.subheadline
