@@ -7,20 +7,19 @@
   <a href="https://developer.apple.com/xcode/"><img src="https://img.shields.io/badge/Xcode-26%2B-blue" alt="Xcode 26+" /></a>
 </p>
 
-> [!NOTE]
-> This is the iOS SDK for Stream Agents. The Go backend that runs your agents, the server SDKs and the examples are in the main repo, [GetStream/Agents](https://github.com/GetStream/Agents).
-
 The official iOS SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat, real-time voice, camera vision, and interactive generative UI into a SwiftUI app — start with polished drop-in views, customize any layer, or build your own UI on the same state.
+
+The Go backend that runs your agents, the server SDKs and the examples are in the main repo, [GetStream/Agents](https://github.com/GetStream/Agents).
 
 ## Why Stream Agents on iOS?
 
-- **Swap AI models and prompts without an App Store release.** Your app connects to a named agent (`agents.agent("my-agent")`) rather than a hardcoded provider SDK. Change LLMs, STT/TTS voice providers, prompts, or reasoning settings on the backend with zero client updates — and never ship provider API keys in your iOS binary.
+- **Swap AI models and prompts without an App Store release.** Your app connects to a named agent (`agents.agent("my-agent")`) rather than a hardcoded provider, allowing you to switch AI models easily.
 - **Polished, AI-native SwiftUI out of the box.** Drop-in views for streaming Markdown (tables and syntax-highlighted code blocks), collapsible live reasoning, tool-call status rows, human-in-the-loop approval cards, OAuth connector sign-in prompts, photo/file attachments, voice dictation, and Metal-backed voice visualizations (`VoiceGlow`, `VoiceWave`).
-- **Flexible at every layer.** Theme the built-in views with `AIAppearance`, replace individual slots via `AgentSessionComponentFactory`, `MessageComposerFactory`, and `VoiceViewFactory`, or build a completely custom UI on top of `AgentSessionState`, `VoiceState`, or raw `AsyncThrowingStream` events.
+- **Flexible at every layer.** Theme the built-in views with `AIAppearance`, and replace individual slots with View Factories. Or you can build a completely custom UI using our state layer.
 - **Chat, real-time voice, and camera vision in one session.** Switch between typing and a live voice + camera call on the same `AgentSession` with one continuous transcript and shared tools.
-- **Streaming Generative UI (OpenUI & A2UI).** Let agents stream interactive native SwiftUI cards, charts, forms, and your own custom SwiftUI components directly into chat or voice, with incremental patches and actions that feed back into the conversation.
-- **On-device tools, approvals, and OAuth connectors.** Register local `async` Swift tools (`AgentTool`) for private on-device data (Calendar, Reminders, Location, local DBs) with built-in approval prompts, and handle third-party OAuth sign-in (`ASWebAuthenticationSession`) while tokens stay sealed on your backend.
-- **Production iOS resilience & lightweight footprint.** Automatic cursor-based WebSocket resumption across network drops and app backgrounding, full conversation history (query, search, pin, rename, fork, incognito, and pre-signup guest users), iOS 15+ support, and Swift 6 strict concurrency. Voice is an opt-in SwiftPM trait, so chat-only apps never download or link Stream Video / WebRTC (~200 MB) or the Stream Chat SDK.
+- **Streaming Generative UI (OpenUI & A2UI).** Stream interactive native SwiftUI cards, charts, forms, and your own custom SwiftUI components directly into chat or voice.
+- **On-device tools, approvals, and OAuth connectors.** Register local `async` Swift tools (`AgentTool`) for private on-device data (Calendar, Reminders, Location, local DBs) with built-in approval prompts, and handle third-party OAuth sign-in (`ASWebAuthenticationSession`).
+- **Production iOS resilience** Automatic WebSocket reconnections, full conversation history (query, search, pin, rename, fork, incognito, and pre-signup guest users), iOS 15+ support, and Swift 6 strict concurrency.
 - **One agent across every platform.** Connect iOS, Android, React Native, and Web to the exact same agent definition without duplicating orchestration logic on each client.
 
 ## UI Components
