@@ -27,7 +27,7 @@ struct SelectedAttachmentThumbnail: View {
     /// The photo's width and height.
     static let side: CGFloat = 72
     /// The area that takes a tap on the remove button, the least a touch target should be.
-    private static let removeTapArea: CGFloat = 48
+    private static let removeTapArea: CGFloat = 44
 
     var body: some View {
         ThumbnailTile(image: image, didFail: didFail, side: Self.side, cornerRadius: layout.radiusLg)
@@ -40,10 +40,13 @@ struct SelectedAttachmentThumbnail: View {
             .overlay(alignment: .topTrailing) {
                 Button(action: onRemove) {
                     removeBadge
-                        .frame(width: Self.removeTapArea, height: Self.removeTapArea, alignment: .topTrailing)
+                        .frame(width: Self.removeTapArea, height: Self.removeTapArea)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                // Laid out as the badge, in the corner, with the tap area centred on it, so the
+                // area covers only the photo's corner and reaches past its edges.
+                .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
             }
             .task {
                 guard image == nil else { return }
