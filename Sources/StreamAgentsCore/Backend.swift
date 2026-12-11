@@ -604,8 +604,9 @@ struct FailureMiddleware: DefaultAPIClientMiddleware {
 /// through another. The router refuses before doing anything, so sending it again is safe. The
 /// region is kept (`Backend.region`), so the requests and sockets after it go straight there.
 ///
-/// Only a backend on `defaultURL` moves, and only to a URL `Backend.regionURL` makes, since the
-/// request carries the user's token. A second refusal, from the region itself, is handed back.
+/// Only a request a backend on `defaultURL` sent there moves, and only to a URL `Backend.regionURL`
+/// makes, since it carries the user's token. A refusal from a region is handed back, and the
+/// region is kept only once it took the request.
 struct RegionMiddleware: DefaultAPIClientMiddleware {
     let backend: Backend
 
@@ -614,18 +615,24 @@ struct RegionMiddleware: DefaultAPIClientMiddleware {
         next: (Request) async throws -> (Data, URLResponse)
     ) async throws -> (Data, URLResponse) {
         let answer = try await next(request)
-        guard backend.url == Backend.defaultURL, let refused = answer.1 as? HTTPURLResponse,
-            refused.statusCode == 403,
-            HTTPFailure(refused, body: answer.0.prefix(maximumFailureBody)).code == "wrong_region",
-            let region = Backend.region(named: refused.value(forHTTPHeaderField: "Stream-Region-URL")),
-            request.url.host != region.host
+        guard backend.url == Backend.defaultURL, request.url.host == Backend.defaultURL.host,
+            let refused = answer.1 as? HTTPURLResponse, Self.wrongRegion(answer),
+            let region = Backend.region(named: refused.value(forHTTPHeaderField: "Stream-Region-URL"))
         else { return answer }
-        backend.region.withLock { $0 = region }
         var again = request
         var components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
         components?.host = region.host
         again.url = components?.url ?? request.url
-        return try await next(again)
+        let answered = try await next(again)
+        if !Self.wrongRegion(answered) {
+            backend.region.withLock { $0 = region }
+        }
+        return answered
+    }
+
+    private static func wrongRegion(_ answer: (Data, URLResponse)) -> Bool {
+        guard let response = answer.1 as? HTTPURLResponse, response.statusCode == 403 else { return false }
+        return HTTPFailure(response, body: answer.0.prefix(maximumFailureBody)).code == "wrong_region"
     }
 }
 

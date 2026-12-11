@@ -476,9 +476,9 @@ hands the generator the spec with only each operation's 2xx responses. It also h
 `DecodingError` as `unreadable` and anything else the transport threw as `transport`.
 A refused socket upgrade is an `http` too, with only the status and request id: URLSession never
 hands over its body.
-The one refusal sent again is a 403 `wrong_region` to a backend on `defaultURL`: `RegionMiddleware`
-resends it once to the region its `Stream-Region-URL` names, only when that is exactly a
-`regionURL`, and keeps it in `Backend.region` for every request and socket after it.
+The one 403 sent again is `wrong_region`, to a backend on `defaultURL`: `RegionMiddleware` resends
+it once to the region its `Stream-Region-URL` names, only when that is exactly a `regionURL`, and
+once the region takes it, keeps it in `Backend.region` for every request and socket after it.
 
 ## Public API
 

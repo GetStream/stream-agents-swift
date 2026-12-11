@@ -70,7 +70,8 @@ import Testing
         #expect(await router.requests.allSatisfy { $0.url.host == Self.nearest })
     }
 
-    @Test func aSecondWrongRegionIsHandedBack() async throws {
+    /// A region that refuses the request too is not kept.
+    @Test func aSecondWrongRegionIsHandedBackAndNothingKept() async throws {
         let backend = Self.app()
         let router = HostedRouter { host in
             .wrongRegion(host == Self.nearest ? "https://\(Self.usEast)" : "https://accelerate-europe-west4.gcp.stream-io-api.com")
@@ -80,6 +81,22 @@ import Testing
             _ = try await backend.client(transport: router).querySessions(sessionQueryPayload: .init())
         }
         #expect(await router.requests.map(\.url.host) == [Self.nearest, Self.usEast])
+        #expect(backend.routerURL == Backend.defaultURL)
+    }
+
+    /// Only a request that went through the nearest region is sent on: the kept region's refusal
+    /// is handed back, and the region stays.
+    @Test func aRefusalFromTheKeptRegionIsHandedBack() async throws {
+        let backend = Self.app()
+        let kept = URL(string: "https://\(Self.usEast)")!
+        backend.region.withLock { $0 = kept }
+        let router = HostedRouter { _ in .wrongRegion("https://accelerate-europe-west4.gcp.stream-io-api.com") }
+
+        try await Self.expectRefused(403, code: "wrong_region") {
+            _ = try await backend.client(transport: router).querySessions(sessionQueryPayload: .init())
+        }
+        #expect(await router.requests.map(\.url.host) == [Self.usEast])
+        #expect(backend.routerURL == kept)
     }
 
     private static func expectRefused(_ status: Int, code: String, _ body: () async throws -> Void) async throws {
