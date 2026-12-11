@@ -275,6 +275,17 @@ tools:
 
 Pass `approval:` to have the person allow each call before it runs. See [Client-side tools](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=swift#client-side-tools).
 
+### Keep traffic in one region
+
+An app whose routing policy keeps it in one geography, such as `us_only`, is served only by a router there. With the default client, the first request can reach Stream through a region outside it. That region refuses it with `403 wrong_region` and names the app's region. The SDK sends the request again there once, and sends every later request and socket of the app straight there. To keep even that first request inside the region, set the region yourself:
+
+```swift
+// Throws only for a name not shaped like a region, such as us-east4
+let agents = try! StreamAgents(apiKey: "your_api_key", region: "us-east4")
+```
+
+A client set to a region, or to a URL of its own, never moves: a `wrong_region` comes back as an `AgentsError.http` error.
+
 ### Client vs. backend responsibilities
 
 The app only does what a device may: configuring agents, switching models, minting user tokens, and moving a guest's history onto an account belong on your backend, through a server SDK or the Stream CLI. The [demo app](DemoApp) shows both halves: `configure/` writes its agent and `backend/` signs the user's token.

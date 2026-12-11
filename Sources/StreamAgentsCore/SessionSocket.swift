@@ -23,6 +23,8 @@ actor SessionSocket {
     private let url: URL
     private let headers: [String: String]
     private let urlSession: URLSession
+    /// Where the app's region moves the socket, as it moves requests: nil for one that never moves.
+    private let regions: Regions?
     private var task: URLSessionWebSocketTask?
     private var reader: Task<Void, Never>?
     /// Whether the router took the last `open`'s upgrade, so the conversation's frames reach it.
@@ -39,10 +41,11 @@ actor SessionSocket {
     /// Waits for the next healthcheck, and drops the socket when it is too late.
     private var watchdog: Task<Void, Never>?
 
-    init(url: URL, headers: [String: String], urlSession: URLSession = .shared) {
+    init(url: URL, headers: [String: String], urlSession: URLSession = .shared, regions: Regions? = nil) {
         self.url = url
         self.headers = headers
         self.urlSession = urlSession
+        self.regions = regions
     }
 
     /// Opens the socket and starts reading, returning once the upgrade is answered, either way.
@@ -54,17 +57,42 @@ actor SessionSocket {
     /// `query` to its URL, for what only this opening asks, such as where to resume from. A
     /// refused upgrade ends the stream with what the router answered. Opening it again, such as
     /// after a refused upgrade, closes what the last `open` opened first.
+    ///
+    /// It opens in the region kept for the app, if one is (`Regions`). An upgrade the nearest
+    /// region's router refuses for the wrong region is dialled once more, with the same path,
+    /// query and headers, at the region it names, which is kept for the app's requests and sockets
+    /// unless that one refuses it for the wrong region too.
     func open(
         headers extra: [String: String] = [:], query: [URLQueryItem] = []
     ) async -> AsyncThrowingStream<AgentEvent, any Error> {
-        // Otherwise it runs on, replaced as `task`, with nothing left to close it.
-        close()
         var url = url
         if !query.isEmpty {
             var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
             components.queryItems = (components.queryItems ?? []) + query
             url = components.url!
         }
+        let asked = regions?.routed(url) ?? url
+        let (stream, task) = await dial(asked, headers: extra)
+        // A refused upgrade has no body to read, so `target` goes by its status and the region it
+        // names (`Regions.refusedUpgrade`). One closed while it was answered is not dialled again.
+        guard !isOpen, self.task === task, let regions, let refused = task.response as? HTTPURLResponse,
+            let region = regions.target(of: refused, asked: asked)
+        else { return stream }
+        let (again, moved) = await dial(Regions.moved(asked, to: region), headers: extra)
+        // Kept once that region answered, unless it refused the socket for the wrong region too.
+        if let answered = moved.response as? HTTPURLResponse, !Regions.refusedUpgrade(answered) {
+            regions.keep(region)
+        }
+        return again
+    }
+
+    /// Opens a socket at `url` and starts reading, returning once the upgrade is answered, either
+    /// way, with the task it opened.
+    private func dial(
+        _ url: URL, headers extra: [String: String]
+    ) async -> (AsyncThrowingStream<AgentEvent, any Error>, URLSessionWebSocketTask) {
+        // Otherwise it runs on, replaced as `task`, with nothing left to close it.
+        close()
         var request = URLRequest(url: url)
         let merged = headers.merging(extra, uniquingKeysWith: { _, new in new })
         for (name, value) in merged {
@@ -106,7 +134,7 @@ actor SessionSocket {
         if self.task === task {
             isOpen = opened
         }
-        return stream
+        return (stream, task)
     }
 
     /// Sends one command. Fails if the socket is not open.
@@ -193,7 +221,7 @@ actor SessionSocket {
                 } else if let refused = task.response as? HTTPURLResponse, refused.statusCode != 101 {
                     // URLSession hands over a refused upgrade's status and headers, never its
                     // body, so the router's envelope cannot be read here.
-                    continuation.finish(throwing: AgentsError.http(HTTPFailure(refused, body: Data())))
+                    continuation.finish(throwing: AgentsError.http(Regions.upgradeFailure(refused)))
                 } else if case let closed = Self.closing(task), closed.code != 1000, closed.code != 1005 {
                     // What the router said, where it said anything, rather than what URLSession
                     // made of the connection going.

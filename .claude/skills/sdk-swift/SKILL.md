@@ -518,6 +518,25 @@ let session = try await agents.sessions.create(options)
 The key is public and goes in the query, where Stream's proxy and the router both read it;
 the token goes in `Authorization` and never in a URL.
 
+**An app kept in one region** (a strict `routing_policy`, such as `us_only`) is refused by the
+router with a 403 `wrong_region` when a request reaches it through a region outside its
+geography, with the app's region in `Stream-Region-URL` (the [sdk](https://github.com/GetStream/Agents/blob/main/.claude/skills/sdk/SKILL.md)
+skill's note `2026-12-08-ka-119-wrong-region-retry.md`). `Regions` follows it as Go did: only
+from `Backend.defaultURL`, only to a URL that is exactly `Backend.regionURL(name)` (`Hosting.streamRegion`:
+no port, path, query or user info, since the token goes with it), once, and keeps the region
+for the process by router URL and API key, so every backend of the app goes there. A 401, any
+other 403 and a second `wrong_region` come back as they are, and nothing is kept after a second.
+Requests follow in `RegionMiddleware`, the innermost, so the retry is the refused request with its
+token and a 401's retry goes to the region too. The session socket follows in
+`SessionSocket.open`, which routes each opening to the region kept and dials a refused upgrade
+once more at the region named, with the same path, query and headers. URLSession never hands
+over a refused upgrade's body, so there a 403 with `Stream-Region-URL` is the refusal: the router
+sends that header with no other, and a refusal not followed is reported with that code all the
+same (`Regions.upgradeFailure`). `StreamAgents(apiKey:region:)` is the region option JavaScript,
+Kotlin and Dart take: `Backend.regionURL(region)`, which never follows. Stream Chat and Stream
+Video keep their own hosts. Tests point
+`Backend.hosting` at servers of their own, as `chatURL`.
+
 `nil` means "omit the field and let the config or the router decide", never "send a copy of the
 server's default". A schema default copied into the client is how a caller silently loses the
 model their config named.

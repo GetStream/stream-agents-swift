@@ -48,7 +48,8 @@ private final class TokenAnswer: Sendable {
 /// to `setUser`. A router running locally with nothing in front of it is reached by customer
 /// id instead.
 public struct Backend: Sendable {
-    /// Stream's hosted router in the nearest healthy region.
+    /// Stream's hosted router in the nearest healthy region. An app kept in one region that it
+    /// reaches through another is sent on to its own, as `regionURL(_:)` says.
     public static let defaultURL = URL(string: "https://accelerate.gcp.stream-io-api.com")!
 
     /// The release this is: the repository's `v` tag a Swift app depends on. A literal, set by
@@ -60,6 +61,13 @@ public struct Backend: Sendable {
 
     /// Stream's hosted router held to one region, such as us-east4: requests to it are served
     /// there and nowhere else, even when that region is full or down.
+    ///
+    /// An app whose routing policy keeps it in one geography, such as `us_only`, is served only
+    /// there. On `defaultURL` its first request may reach the router through a region outside it,
+    /// which refuses it with a 403 `wrong_region` naming the app's region: the request is sent
+    /// once more there, and every request and socket after it goes straight there. Set this URL
+    /// to keep even that first request inside the region. A backend set to it, or to any URL but
+    /// `defaultURL`, never moves: a `wrong_region` comes back as an error.
     ///
     /// Only the shape of the name is checked: which regions are served is the hosted router's
     /// to say, so offering another needs no release of this SDK. Throws
@@ -95,6 +103,14 @@ public struct Backend: Sendable {
     /// own.
     var chatURL = URL(string: "https://chat.stream-io-api.com")!
 
+    /// The hosted router a 403 `wrong_region` is followed from, and the regions it is followed to.
+    /// Tests point it at servers of their own.
+    var hosting = Hosting.stream
+
+    /// Where this app's requests and sockets go: `url`, until the nearest region's router sends
+    /// them to the app's own region.
+    var regions: Regions { Regions(home: url, apiKey: apiKey, hosting: hosting) }
+
     let identity = Identity()
     let guests = Guests()
 
@@ -103,6 +119,14 @@ public struct Backend: Sendable {
         self.apiKey = apiKey
         customerID = ""
         self.urlSession = urlSession
+    }
+
+    /// Stream's hosted router held to one region, such as `us-east4`: `regionURL(region)`. Every
+    /// request and socket goes there and nowhere else, so even the first is never decrypted
+    /// outside it, and a `wrong_region` comes back as an error rather than moving it. Throws
+    /// `AgentsError.configuration` for a name not shaped like a region.
+    public init(apiKey: String, region: String, urlSession: URLSession = .shared) throws {
+        self.init(apiKey: apiKey, url: try Self.regionURL(region), urlSession: urlSession)
     }
 
     /// A router running locally with nothing in front of it.
@@ -663,7 +687,11 @@ extension Backend {
             basePath: url.absoluteString,
             transport: transport ?? RouterTransport(urlSession: urlSession),
             // Outermost, so nothing is asked for a path that names nothing, and a 401 is a failure
-            // only once the credentials have had their retry.
-            middlewares: [SegmentMiddleware(), FailureMiddleware(), CredentialMiddleware(backend: self)])
+            // only once the credentials have had their retry. The region innermost, so it sends
+            // again what was refused, credentials and all, and a 401's retry goes to the region too.
+            middlewares: [
+                SegmentMiddleware(), FailureMiddleware(), CredentialMiddleware(backend: self),
+                RegionMiddleware(regions: regions),
+            ])
     }
 }
