@@ -39,7 +39,6 @@ extension AIAppearance {
         public lazy var attachmentPickerTileFailureIcon: UIColor = colors.textSecondary
         public lazy var attachmentPickerOptionTitle: UIColor = colors.textPrimary
         public lazy var attachmentPickerOptionDescription: UIColor = colors.textSecondary
-        public lazy var attachmentBadgeBackground: UIColor = colors.badgeBackgroundOverlay
         public lazy var attachmentBadgeSelectedBackground: UIColor = colors.accentPrimary
         /// The badge's icon, its ring, and the outline of an unselected badge.
         public lazy var attachmentBadgeForeground: UIColor = colors.textOnAccent

@@ -7,28 +7,39 @@ import StreamCore
 import SwiftUI
 import UIKit
 
+/// A photo picked for the next message, with the button that removes it on its corner.
+///
+/// The photo sits `spacingXxs` inside the view, which leaves room for the button to stand out
+/// past the photo's corner.
 @available(iOS 15.0, macOS 12.0, *)
 struct SelectedAttachmentThumbnail: View {
     let url: URL
     let onRemove: () -> Void
-    
+
     @State private var image: UIImage?
     @State private var didFail = false
 
     @Environment(\.displayScale) private var displayScale
-    @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.images) private var images
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
+    /// The photo's width and height.
+    static let side: CGFloat = 72
+
     var body: some View {
-        ThumbnailTile(image: image, didFail: didFail)
+        ThumbnailTile(image: image, didFail: didFail, side: Self.side, cornerRadius: layout.radiusLg)
+            // Inside the photo, so it stays the photo's size.
+            .overlay(
+                RoundedRectangle(cornerRadius: layout.radiusLg)
+                    .strokeBorder(Color(tokenColors.borderCoreOpacitySubtle))
+            )
+            .padding(layout.spacingXxs)
             .overlay(alignment: .topTrailing) {
                 Button(action: onRemove) {
-                    TileBadge(image: images.composerRemove, fill: Color(colors.attachmentBadgeBackground))
-                        .frame(width: layout.buttonVisualHeightXs, height: layout.buttonVisualHeightXs)
+                    removeBadge
                 }
                 .buttonStyle(.plain)
-                .padding(layout.spacingXs)
             }
             .task {
                 guard image == nil else { return }
@@ -41,8 +52,20 @@ struct SelectedAttachmentThumbnail: View {
             }
     }
     
+    // A filled circle with a ring that sets it off from the photo, and a cross. It inverts
+    // with the appearance: black on a light screen, white on a dark one.
+    private var removeBadge: some View {
+        images.composerRemove
+            // The design's cross is about 7 pt across, smaller than any icon size token.
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Color(tokenColors.textOnInverse))
+            .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
+            .background(Circle().fill(Color(tokenColors.backgroundCoreInverse)))
+            .overlay(Circle().strokeBorder(Color(tokenColors.borderCoreOnInverse), lineWidth: layout.iconStrokeEmphasis))
+    }
+
     private func loadImage() async -> UIImage? {
-        let side = 100 * max(displayScale, 1)
+        let side = Self.side * max(displayScale, 1)
         return await Task.detached(priority: .userInitiated) {
             let shouldStopAccessing = url.startAccessingSecurityScopedResource()
             defer {

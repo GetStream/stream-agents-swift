@@ -34,7 +34,7 @@ extension AIAppearance {
 
         /// The icon of a photo's tile that couldn't load.
         public lazy var attachmentPickerTileFailureIcon: Font = fonts.title2.weight(.semibold)
-        /// The icon of a tile's badge, such as its check mark or its remove button.
+        /// The check mark on a selected photo's badge.
         public lazy var attachmentBadgeIcon: Font = .system(size: layout.iconSizeXs, weight: .bold)
 
         // MARK: - Message

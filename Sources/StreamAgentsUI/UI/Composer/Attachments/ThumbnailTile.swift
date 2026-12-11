@@ -11,18 +11,21 @@ import UIKit
 struct ThumbnailTile: View {
     let image: UIImage?
     let didFail: Bool
+    var side: CGFloat = 100
+    /// `radiusXl` if nil.
+    var cornerRadius: CGFloat?
 
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
-    
+
     var body: some View {
-        AttachmentTile {
+        AttachmentTile(side: side, cornerRadius: cornerRadius) {
             if let image {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: 100, height: 100)
+                    .frame(width: side, height: side)
                     .allowsHitTesting(false)
                     .clipped()
             } else if didFail {

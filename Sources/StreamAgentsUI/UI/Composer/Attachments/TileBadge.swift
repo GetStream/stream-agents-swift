@@ -5,7 +5,7 @@
 import StreamCore
 import SwiftUI
 
-/// A round badge on a tile, such as its check mark or its remove button.
+/// A round badge on a tile, such as its check mark.
 @available(iOS 15.0, macOS 12.0, *)
 struct TileBadge: View {
     let image: Image
