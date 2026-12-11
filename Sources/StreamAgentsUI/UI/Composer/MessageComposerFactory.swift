@@ -17,10 +17,11 @@ import SwiftUI
 /// | Trailing (in the field, in the send button's place while there is nothing to send) | `EmptyView` |
 /// | Picker (attachment sheet) | `MessageComposerPickerView` |
 ///
-/// The leading, input trailing and trailing slots are drawn by ``MessageComposerInputView``:
-/// an input view of your own places them, or leaves them out. Their views are made again as the
-/// field moves between its one-row and two-row layouts, so they keep any state outside
-/// themselves, as ``SpeechToTextButton`` keeps its in the composer's ``SpeechHandler``.
+/// ``MessageComposerInputView`` asks the factory for the views of the leading, input trailing
+/// and trailing slots, and draws them in the field: an input view of your own places them, or
+/// leaves them out. Their views are made again as the field moves between its one-row and
+/// two-row layouts, so they keep any state outside themselves, as ``SpeechToTextButton`` keeps
+/// its in the composer's ``SpeechHandler``.
 ///
 /// ## Creating a custom factory
 ///
@@ -115,20 +116,9 @@ public extension MessageComposerFactory {
 
     func makeComposerInputView(options: MessageComposerInputViewOptions) -> some View {
         MessageComposerInputView(
+            factory: self,
             composerState: options.composerState,
             speechHandler: options.speechHandler,
-            leadingView: makeLeadingComposerView(
-                options: .init(onTap: {
-                    options.composerState.sheetShown = true
-                })
-            ),
-            trailingView: makeComposerInputTrailingView(
-                options: .init(
-                    composerState: options.composerState,
-                    speechHandler: options.speechHandler
-                )
-            ),
-            idleView: makeTrailingComposerView(options: .init()),
             onMessageSend: options.onMessageSend,
             onStopGenerating: options.onStopGenerating
         )
@@ -179,20 +169,9 @@ public final class DefaultMessageComposerFactory: MessageComposerFactory {
 
     public func makeComposerInputView(options: MessageComposerInputViewOptions) -> some View {
         MessageComposerInputView(
+            factory: self,
             composerState: options.composerState,
             speechHandler: options.speechHandler,
-            leadingView: makeLeadingComposerView(
-                options: .init(onTap: {
-                    options.composerState.sheetShown = true
-                })
-            ),
-            trailingView: makeComposerInputTrailingView(
-                options: .init(
-                    composerState: options.composerState,
-                    speechHandler: options.speechHandler
-                )
-            ),
-            idleView: makeTrailingComposerView(options: .init()),
             placeholder: placeholder,
             onMessageSend: options.onMessageSend,
             onStopGenerating: options.onStopGenerating

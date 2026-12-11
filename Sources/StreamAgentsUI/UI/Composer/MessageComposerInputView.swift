@@ -12,14 +12,19 @@ import SwiftUI
 /// (`AIAppearance.colors.composerBackground` and `composerBorder`).
 ///
 /// While it is empty and not focused it is one row: the leading view (``AddAttachmentsButton``),
-/// the text field, the trailing view (``SpeechToTextButton``) and the send button's place. Once
-/// it is focused or has text, the text gets a row of its own above those buttons. The text field is multi-line (a single line
-/// before iOS 16). Attachment thumbnails and the active chat-option chip show above the text when
-/// those are present on the composer state.
+/// the text field, the input trailing view (``SpeechToTextButton``) and the send button's place.
+/// Once it is focused or has text, the text gets a row of its own above those buttons. The text
+/// field is multi-line (a single line before iOS 16). Attachment thumbnails and the active
+/// chat-option chip show above the text when those are present on the composer state.
+///
+/// It asks its ``MessageComposerFactory`` for the views of the slots:
+/// ``MessageComposerFactory/makeLeadingComposerView(options:)``,
+/// ``MessageComposerFactory/makeComposerInputTrailingView(options:)`` and
+/// ``MessageComposerFactory/makeTrailingComposerView(options:)``.
 ///
 /// The send button's place holds the stop button while a response is generating, the send
-/// button while there is something to send, and otherwise the idle view, such as a button into
-/// voice mode.
+/// button while there is something to send, and otherwise the factory's trailing view, such as
+/// a button into voice mode.
 ///
 /// `MessageComposerInputView` observes ``MessageComposerState/isTextFieldFocused`` and keeps
 /// the keyboard in sync: set `isTextFieldFocused = true` to programmatically focus
@@ -29,7 +34,8 @@ import SwiftUI
 /// Override ``MessageComposerFactory/makeComposerInputView(options:)`` to replace this
 /// view with your own implementation while keeping the rest of the composer intact.
 @available(iOS 15.0, macOS 12.0, *)
-public struct MessageComposerInputView<LeadingView: View, TrailingView: View, IdleView: View>: View {
+public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
+    private let factory: Factory
     @ObservedObject var composerState: MessageComposerState
     @ObservedObject var speechHandler: SpeechHandler
 
@@ -38,12 +44,6 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
     @Injected(\.aiAppearance.images) private var images
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
-    /// At the start of the field, on the row of its buttons.
-    private let leadingView: LeadingView
-    /// After the text, before the send button's place.
-    private let trailingView: TrailingView
-    /// In the send button's place while there is nothing to send and nothing generating.
-    private let idleView: IdleView
     private let placeholderText: String?
 
     var onMessageSend: (MessageData) -> Void
@@ -51,21 +51,24 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
 
     @FocusState var isFocused: Bool
 
+    /// - Parameters:
+    ///   - factory: Makes the views of the leading, input trailing and trailing slots.
+    ///   - composerState: The draft, its attachments and chat option.
+    ///   - speechHandler: The composer's dictation, which sending stops.
+    ///   - placeholder: Shown while the field is empty, or nil for the default.
+    ///   - onMessageSend: Called with what the person sends.
+    ///   - onStopGenerating: Called when the person taps the stop button.
     public init(
+        factory: Factory,
         composerState: MessageComposerState,
         speechHandler: SpeechHandler,
-        leadingView: LeadingView,
-        trailingView: TrailingView,
-        idleView: IdleView,
         placeholder: String? = nil,
         onMessageSend: @escaping (MessageData) -> Void,
         onStopGenerating: (() -> Void)? = nil
     ) {
+        self.factory = factory
         self.composerState = composerState
         self.speechHandler = speechHandler
-        self.leadingView = leadingView
-        self.trailingView = trailingView
-        self.idleView = idleView
         self.placeholderText = placeholder
         self.onMessageSend = onMessageSend
         self.onStopGenerating = onStopGenerating
@@ -150,7 +153,7 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
     private var leading: some View {
         ZStack(alignment: .leading) {
             Color.clear.frame(width: layout.spacingMd, height: 0)
-            leadingView
+            factory.makeLeadingComposerView(options: .init(onTap: { composerState.sheetShown = true }))
                 .padding(.horizontal, layout.spacingXs)
         }
     }
@@ -160,7 +163,9 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
         ZStack(alignment: .trailing) {
             Color.clear.frame(width: layout.spacingMd, height: 0)
             HStack(spacing: layout.spacingXs) {
-                trailingView
+                factory.makeComposerInputTrailingView(
+                    options: .init(composerState: composerState, speechHandler: speechHandler)
+                )
                 primaryAction
             }
             .padding(.trailing, layout.spacingXs)
@@ -194,7 +199,7 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
     }
 
     // The stop button while a response is generating, the send button once there is something
-    // to send, and the idle view otherwise.
+    // to send, and the factory's trailing view otherwise.
     @ViewBuilder
     private var primaryAction: some View {
         if composerState.isGenerating {
@@ -226,7 +231,7 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
             }
             .accessibilityLabel(L10n.Composer.send)
         } else {
-            idleView
+            factory.makeTrailingComposerView(options: .init())
         }
     }
 
@@ -250,10 +255,9 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
 }
 
 @available(iOS 15.0, macOS 12.0, *)
-public extension MessageComposerInputView
-where LeadingView == AddAttachmentsButton, TrailingView == SpeechToTextButton, IdleView == EmptyView {
-    /// Creates the input with the default ``AddAttachmentsButton`` and ``SpeechToTextButton``
-    /// inside the field.
+public extension MessageComposerInputView where Factory == DefaultMessageComposerFactory {
+    /// Creates the input with the default factory's views: ``AddAttachmentsButton`` and
+    /// ``SpeechToTextButton`` inside the field.
     init(
         composerState: MessageComposerState,
         speechHandler: SpeechHandler,
@@ -262,15 +266,9 @@ where LeadingView == AddAttachmentsButton, TrailingView == SpeechToTextButton, I
         onStopGenerating: (() -> Void)? = nil
     ) {
         self.init(
+            factory: .shared,
             composerState: composerState,
             speechHandler: speechHandler,
-            leadingView: AddAttachmentsButton {
-                composerState.sheetShown = true
-            },
-            trailingView: SpeechToTextButton(speechHandler: speechHandler) { newText in
-                composerState.text = newText
-            },
-            idleView: EmptyView(),
             placeholder: placeholder,
             onMessageSend: onMessageSend,
             onStopGenerating: onStopGenerating
