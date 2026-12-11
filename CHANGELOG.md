@@ -7,10 +7,11 @@
 - voice is its own product, `StreamAgentsVoice`, the only one that depends on Stream Video. An app on a call adds it beside `StreamAgents` and imports it where it uses `VoiceSession`, `agents.voice(...)` or `agents.use(_:)` with a `StreamVideo`; an app that only writes no longer links Stream Video.
 - the `StreamAgents` product and module are `StreamAgentsCore`: `import StreamAgentsCore`, and take the `StreamAgentsCore` product. The client is still `StreamAgents`. `AIAppearance` moved from `StreamAgentsUI` into it, so a file that imports `StreamChatAI` too and names `AIAppearance` writes `StreamChatAI.AIAppearance`. `AIVoiceGlowView` and `AIVoiceWaveView` moved from `StreamAgentsUI` to `StreamAgentsVoice`, which never depends on `StreamAgentsUI`.
 - `StreamAgentsVoice` needs the package's new `Voice` trait, which is off by default, so an app that only writes no longer downloads Stream Video, its WebRTC binary or SwiftProtobuf (about 200 MB). An app on a call adds the package with `traits: ["Voice"]` in `Package.swift`, or turns on Voice in the Traits column of its Xcode project's package dependencies. Without it, `StreamAgentsVoice` fails to build with an error that names the trait. The package's manifest is now `swift-tools-version:6.1`.
+- `AIAppearance.colors.attachmentBadgeBackground` is removed. Only the remove button on a picked photo used it, and that button now takes its colors from the design tokens.
 
 ## Other Changes
 
 - The SDK moved out of [GetStream/Agents](https://github.com/GetStream/Agents) into this repository. Add `https://github.com/GetStream/stream-agents-swift.git` in place of `https://github.com/GetStream/Agents.git`, and name the package `stream-agents-swift` in `.product(name:package:)` (it was `Agents`). The products, the modules and the API are the same, and the package no longer clones the whole router repository.
-- The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance. Its colors come from the design tokens, so `AIAppearance.colors.attachmentBadgeBackground`, which only the remove button used, is deprecated.
+- The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).
