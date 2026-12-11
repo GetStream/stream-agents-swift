@@ -11,8 +11,8 @@
 
 ## Other Changes
 
+- A request refused with a 403 `wrong_region`, as the hosted router refuses an app kept in one geography that came in through another, is sent once more to the region the router names, and every request and socket after it goes straight there. Only a client on the default URL moves; one set to `Backend.regionURL(_:)` gets the error back.
 - The SDK moved out of [GetStream/Agents](https://github.com/GetStream/Agents) into this repository. Add `https://github.com/GetStream/stream-agents-swift.git` in place of `https://github.com/GetStream/Agents.git`, and name the package `stream-agents-swift` in `.product(name:package:)` (it was `Agents`). The products, the modules and the API are the same, and the package no longer clones the whole router repository.
-- An app kept in one region (a `routing_policy` such as `us_only`) works on the default URL. A request or session socket that Stream's nearest region refuses with `403 wrong_region` is sent again once to the region named in `Stream-Region-URL`, and every later request and socket of the app goes straight there. Only a client on `Backend.defaultURL` follows the refusal, and only to an `https://accelerate-<region>.gcp.stream-io-api.com` URL. A 401, any other 403, or a second `wrong_region` is not retried. `StreamAgents(apiKey:region:)` (and `Backend(apiKey:region:)`) holds a client to one region, such as `us-east4`, so even its first request stays there.
 - The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).

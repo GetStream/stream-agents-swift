@@ -2120,9 +2120,6 @@ struct RouterServer {
         case refuse(Int)
         /// Refused with this status, saying how many seconds to wait in `Retry-After`.
         case refuseFor(Int, retryAfter: Int)
-        /// Refused with a 403 naming this URL in `Stream-Region-URL`, as the router refuses an app
-        /// kept in another region (`wrong_region`).
-        case elsewhere(URL)
         /// Taken, and the connection dropped once the call is sent, as a network that went away.
         case drop
         /// Taken, and closed with this code and reason once the call is sent, as the router closes
@@ -2272,14 +2269,6 @@ struct RouterServer {
                     "HTTP/1.1 \(status) \(HTTPURLResponse.localizedString(forStatusCode: status))\r\n"
                     + "Retry-After: \(wait)\r\nX-Request-Id: req-9\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in connection.cancel() })
-            case .elsewhere(let region):
-                let body =
-                    #"{"error":{"message":"send the request again to the app's region","type":"permission","code":"wrong_region","doc_url":""}}"#
-                let head =
-                    "HTTP/1.1 403 Forbidden\r\nStream-Region-URL: \(region.absoluteString)\r\n"
-                    + "Content-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n"
-                connection.send(
-                    content: Data((head + body).utf8), completion: .contentProcessed { _ in connection.cancel() })
             case .drop:
                 upgrade(connection, key: key, command, close, dropping: true)
             case .close(let code, let reason):

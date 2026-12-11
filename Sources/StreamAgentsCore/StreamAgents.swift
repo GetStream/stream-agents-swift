@@ -130,14 +130,6 @@ public struct StreamAgents: Sendable {
         backend = Backend(apiKey: apiKey, url: url, urlSession: urlSession)
     }
 
-    /// Stream's hosted router held to one region, such as `us-east4`, for an app whose data must
-    /// stay there: every request and socket goes to that region and nowhere else. Without it, an
-    /// app kept in one region is moved there after its first request (`Backend.regionURL(_:)`).
-    /// Throws `AgentsError.configuration` for a name not shaped like a region.
-    public init(apiKey: String, region: String, urlSession: URLSession = .shared) throws {
-        backend = try Backend(apiKey: apiKey, region: region, urlSession: urlSession)
-    }
-
     /// A router running locally with nothing in front of it. `apiKey` is only for Stream Chat
     /// and Video, which connect with it as the user `setUser` names.
     public init(url: URL, customerID: String, apiKey: String = "", urlSession: URLSession = .shared) {

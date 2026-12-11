@@ -157,8 +157,7 @@ public final class AgentSession: ObservableObject {
                 // somebody watching a call, not for an app holding one.
                 query: ["decisions": "false"]),
             headers: [:],
-            urlSession: backend.urlSession,
-            regions: backend.regions)
+            urlSession: backend.urlSession)
         conversation.isOnCall = !session.callID.isEmpty
         // Opened as whoever the backend acts for now, so that their signing out detaches it.
         backend.identity.opened(self)
