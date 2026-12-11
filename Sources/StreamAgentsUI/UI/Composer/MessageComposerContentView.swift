@@ -15,34 +15,35 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     let onStopGenerating: (() -> Void)?
 
     @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: layout.spacingXs) {
-            viewFactory.makeLeadingComposerView(
-                options: .init(onTap: {
-                    composerState.sheetShown = true
-                })
-            )
-            // A smaller view sits level with the field's last line.
-            .frame(minHeight: layout.buttonVisualHeightLg)
+        let background = Color(tokenColors.backgroundCoreElevation1)
 
-            viewFactory.makeComposerInputView(
-                options: .init(
-                    composerState: composerState,
-                    speechHandler: speechHandler,
-                    onMessageSend: onMessageSend,
-                    onStopGenerating: onStopGenerating
-                )
+        viewFactory.makeComposerInputView(
+            options: .init(
+                composerState: composerState,
+                speechHandler: speechHandler,
+                onMessageSend: onMessageSend,
+                onStopGenerating: onStopGenerating
             )
-            // Only the field: a view beside it, such as a filled button, keeps its own colors.
-            .foregroundStyle(Color(colors.composerText))
-
-            viewFactory.makeTrailingComposerView(options: .init())
-                .frame(minHeight: layout.buttonVisualHeightLg)
-        }
-        .padding(.horizontal, layout.spacingMd)
-        .padding(.vertical, layout.spacingXs)
+        )
+        // Only the field's text: a view in it, such as a filled button, keeps its own colors.
+        .foregroundStyle(Color(colors.composerText))
+        .padding(layout.spacingMd)
+        // What scrolls on beneath the field fades out behind it, down to the bottom of the screen.
+        .background(
+            LinearGradient(
+                stops: [
+                    .init(color: background.opacity(0), location: 0),
+                    .init(color: background, location: 0.5)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(.container, edges: .bottom)
+        )
         .sheet(isPresented: $composerState.sheetShown) {
             let picker = viewFactory.makeComposerPickerView(options: .init(composerState: composerState))
             if #available(iOS 16, *) {

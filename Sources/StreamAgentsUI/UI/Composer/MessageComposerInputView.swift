@@ -5,12 +5,18 @@
 import StreamCore
 import SwiftUI
 
-/// The default central input area rendered by ``MessageComposer``.
+/// The default field rendered by ``MessageComposer``.
 ///
-/// Contains a multi-line `TextField` (a single line before iOS 16), an inline
-/// ``SpeechToTextButton``, a send button, and a stop-generating button. It also shows
-/// attachment thumbnails and the active chat-option chip when those are present on the composer
-/// state.
+/// A rounded field that floats with a shadow. While it is empty and not focused it is one row:
+/// the leading view (``AddAttachmentsButton``), the text field, the trailing view
+/// (``SpeechToTextButton``) and the send button's place. Once it is focused or has text, the
+/// text gets a row of its own above those buttons. The text field is multi-line (a single line
+/// before iOS 16). Attachment thumbnails and the active chat-option chip show above the text when
+/// those are present on the composer state.
+///
+/// The send button's place holds the stop button while a response is generating, the send
+/// button while there is something to send, and otherwise the idle view, such as a button into
+/// voice mode.
 ///
 /// `MessageComposerInputView` observes ``MessageComposerState/isTextFieldFocused`` and keeps
 /// the keyboard in sync: set `isTextFieldFocused = true` to programmatically focus
@@ -20,7 +26,7 @@ import SwiftUI
 /// Override ``MessageComposerFactory/makeComposerInputView(options:)`` to replace this
 /// view with your own implementation while keeping the rest of the composer intact.
 @available(iOS 15.0, macOS 12.0, *)
-public struct MessageComposerInputView<TrailingView: View>: View {
+public struct MessageComposerInputView<LeadingView: View, TrailingView: View, IdleView: View>: View {
     @ObservedObject var composerState: MessageComposerState
     @ObservedObject var speechHandler: SpeechHandler
 
@@ -29,8 +35,12 @@ public struct MessageComposerInputView<TrailingView: View>: View {
     @Injected(\.aiAppearance.images) private var images
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
-    /// Shown inside the field while it is empty and nothing is generating.
+    /// At the start of the field, on the row of its buttons.
+    private let leadingView: LeadingView
+    /// After the text, before the send button's place.
     private let trailingView: TrailingView
+    /// In the send button's place while there is nothing to send and nothing generating.
+    private let idleView: IdleView
     private let placeholderText: String?
 
     var onMessageSend: (MessageData) -> Void
@@ -41,28 +51,33 @@ public struct MessageComposerInputView<TrailingView: View>: View {
     public init(
         composerState: MessageComposerState,
         speechHandler: SpeechHandler,
+        leadingView: LeadingView,
         trailingView: TrailingView,
+        idleView: IdleView,
         placeholder: String? = nil,
         onMessageSend: @escaping (MessageData) -> Void,
         onStopGenerating: (() -> Void)? = nil
     ) {
         self.composerState = composerState
         self.speechHandler = speechHandler
+        self.leadingView = leadingView
         self.trailingView = trailingView
+        self.idleView = idleView
         self.placeholderText = placeholder
         self.onMessageSend = onMessageSend
         self.onStopGenerating = onStopGenerating
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: layout.spacingXs) {
+        VStack(alignment: .leading, spacing: 0) {
             if !composerState.attachments.isEmpty {
-                // It runs past the field's padding to its edges. Each photo keeps room of its own
+                // It runs past the padding to the field's edges. Each photo keeps room of its own
                 // around it for its remove button.
                 SelectedAttachmentsRow(composerState: composerState, edgeInset: layout.spacingXs)
                     // The photos' scroll view would take any height it is offered, which leaves
                     // the field fewer lines. Only the field gives way when the screen is short.
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding([.top, .horizontal], layout.spacingXs)
             }
 
             if let selectedChatOption = composerState.selectedChatOption {
@@ -71,25 +86,39 @@ public struct MessageComposerInputView<TrailingView: View>: View {
                         composerState.selectedChatOption = nil
                     }
                 }
-                .padding([.top, .horizontal], layout.spacingXxs)
+                .padding([.top, .horizontal], layout.spacingSm)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack(alignment: .bottom, spacing: layout.spacingXs) {
+            // The text field stays the same view in both layouts, so it keeps the keyboard as the
+            // buttons move below it. The buttons are made again in their new place.
+            HStack(spacing: 0) {
+                if !isExpanded {
+                    leading
+                }
                 textField
-                    .padding(.leading, layout.spacingXs)
-                    .padding(.vertical, layout.spacingXxs)
-                    // One line sits level with the buttons.
-                    .frame(minHeight: layout.buttonVisualHeightSm)
+                    .padding(.horizontal, isExpanded ? layout.spacingMd : 0)
+                    .padding(.top, isExpanded ? layout.spacingSm + layout.spacingXxxs : 0)
+                    .padding(.bottom, isExpanded ? layout.spacingXxxs : 0)
+                if !isExpanded {
+                    actions
+                }
+            }
+            .frame(minHeight: isExpanded ? 0 : layout.buttonHitTargetMinHeight)
 
-                actions
+            if isExpanded {
+                HStack(spacing: 0) {
+                    leading
+                    Spacer(minLength: 0)
+                    actions
+                }
+                .frame(minHeight: layout.buttonHitTargetMinHeight)
             }
         }
-        .padding(layout.spacingXs)
         .background(
             RoundedRectangle(cornerRadius: layout.radius3xl)
                 .fill(Color(colors.composerBackground))
-                .elevation(light: layout.lightElevation1, dark: layout.darkElevation1)
+                .elevation(light: layout.lightElevation3, dark: layout.darkElevation3)
         )
         .overlay(RoundedRectangle(cornerRadius: layout.radius3xl).strokeBorder(Color(colors.composerBorder)))
         .onAppear {
@@ -110,6 +139,33 @@ public struct MessageComposerInputView<TrailingView: View>: View {
             if newText.isEmpty {
                 speechHandler.stop()
             }
+        }
+    }
+
+    // One row while there is nothing to edit; the text above the buttons once there is.
+    private var isExpanded: Bool {
+        isFocused || !composerState.text.isEmpty
+    }
+
+    // At least as wide as the text's padding, so the text keeps clear of the edge without a
+    // leading view.
+    private var leading: some View {
+        ZStack(alignment: .leading) {
+            Color.clear.frame(width: layout.spacingMd, height: 0)
+            leadingView
+                .padding(.horizontal, layout.spacingXs)
+        }
+    }
+
+    // At least as wide as the text's padding, as the leading view is.
+    private var actions: some View {
+        ZStack(alignment: .trailing) {
+            Color.clear.frame(width: layout.spacingMd, height: 0)
+            HStack(spacing: layout.spacingXs) {
+                trailingView
+                primaryAction
+            }
+            .padding(.trailing, layout.spacingXs)
         }
     }
 
@@ -139,14 +195,24 @@ public struct MessageComposerInputView<TrailingView: View>: View {
             .foregroundColor(Color(colors.composerPlaceholder))
     }
 
-    // The trailing view, the send button and the stop button share one spot and only fade in
-    // and out, so the field never changes width as you type.
-    private var actions: some View {
-        ZStack {
-            trailingView
-                .opacity(composerState.isGenerating ? 0 : (canSend ? 0 : 1))
-                .accessibilityHidden(composerState.isGenerating || canSend)
-
+    // The stop button while a response is generating, the send button once there is something
+    // to send, and the idle view otherwise.
+    @ViewBuilder
+    private var primaryAction: some View {
+        if composerState.isGenerating {
+            Button {
+                onStopGenerating?()
+            } label: {
+                images.composerStopGenerating
+                    .font(fonts.composerIcon)
+                    .foregroundStyle(Color(colors.composerSendButtonIcon))
+                    .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
+                    .padding(layout.buttonPaddingYSm)
+                    .background(Circle().fill(Color(colors.composerSendButtonBackground)))
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel(L10n.Composer.stopGenerating)
+        } else if canSend {
             Button {
                 send()
             } label: {
@@ -160,23 +226,9 @@ public struct MessageComposerInputView<TrailingView: View>: View {
                     .background(Circle().fill(Color(colors.composerSendButtonBackground)))
                     .contentShape(Circle())
             }
-            .opacity(composerState.isGenerating ? 0 : (canSend ? 1 : 0))
             .accessibilityLabel(L10n.Composer.send)
-            .accessibilityHidden(composerState.isGenerating || !canSend)
-
-            Button {
-                onStopGenerating?()
-            } label: {
-                images.composerStopGenerating
-                    .font(fonts.composerIcon)
-                    .foregroundStyle(Color(colors.composerIcon))
-                    .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
-                    .padding(layout.buttonPaddingYSm)
-                    .contentShape(Circle())
-            }
-            .opacity(composerState.isGenerating ? 1 : 0)
-            .accessibilityLabel(L10n.Composer.stopGenerating)
-            .accessibilityHidden(!composerState.isGenerating)
+        } else {
+            idleView
         }
     }
 
@@ -200,20 +252,28 @@ public struct MessageComposerInputView<TrailingView: View>: View {
 }
 
 @available(iOS 15.0, macOS 12.0, *)
-public extension MessageComposerInputView where TrailingView == SpeechToTextButton {
-    /// Creates the input with the default ``SpeechToTextButton`` inside the field.
+public extension MessageComposerInputView
+where LeadingView == AddAttachmentsButton, TrailingView == SpeechToTextButton, IdleView == EmptyView {
+    /// Creates the input with the default ``AddAttachmentsButton`` and ``SpeechToTextButton``
+    /// inside the field.
     init(
         composerState: MessageComposerState,
         speechHandler: SpeechHandler,
+        placeholder: String? = nil,
         onMessageSend: @escaping (MessageData) -> Void,
         onStopGenerating: (() -> Void)? = nil
     ) {
         self.init(
             composerState: composerState,
             speechHandler: speechHandler,
+            leadingView: AddAttachmentsButton {
+                composerState.sheetShown = true
+            },
             trailingView: SpeechToTextButton(speechHandler: speechHandler) { newText in
                 composerState.text = newText
             },
+            idleView: EmptyView(),
+            placeholder: placeholder,
             onMessageSend: onMessageSend,
             onStopGenerating: onStopGenerating
         )

@@ -217,8 +217,8 @@ private final class DefaultAgentSessionComponentFactory: AgentSessionComponentFa
     }
 }
 
-/// The composer with the way into voice mode beside the message box. Its button and its
-/// field float over the conversation, so they are glass rather than filled.
+/// The composer with the way into voice mode in its field, in the send button's place while
+/// there is nothing to send.
 private final class DefaultMessageComposerFactory: MessageComposerFactory {
     let onTalk: () -> Void
 
@@ -226,30 +226,19 @@ private final class DefaultMessageComposerFactory: MessageComposerFactory {
         self.onTalk = onTalk
     }
 
-    func makeLeadingComposerView(options: MessageComposerLeadingViewOptions) -> some View {
-        AddAttachmentsButton(onTap: options.onTap)
-            .modifier(Floating(shape: .circle, isInteractive: true))
-    }
-
-    func makeComposerInputView(options: MessageComposerInputViewOptions) -> some View {
-        MessageComposerInputView(
-            composerState: options.composerState, speechHandler: options.speechHandler,
-            onMessageSend: options.onMessageSend, onStopGenerating: options.onStopGenerating
-        )
-        .modifier(Floating(shape: .rect(cornerRadius: AIAppearance.shared.tokens.layout.radius3xl), isInteractive: true))
-    }
-
-    // In the send button's colors rather than the system tint, so the two blues match.
+    // In the send button's colors and size, as it takes the send button's place.
     func makeTrailingComposerView(options: MessageComposerTrailingViewOptions) -> some View {
-        let colors = AIAppearance.shared.colors
+        let appearance = AIAppearance.shared
+        let layout = appearance.tokens.layout
         return Button(action: onTalk) {
             Image(systemName: "waveform")
-                .fontWeight(.semibold)
-                .foregroundStyle(Color(colors.composerSendButtonIcon))
+                .font(appearance.fonts.composerSendButtonIcon)
+                .foregroundStyle(Color(appearance.colors.composerSendButtonIcon))
+                .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
+                .padding(layout.buttonPaddingYSm)
+                .background(Circle().fill(Color(appearance.colors.composerSendButtonBackground)))
+                .contentShape(Circle())
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.circle)
-        .tint(Color(colors.composerSendButtonBackground))
         .accessibilityLabel("Talk to Juno")
     }
 }
@@ -276,11 +265,10 @@ private struct ComposerBar<Bar: View>: ViewModifier {
 /// and a material before.
 private struct Floating<S: Shape>: ViewModifier {
     let shape: S
-    var isInteractive = false
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
-            content.glassEffect(.regular.interactive(isInteractive), in: shape)
+            content.glassEffect(.regular, in: shape)
         } else {
             content.background(.regularMaterial, in: shape)
         }
