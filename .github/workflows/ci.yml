@@ -83,10 +83,11 @@ jobs:
             exit 1
           fi
 
-      # Both builds resolve into one checkout directory, so the Stream SDKs and WebRTC are
-      # fetched once a run. Each compiles into its own DerivedData: the demo app takes the
-      # versions its Package.resolved pins, the package's tests those Package.swift allows, and
-      # a module built from one StreamWebRTC's headers fails the build that has the other's.
+      # Every build resolves into one checkout directory, so the Stream SDKs and WebRTC are
+      # fetched once a run. StreamAgents.xcodeproj's tests and demo app take the versions its
+      # Package.resolved pins and share a DerivedData. The SwiftPM check takes the versions
+      # Package.swift allows and compiles into its own: a module built from one StreamWebRTC's
+      # headers fails the build that has the other's.
       - uses: actions/cache/restore@v4
         id: packages
         with:
@@ -95,14 +96,15 @@ jobs:
           restore-keys: swiftpm-${{ runner.os }}-xcode27-
 
       # The package is iOS only, so it is tested on a simulator rather than with `swift test`.
-      # The workspace's `StreamAgents` scheme builds every product and runs StreamAgentsTests.
+      # The project's `StreamAgents` scheme builds every product's framework and runs
+      # StreamAgentsTests.
       - name: Build the tests
         id: build-tests
         timeout-minutes: 15
         run: |
           device=$(xcrun simctl list devices available -j | python3 -c "import json, sys; devices = json.load(sys.stdin)['devices']; print(next(d['udid'] for runtime, found in devices.items() if 'iOS' in runtime for d in found if d['name'].startswith('iPhone')))")
           echo "SIMULATOR=$device" >> "$GITHUB_ENV"
-          xcodebuild build-for-testing -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination "platform=iOS Simulator,id=$device" \
+          xcodebuild build-for-testing -project StreamAgents.xcodeproj -scheme StreamAgents -destination "platform=iOS Simulator,id=$device" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -derivedDataPath "$RUNNER_TEMP/DerivedData"
 
       # Booting takes this runner minutes and starves whatever runs beside it, and tests
@@ -136,7 +138,7 @@ jobs:
       - name: Test
         timeout-minutes: 15
         run: |
-          xcodebuild test-without-building -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination "platform=iOS Simulator,id=$SIMULATOR" \
+          xcodebuild test-without-building -project StreamAgents.xcodeproj -scheme StreamAgents -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -parallel-testing-enabled NO -disable-concurrent-destination-testing -collect-test-diagnostics never
 
@@ -144,25 +146,35 @@ jobs:
         if: always() && env.SIMULATOR != ''
         run: xcrun simctl shutdown "$SIMULATOR" || true
 
-      # From the project rather than the workspace, so it builds with the versions the demo's
-      # Package.resolved pins.
+      # In the tests' DerivedData and for the tests' simulator, so the frameworks the tests
+      # built are reused.
       - name: Build the demo app
         id: build-demo
         timeout-minutes: 10
         run: |
-          xcodebuild build -project StreamAgents.xcodeproj -scheme SwiftAssistant -destination 'generic/platform=iOS Simulator' \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -derivedDataPath "$RUNNER_TEMP/DemoDerivedData"
+          xcodebuild build -project StreamAgents.xcodeproj -scheme SwiftAssistant -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -derivedDataPath "$RUNNER_TEMP/DerivedData"
+
+      # StreamAgents.xcodeproj compiles Sources/ as frameworks of its own and never reads
+      # Package.swift, which is what apps get. This app takes every product from Package.swift,
+      # by path, as an app does, at the versions it allows.
+      - name: Build the package with SwiftPM
+        id: build-spm
+        timeout-minutes: 15
+        run: |
+          xcodebuild build -project Integration/SPM/SwiftPackageManager.xcodeproj -scheme SwiftPackageManager -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -derivedDataPath "$RUNNER_TEMP/SPMDerivedData"
 
       # Saved even when a test fails, so a red run still leaves the next one a warm cache. Only
       # a push to main saves it: a pull request's copy serves that pull request alone and fills
       # the cache that all workflows of the repository share. Not from a cancelled run, a failed
-      # test build or a failed demo build, whose fetch may have stopped half way: a key once
-      # saved is restored as is and never saved again.
+      # test build or a failed demo or SwiftPM build, whose fetch may have stopped half way: a key
+      # once saved is restored as is and never saved again.
       - uses: actions/cache/save@v4
         if: >-
           !cancelled() && github.event_name == 'push' && steps.packages.outcome == 'success'
           && steps.build-tests.outcome == 'success' && steps.build-demo.outcome != 'failure'
-          && steps.packages.outputs.cache-hit != 'true'
+          && steps.build-spm.outcome != 'failure' && steps.packages.outputs.cache-hit != 'true'
         with:
           path: ${{ runner.temp }}/spm
           key: ${{ steps.packages.outputs.cache-primary-key }}

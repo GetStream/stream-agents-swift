@@ -8,8 +8,9 @@ This repository holds the iOS SDK alone:
 | Path | What it is |
 | --- | --- |
 | `Package.swift`, `Sources/`, `Tests/` | The package: `StreamAgentsCore`, `StreamAgentsVoice`, `StreamAgentsUI` (with `StreamAgentsCMark`), `StreamAgentsA2UI`, `StreamAgentsOpenUI`, and one test target |
-| `StreamAgents.xcworkspace` | The package and the demo app together: the `StreamAgents` scheme builds and tests the package, `SwiftAssistant` runs the app |
-| `StreamAgents.xcodeproj`, `DemoApp/` | The demo app, Juno, and the backend that configures its agent ([DemoApp/README.md](DemoApp/README.md)) |
+| `StreamAgents.xcodeproj` | Every product as a framework built from `Sources/`, the tests and the demo app: the `StreamAgents` scheme builds and tests the frameworks, a scheme per product builds it alone, `SwiftAssistant` runs the app |
+| `DemoApp/` | The demo app, Juno, and the backend that configures its agent ([DemoApp/README.md](DemoApp/README.md)) |
+| `Integration/SPM/` | An app that takes every product from `Package.swift`, as apps do, so CI builds the manifest that ships |
 | `Contract/` | The parts of the router the SDK is generated from and tested against, copied from GetStream/Agents |
 | `Scripts/` | `generate.py` (the client), `sync-contract.sh` (`Contract/`) |
 
@@ -107,19 +108,27 @@ which `WireTests` reads from `Contract/`.
 ## Tests
 
 The package is iOS only, so the tests run on a simulator rather than with `swift test`, from
-the root of the repository. One test target covers every module, through the workspace's
+the root of the repository. One test target covers every module, through the project's
 `StreamAgents` scheme:
 
 ```bash
-xcodebuild test -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+xcodebuild test -project StreamAgents.xcodeproj -scheme StreamAgents -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-The workspace is what makes the package's test target reachable beside the demo app's project: a
-project that only references the package locally cannot run its tests. It also turns on the
-package's `Voice` trait, which `StreamAgentsVoice` and so the test target need: the demo
-project's reference to the package turns it on, and that holds for the whole workspace. Opened on
-its own, `Package.swift` builds with its default traits, so the products other than voice build
-there but the tests do not.
+The project does not read `Package.swift`: as in stream-chat-swift, each product is a framework
+target over its folder in `Sources/` (a synchronized folder, so a new file needs no project
+change), `StreamAgentsCMark` is a static library, and the tests and the demo app link the
+frameworks. The SDK's targets define `Voice`, as SwiftPM does when the package's `Voice` trait
+is on, so `StreamAgentsVoice` and the tests build. It pins its own versions of Stream Core and
+Stream Video, in its `Package.resolved`, so a change to a dependency's version in
+`Package.swift` has to be made in the project too.
+`Integration/SPM/SwiftPackageManager.xcodeproj` builds the package as an app gets it, from
+`Package.swift` at the versions it allows, with the `Voice` trait on; CI builds it on every
+pull request:
+
+```bash
+xcodebuild build -project Integration/SPM/SwiftPackageManager.xcodeproj -scheme SwiftPackageManager -destination 'generic/platform=iOS Simulator'
+```
 
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` is needed whenever
 `xcode-select -p` points at `/Library/Developer/CommandLineTools`, which has no simulator.
@@ -132,7 +141,7 @@ Against a running router:
 
 ```bash
 TEST_RUNNER_VISION_AGENTS_URL=http://localhost:8080 TEST_RUNNER_VISION_AGENTS_CUSTOMER_ID=examples \
-  xcodebuild test -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+  xcodebuild test -project StreamAgents.xcodeproj -scheme StreamAgents -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
 That enables `LiveTests`, which creates a real session, asks the model something and waits for
@@ -154,9 +163,10 @@ what they share is in `Backend` and tested there (`StreamCredentialsTests`).
 ## CI
 
 [`ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`: the
-generator check and its tests, the package's tests on a simulator, the demo app's build, and the
-demo's Go backend. [`contract-drift.yml`](.github/workflows/contract-drift.yml) checks the client
-against GetStream/Agents' `main` every day.
+generator check and its tests, the tests on a simulator, the demo app's build, a build of
+`Package.swift` as an app takes it (`Integration/SPM`), and the demo's Go backend.
+[`contract-drift.yml`](.github/workflows/contract-drift.yml) checks the client against
+GetStream/Agents' `main` every day.
 
 ## Releasing
 

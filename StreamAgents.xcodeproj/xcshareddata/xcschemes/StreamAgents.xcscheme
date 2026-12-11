@@ -14,10 +14,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsCore"
-               BuildableName = "StreamAgentsCore"
+               BlueprintIdentifier = "1C7C15306A1BE051515EF997"
+               BuildableName = "StreamAgentsCore.framework"
                BlueprintName = "StreamAgentsCore"
-               ReferencedContainer = "container:">
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -28,10 +28,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsVoice"
-               BuildableName = "StreamAgentsVoice"
+               BlueprintIdentifier = "E591159AE26725223A137794"
+               BuildableName = "StreamAgentsVoice.framework"
                BlueprintName = "StreamAgentsVoice"
-               ReferencedContainer = "container:">
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -42,10 +42,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsUI"
-               BuildableName = "StreamAgentsUI"
+               BlueprintIdentifier = "9BF9913F92F1424972E9A114"
+               BuildableName = "StreamAgentsUI.framework"
                BlueprintName = "StreamAgentsUI"
-               ReferencedContainer = "container:">
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -56,10 +56,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsA2UI"
-               BuildableName = "StreamAgentsA2UI"
+               BlueprintIdentifier = "1172F44D02351497D663F6D9"
+               BuildableName = "StreamAgentsA2UI.framework"
                BlueprintName = "StreamAgentsA2UI"
-               ReferencedContainer = "container:">
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -70,10 +70,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsOpenUI"
-               BuildableName = "StreamAgentsOpenUI"
+               BlueprintIdentifier = "EEA051830389F78D5210DDB0"
+               BuildableName = "StreamAgentsOpenUI.framework"
                BlueprintName = "StreamAgentsOpenUI"
-               ReferencedContainer = "container:">
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -89,10 +89,10 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsTests"
-               BuildableName = "StreamAgentsTests"
+               BlueprintIdentifier = "33C7BF3E862681BC24CCE5D4"
+               BuildableName = "StreamAgentsTests.xctest"
                BlueprintName = "StreamAgentsTests"
-               ReferencedContainer = "container:">
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>

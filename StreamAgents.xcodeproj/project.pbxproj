@@ -3,218 +3,893 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 60;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
-		B2000101 /* AssistantApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000001 /* AssistantApp.swift */; };
-		B2000102 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000002 /* RootView.swift */; };
-		B2000103 /* ConversationList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000003 /* ConversationList.swift */; };
-		B2000104 /* ChatScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000004 /* ChatScreen.swift */; };
-		B2000105 /* AgentChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000005 /* AgentChat.swift */; };
-		B2000107 /* VoiceMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000007 /* VoiceMode.swift */; };
-		B2000108 /* VoiceMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000008 /* VoiceMeter.swift */; };
-		B2000109 /* Captions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000009 /* Captions.swift */; };
-		B200010A /* Assistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000A /* Assistant.swift */; };
-		B200010B /* DeviceTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000B /* DeviceTools.swift */; };
-		B200010C /* Conversations.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000C /* Conversations.swift */; };
-		B200010F /* Gmail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000F /* Gmail.swift */; };
-		B2000111 /* TripComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000011 /* TripComponents.swift */; };
-		B2000114 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000014 /* Brand.swift */; };
-		B2000113 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000013 /* Settings.swift */; };
-		B2000112 /* UIComponents.json in Resources */ = {isa = PBXBuildFile; fileRef = B2000012 /* UIComponents.json */; };
-		B2000201 /* StreamAgentsCore in Frameworks */ = {isa = PBXBuildFile; productRef = B2000301 /* StreamAgentsCore */; };
-		B2000203 /* StreamAgentsUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2000303 /* StreamAgentsUI */; };
-		B2000204 /* StreamVideo in Frameworks */ = {isa = PBXBuildFile; productRef = B2000304 /* StreamVideo */; };
-		B2000205 /* StreamVideoSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2000305 /* StreamVideoSwiftUI */; };
-		B2000206 /* StreamAgentsOpenUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2000306 /* StreamAgentsOpenUI */; };
-		B2000207 /* StreamAgentsA2UI in Frameworks */ = {isa = PBXBuildFile; productRef = B2000307 /* StreamAgentsA2UI */; };
-		B2000208 /* StreamAgentsVoice in Frameworks */ = {isa = PBXBuildFile; productRef = B2000308 /* StreamAgentsVoice */; };
+		01576C34C56A31044FDD0D21 /* StreamAgentsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */; };
+		0DDEF98A087F2F1A71546093 /* StreamCoreUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5421FEF5DB3D4E6571973D95 /* StreamCoreUI */; };
+		11B3ACBF103632C47A22182B /* StreamAgentsUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		14482A3BE6FF4ADB9B69495A /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
+		173990E26E5CEA7C28663C34 /* libStreamAgentsCMark.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 890BA9D4DD3173E89DEC8DB4 /* libStreamAgentsCMark.a */; };
+		1F4317004DAA506AB3F600AF /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
+		22EB3D4DC96AD9062C901175 /* StreamAgentsOpenUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */; };
+		26396FD8402F1230C7567D64 /* StreamAgentsOpenUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */; };
+		2B73351CAB3D03309AFCD825 /* StreamAgentsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */; };
+		455E743118190DA30708FB21 /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
+		4F76BB885048A5CE4732A91F /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
+		5BA93F8A8244E3CC5063396D /* StreamAgentsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */; };
+		6EFE01F74814F04DB0BE1B54 /* StreamAgentsCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		728116FA475C3A876C92F959 /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
+		74AA2DCA5627F8EA8317523C /* StreamAgentsA2UI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */; };
+		85489D5302F1364EAEC67135 /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
+		95DE7B0A7F19CDA0C92C8919 /* StreamAgentsVoice.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */; };
+		97FFEA1B037D46E760523013 /* StreamAgentsVoice.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		991DB724B3196990B3F54423 /* StreamVideo in Frameworks */ = {isa = PBXBuildFile; productRef = DC18F05DA7F3ECF12D043897 /* StreamVideo */; };
+		CA4BEA895BB6CE430273541E /* StreamAgentsA2UI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		CD89FB33DADFA8BFCA817289 /* StreamAgentsVoice.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */; };
+		D2DC9E63F9C9871EF3EBB2B5 /* StreamVideoSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 660BAE13C0385F2274F3DB29 /* StreamVideoSwiftUI */; };
+		D45037A682E2DE5D3EEAFC71 /* StreamAgentsA2UI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */; };
+		D7EDA9047145FCE19844595D /* StreamAgentsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */; };
+		DE08BCFA90DD1CBAB1DD4586 /* StreamAgentsOpenUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		16D6034DB6CC944957E449B1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9BF9913F92F1424972E9A114;
+			remoteInfo = StreamAgentsUI;
+		};
+		189EC78943DEA042515107E6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1C7C15306A1BE051515EF997;
+			remoteInfo = StreamAgentsCore;
+		};
+		27EE40CBD9BCBD75E7477F3F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1172F44D02351497D663F6D9;
+			remoteInfo = StreamAgentsA2UI;
+		};
+		2E159EFA152F2365C2F9A53B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E591159AE26725223A137794;
+			remoteInfo = StreamAgentsVoice;
+		};
+		42BC79F01BD9F3645C807D00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9BF9913F92F1424972E9A114;
+			remoteInfo = StreamAgentsUI;
+		};
+		446405D2BAFC9A49C35CD88C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1C7C15306A1BE051515EF997;
+			remoteInfo = StreamAgentsCore;
+		};
+		672C6C74A6E40D0D6B042984 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E591159AE26725223A137794;
+			remoteInfo = StreamAgentsVoice;
+		};
+		68502CEBF157154E7FD0C223 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1C7C15306A1BE051515EF997;
+			remoteInfo = StreamAgentsCore;
+		};
+		69FEF14B5DAA67A6A033F8A5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1C7C15306A1BE051515EF997;
+			remoteInfo = StreamAgentsCore;
+		};
+		77AF5F6903703DDDBF3F85E7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1C7C15306A1BE051515EF997;
+			remoteInfo = StreamAgentsCore;
+		};
+		7BA15890A2DE849DD6CCB96B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9BF9913F92F1424972E9A114;
+			remoteInfo = StreamAgentsUI;
+		};
+		91837B3A154DDE26354033B2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1C7C15306A1BE051515EF997;
+			remoteInfo = StreamAgentsCore;
+		};
+		9BE99A6063C71D5B58A465BF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EEA051830389F78D5210DDB0;
+			remoteInfo = StreamAgentsOpenUI;
+		};
+		A0DDA3AB131A16F21268AD1D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EEA051830389F78D5210DDB0;
+			remoteInfo = StreamAgentsOpenUI;
+		};
+		A2527A3098C37BECCC6F7324 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9BF9913F92F1424972E9A114;
+			remoteInfo = StreamAgentsUI;
+		};
+		E6DBD6E01830E68D65CC4617 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EC21F0E4D6F668847A3B5027;
+			remoteInfo = StreamAgentsCMark;
+		};
+		EDEC5770DFC6771DC0FC7B03 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1172F44D02351497D663F6D9;
+			remoteInfo = StreamAgentsA2UI;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CB1BF8FA850217A910DC83BB /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			name = "Embed Frameworks";
+			files = (
+				6EFE01F74814F04DB0BE1B54 /* StreamAgentsCore.framework in Embed Frameworks */,
+				97FFEA1B037D46E760523013 /* StreamAgentsVoice.framework in Embed Frameworks */,
+				11B3ACBF103632C47A22182B /* StreamAgentsUI.framework in Embed Frameworks */,
+				CA4BEA895BB6CE430273541E /* StreamAgentsA2UI.framework in Embed Frameworks */,
+				DE08BCFA90DD1CBAB1DD4586 /* StreamAgentsOpenUI.framework in Embed Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		B2000001 /* AssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantApp.swift; sourceTree = "<group>"; };
-		B2000002 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		B2000003 /* ConversationList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationList.swift; sourceTree = "<group>"; };
-		B2000004 /* ChatScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatScreen.swift; sourceTree = "<group>"; };
-		B2000005 /* AgentChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentChat.swift; sourceTree = "<group>"; };
-		B2000007 /* VoiceMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMode.swift; sourceTree = "<group>"; };
-		B2000008 /* VoiceMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMeter.swift; sourceTree = "<group>"; };
-		B2000009 /* Captions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Captions.swift; sourceTree = "<group>"; };
-		B200000A /* Assistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Assistant.swift; sourceTree = "<group>"; };
-		B200000B /* DeviceTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTools.swift; sourceTree = "<group>"; };
-		B200000C /* Conversations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversations.swift; sourceTree = "<group>"; };
-		B200000F /* Gmail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gmail.swift; sourceTree = "<group>"; };
-		B200000E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		B2000011 /* TripComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripComponents.swift; sourceTree = "<group>"; };
-		B2000014 /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
-		B2000013 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
-		B2000012 /* UIComponents.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = UIComponents.json; sourceTree = "<group>"; };
-		B2000010 /* SwiftAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = StreamAgentsVoice.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		79DACEE94240941D25894CEF /* SwiftAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		890BA9D4DD3173E89DEC8DB4 /* libStreamAgentsCMark.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libStreamAgentsCMark.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = StreamAgentsA2UI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = StreamAgentsUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = StreamAgentsCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = StreamAgentsOpenUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F062B1F1F51CF9614D4E9265 /* StreamAgentsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StreamAgentsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		8F2AA017FF43978EA43D8776 /* Exceptions for "SwiftAssistant" folder in "SwiftAssistant" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B2000600 /* SwiftAssistant */;
+		};
+		B498AEF82B44164DC2B27743 /* Exceptions for "StreamAgentsCMark" folder in "StreamAgentsCMark" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				case_fold_switch.inc,
+				entities.inc,
+				include/module.modulemap,
+			);
+			target = EC21F0E4D6F668847A3B5027 /* StreamAgentsCMark */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0F321B00D449B421FF7A1F9E /* StreamAgentsCore */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StreamAgentsCore;
+			sourceTree = "<group>";
+		};
+		301D1A7F96BA4865B880E290 /* StreamAgentsOpenUI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StreamAgentsOpenUI;
+			sourceTree = "<group>";
+		};
+		42AB3CC30A958B2BC0B50B29 /* StreamAgentsVoice */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StreamAgentsVoice;
+			sourceTree = "<group>";
+		};
+		555371A1667902F403486F12 /* StreamAgentsUI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StreamAgentsUI;
+			sourceTree = "<group>";
+		};
+		5C95472E7E5B735CF1662011 /* StreamAgentsTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StreamAgentsTests;
+			sourceTree = "<group>";
+		};
+		B2C8931024D45A0D377294FD /* StreamAgentsCMark */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B498AEF82B44164DC2B27743 /* Exceptions for "StreamAgentsCMark" folder in "StreamAgentsCMark" target */,
+			);
+			path = StreamAgentsCMark;
+			sourceTree = "<group>";
+		};
+		F3E7C79B6820BF7847B8B0C4 /* StreamAgentsA2UI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StreamAgentsA2UI;
+			sourceTree = "<group>";
+		};
+		FE985A2200EE09EA3CC7EDAD /* SwiftAssistant */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8F2AA017FF43978EA43D8776 /* Exceptions for "SwiftAssistant" folder in "SwiftAssistant" target */,
+			);
+			path = SwiftAssistant;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
 /* Begin PBXFrameworksBuildPhase section */
-		B2000400 /* Frameworks */ = {
+		0318DA8C29249A745EE3CE5F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B2000201 /* StreamAgentsCore in Frameworks */,
-				B2000203 /* StreamAgentsUI in Frameworks */,
-				B2000204 /* StreamVideo in Frameworks */,
-				B2000205 /* StreamVideoSwiftUI in Frameworks */,
-				B2000206 /* StreamAgentsOpenUI in Frameworks */,
-				B2000207 /* StreamAgentsA2UI in Frameworks */,
-				B2000208 /* StreamAgentsVoice in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53349C3B5BDBE7202E5A0007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1F4317004DAA506AB3F600AF /* StreamAgentsCore.framework in Frameworks */,
+				95DE7B0A7F19CDA0C92C8919 /* StreamAgentsVoice.framework in Frameworks */,
+				01576C34C56A31044FDD0D21 /* StreamAgentsUI.framework in Frameworks */,
+				74AA2DCA5627F8EA8317523C /* StreamAgentsA2UI.framework in Frameworks */,
+				22EB3D4DC96AD9062C901175 /* StreamAgentsOpenUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		896751B42F15C943970C9F4A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				85489D5302F1364EAEC67135 /* StreamAgentsCore.framework in Frameworks */,
+				5BA93F8A8244E3CC5063396D /* StreamAgentsUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		965116B4A036A66155661954 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				14482A3BE6FF4ADB9B69495A /* StreamAgentsCore.framework in Frameworks */,
+				D7EDA9047145FCE19844595D /* StreamAgentsUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		98830F89CFADCBE4894AC558 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0DDEF98A087F2F1A71546093 /* StreamCoreUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C989917D628EC414AA24F9E3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				728116FA475C3A876C92F959 /* StreamAgentsCore.framework in Frameworks */,
+				CD89FB33DADFA8BFCA817289 /* StreamAgentsVoice.framework in Frameworks */,
+				2B73351CAB3D03309AFCD825 /* StreamAgentsUI.framework in Frameworks */,
+				D45037A682E2DE5D3EEAFC71 /* StreamAgentsA2UI.framework in Frameworks */,
+				26396FD8402F1230C7567D64 /* StreamAgentsOpenUI.framework in Frameworks */,
+				D2DC9E63F9C9871EF3EBB2B5 /* StreamVideoSwiftUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E65181F2F8A770A6F9A974BF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				455E743118190DA30708FB21 /* StreamAgentsCore.framework in Frameworks */,
+				173990E26E5CEA7C28663C34 /* libStreamAgentsCMark.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FD4EE0C33E1F4643F0F8EE99 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F76BB885048A5CE4732A91F /* StreamAgentsCore.framework in Frameworks */,
+				991DB724B3196990B3F54423 /* StreamVideo in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		B2000500 = {
+		2F3A6B1E78F896718625FF06 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B2000501 /* SwiftAssistant */,
-				B2000502 /* Products */,
-			);
-			sourceTree = "<group>";
-		};
-		B2000501 /* SwiftAssistant */ = {
-			isa = PBXGroup;
-			children = (
-				B2000001 /* AssistantApp.swift */,
-				B2000002 /* RootView.swift */,
-				B2000003 /* ConversationList.swift */,
-				B200000C /* Conversations.swift */,
-				B2000004 /* ChatScreen.swift */,
-				B2000005 /* AgentChat.swift */,
-				B2000007 /* VoiceMode.swift */,
-				B2000008 /* VoiceMeter.swift */,
-				B2000009 /* Captions.swift */,
-				B200000A /* Assistant.swift */,
-				B200000B /* DeviceTools.swift */,
-				B200000F /* Gmail.swift */,
-				B2000011 /* TripComponents.swift */,
-				B2000014 /* Brand.swift */,
-				B2000013 /* Settings.swift */,
-				B2000012 /* UIComponents.json */,
-				B200000E /* Info.plist */,
-			);
-			path = DemoApp/SwiftAssistant;
-			sourceTree = "<group>";
-		};
-		B2000502 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				B2000010 /* SwiftAssistant.app */,
+				CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */,
+				4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */,
+				CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */,
+				8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */,
+				D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */,
+				890BA9D4DD3173E89DEC8DB4 /* libStreamAgentsCMark.a */,
+				F062B1F1F51CF9614D4E9265 /* StreamAgentsTests.xctest */,
+				79DACEE94240941D25894CEF /* SwiftAssistant.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		420CFB359C2A33DC60BFB328 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				0F321B00D449B421FF7A1F9E /* StreamAgentsCore */,
+				42AB3CC30A958B2BC0B50B29 /* StreamAgentsVoice */,
+				555371A1667902F403486F12 /* StreamAgentsUI */,
+				F3E7C79B6820BF7847B8B0C4 /* StreamAgentsA2UI */,
+				301D1A7F96BA4865B880E290 /* StreamAgentsOpenUI */,
+				B2C8931024D45A0D377294FD /* StreamAgentsCMark */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		518DA81DB9B99529C0C0AEBE = {
+			isa = PBXGroup;
+			children = (
+				420CFB359C2A33DC60BFB328 /* Sources */,
+				74C0354F987B4FC0FDE2C044 /* Tests */,
+				AC1795886ACE88EBAF6BF006 /* DemoApp */,
+				2F3A6B1E78F896718625FF06 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		74C0354F987B4FC0FDE2C044 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				5C95472E7E5B735CF1662011 /* StreamAgentsTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		AC1795886ACE88EBAF6BF006 /* DemoApp */ = {
+			isa = PBXGroup;
+			children = (
+				FE985A2200EE09EA3CC7EDAD /* SwiftAssistant */,
+			);
+			path = DemoApp;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		B2000600 /* SwiftAssistant */ = {
+		1172F44D02351497D663F6D9 /* StreamAgentsA2UI */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B2000701 /* Build configuration list for PBXNativeTarget "SwiftAssistant" */;
+			buildConfigurationList = 150DCF4A788D9F586629E5B1 /* Build configuration list for PBXNativeTarget "StreamAgentsA2UI" */;
 			buildPhases = (
-				B2000800 /* Sources */,
-				B2000400 /* Frameworks */,
-				B2000900 /* Resources */,
+				8216DF26090B37F2663A24DE /* Sources */,
+				896751B42F15C943970C9F4A /* Frameworks */,
+				CA7A0E2386A066A223EBACEE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E6A1DF063153B63FC224BF74 /* PBXTargetDependency */,
+				38318B8272ACAABB7237FCA2 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F3E7C79B6820BF7847B8B0C4 /* StreamAgentsA2UI */,
+			);
+			name = StreamAgentsA2UI;
+			productName = StreamAgentsA2UI;
+			productReference = 8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		1C7C15306A1BE051515EF997 /* StreamAgentsCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 028E06FA34416847FA6D4F2C /* Build configuration list for PBXNativeTarget "StreamAgentsCore" */;
+			buildPhases = (
+				5467F064A7382DFBCAF9C646 /* Sources */,
+				98830F89CFADCBE4894AC558 /* Frameworks */,
+				058FE9F406AD8753342E2874 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				0F321B00D449B421FF7A1F9E /* StreamAgentsCore */,
+			);
+			name = StreamAgentsCore;
+			packageProductDependencies = (
+				5421FEF5DB3D4E6571973D95 /* StreamCoreUI */,
+			);
+			productName = StreamAgentsCore;
+			productReference = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		33C7BF3E862681BC24CCE5D4 /* StreamAgentsTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3CF3A3911F1D48F5E1356DB3 /* Build configuration list for PBXNativeTarget "StreamAgentsTests" */;
+			buildPhases = (
+				5BEB5AF803A8B2F4B03D6F89 /* Sources */,
+				53349C3B5BDBE7202E5A0007 /* Frameworks */,
+				3ECCF52DBB093AC1F9785F5F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D79A54C7CECCB4041AA39B55 /* PBXTargetDependency */,
+				8C57CA34EA4F88FB0BC6C837 /* PBXTargetDependency */,
+				91DC493ECEF5C7C906F2F8AA /* PBXTargetDependency */,
+				AFA28B66289A826E4FBA165F /* PBXTargetDependency */,
+				32E3F02E8E97388761634233 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5C95472E7E5B735CF1662011 /* StreamAgentsTests */,
+			);
+			name = StreamAgentsTests;
+			productName = StreamAgentsTests;
+			productReference = F062B1F1F51CF9614D4E9265 /* StreamAgentsTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		9BF9913F92F1424972E9A114 /* StreamAgentsUI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E71B18537A7235835FF2A231 /* Build configuration list for PBXNativeTarget "StreamAgentsUI" */;
+			buildPhases = (
+				50558DB95AFC2518F5FC8807 /* Sources */,
+				E65181F2F8A770A6F9A974BF /* Frameworks */,
+				D080B1AE6D7ABC14A605B4EE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E2F053D19C0091D7B40DF55E /* PBXTargetDependency */,
+				BE25A60C7F635158C6487623 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				555371A1667902F403486F12 /* StreamAgentsUI */,
+			);
+			name = StreamAgentsUI;
+			productName = StreamAgentsUI;
+			productReference = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		B2000600 /* SwiftAssistant */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 325E21F634AA2A5A968169B1 /* Build configuration list for PBXNativeTarget "SwiftAssistant" */;
+			buildPhases = (
+				73B9844E494DB056770EA5E1 /* Sources */,
+				C989917D628EC414AA24F9E3 /* Frameworks */,
+				6D01993B0DC936B9351280CA /* Resources */,
+				CB1BF8FA850217A910DC83BB /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5123E7C4EF58ADDA1B43B8EC /* PBXTargetDependency */,
+				2C76AC458B2F5C35AE3EBFC5 /* PBXTargetDependency */,
+				FB0BA994D03153CDD989592B /* PBXTargetDependency */,
+				2DF6447C369725D0775F5FD7 /* PBXTargetDependency */,
+				9B888D8E56BECCE856498672 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				FE985A2200EE09EA3CC7EDAD /* SwiftAssistant */,
+			);
 			name = SwiftAssistant;
 			packageProductDependencies = (
-				B2000301 /* StreamAgentsCore */,
-				B2000303 /* StreamAgentsUI */,
-				B2000304 /* StreamVideo */,
-				B2000305 /* StreamVideoSwiftUI */,
-				B2000306 /* StreamAgentsOpenUI */,
-				B2000307 /* StreamAgentsA2UI */,
-				B2000308 /* StreamAgentsVoice */,
+				660BAE13C0385F2274F3DB29 /* StreamVideoSwiftUI */,
 			);
 			productName = SwiftAssistant;
-			productReference = B2000010 /* SwiftAssistant.app */;
+			productReference = 79DACEE94240941D25894CEF /* SwiftAssistant.app */;
 			productType = "com.apple.product-type.application";
+		};
+		E591159AE26725223A137794 /* StreamAgentsVoice */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5AD6E095EA0F267A1869CF54 /* Build configuration list for PBXNativeTarget "StreamAgentsVoice" */;
+			buildPhases = (
+				EA5D8E50DFD6F29E75E52ED3 /* Sources */,
+				FD4EE0C33E1F4643F0F8EE99 /* Frameworks */,
+				7E8FAC9AA3E3F44CC2713452 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3FCC1A25376BAE7A9DAD50E9 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				42AB3CC30A958B2BC0B50B29 /* StreamAgentsVoice */,
+			);
+			name = StreamAgentsVoice;
+			packageProductDependencies = (
+				DC18F05DA7F3ECF12D043897 /* StreamVideo */,
+			);
+			productName = StreamAgentsVoice;
+			productReference = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		EC21F0E4D6F668847A3B5027 /* StreamAgentsCMark */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE321B01A3223E505CA8FF4A /* Build configuration list for PBXNativeTarget "StreamAgentsCMark" */;
+			buildPhases = (
+				9E150BE56AA7C56A9B467A6E /* Sources */,
+				0318DA8C29249A745EE3CE5F /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B2C8931024D45A0D377294FD /* StreamAgentsCMark */,
+			);
+			name = StreamAgentsCMark;
+			productName = StreamAgentsCMark;
+			productReference = 890BA9D4DD3173E89DEC8DB4 /* libStreamAgentsCMark.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		EEA051830389F78D5210DDB0 /* StreamAgentsOpenUI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EF9C93DB0FF74C316B8893B6 /* Build configuration list for PBXNativeTarget "StreamAgentsOpenUI" */;
+			buildPhases = (
+				01E07B16A2FFFA906C9ADAE3 /* Sources */,
+				965116B4A036A66155661954 /* Frameworks */,
+				5011F49A8AF050AADC1D5A18 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D70D9E4D2A0268AEDD4347B4 /* PBXTargetDependency */,
+				3375297026AE6D297FE07105 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				301D1A7F96BA4865B880E290 /* StreamAgentsOpenUI */,
+			);
+			name = StreamAgentsOpenUI;
+			productName = StreamAgentsOpenUI;
+			productReference = D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */;
+			productType = "com.apple.product-type.framework";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		B2000A00 /* Project object */ = {
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2600;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
+					1C7C15306A1BE051515EF997 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					E591159AE26725223A137794 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					9BF9913F92F1424972E9A114 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					1172F44D02351497D663F6D9 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					EEA051830389F78D5210DDB0 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					EC21F0E4D6F668847A3B5027 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					33C7BF3E862681BC24CCE5D4 = {
+						CreatedOnToolsVersion = 26.0;
+					};
 					B2000600 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
-			buildConfigurationList = B2000700 /* Build configuration list for PBXProject "StreamAgents" */;
-			compatibilityVersion = "Xcode 14.0";
+			buildConfigurationList = 1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject "StreamAgents" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
 			);
-			mainGroup = B2000500;
+			mainGroup = 518DA81DB9B99529C0C0AEBE;
+			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				B2000B01 /* XCLocalSwiftPackageReference "." */,
-				B2000B03 /* XCRemoteSwiftPackageReference "stream-video-swift" */,
+				A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */,
+				47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */,
 			);
-			productRefGroup = B2000502 /* Products */;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2F3A6B1E78F896718625FF06 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				1C7C15306A1BE051515EF997 /* StreamAgentsCore */,
+				E591159AE26725223A137794 /* StreamAgentsVoice */,
+				9BF9913F92F1424972E9A114 /* StreamAgentsUI */,
+				1172F44D02351497D663F6D9 /* StreamAgentsA2UI */,
+				EEA051830389F78D5210DDB0 /* StreamAgentsOpenUI */,
+				EC21F0E4D6F668847A3B5027 /* StreamAgentsCMark */,
+				33C7BF3E862681BC24CCE5D4 /* StreamAgentsTests */,
 				B2000600 /* SwiftAssistant */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		B2000900 /* Resources */ = {
+		058FE9F406AD8753342E2874 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B2000112 /* UIComponents.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3ECCF52DBB093AC1F9785F5F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5011F49A8AF050AADC1D5A18 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6D01993B0DC936B9351280CA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E8FAC9AA3E3F44CC2713452 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CA7A0E2386A066A223EBACEE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D080B1AE6D7ABC14A605B4EE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		B2000800 /* Sources */ = {
+		01E07B16A2FFFA906C9ADAE3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B2000101 /* AssistantApp.swift in Sources */,
-				B2000102 /* RootView.swift in Sources */,
-				B2000103 /* ConversationList.swift in Sources */,
-				B2000104 /* ChatScreen.swift in Sources */,
-				B2000105 /* AgentChat.swift in Sources */,
-				B2000107 /* VoiceMode.swift in Sources */,
-				B2000108 /* VoiceMeter.swift in Sources */,
-				B2000109 /* Captions.swift in Sources */,
-				B200010A /* Assistant.swift in Sources */,
-				B200010B /* DeviceTools.swift in Sources */,
-				B200010C /* Conversations.swift in Sources */,
-				B200010F /* Gmail.swift in Sources */,
-				B2000111 /* TripComponents.swift in Sources */,
-				B2000114 /* Brand.swift in Sources */,
-				B2000113 /* Settings.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50558DB95AFC2518F5FC8807 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5467F064A7382DFBCAF9C646 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5BEB5AF803A8B2F4B03D6F89 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		73B9844E494DB056770EA5E1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8216DF26090B37F2663A24DE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9E150BE56AA7C56A9B467A6E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA5D8E50DFD6F29E75E52ED3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		2C76AC458B2F5C35AE3EBFC5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E591159AE26725223A137794 /* StreamAgentsVoice */;
+			targetProxy = 2E159EFA152F2365C2F9A53B /* PBXContainerItemProxy */;
+		};
+		2DF6447C369725D0775F5FD7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1172F44D02351497D663F6D9 /* StreamAgentsA2UI */;
+			targetProxy = 27EE40CBD9BCBD75E7477F3F /* PBXContainerItemProxy */;
+		};
+		32E3F02E8E97388761634233 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EEA051830389F78D5210DDB0 /* StreamAgentsOpenUI */;
+			targetProxy = 9BE99A6063C71D5B58A465BF /* PBXContainerItemProxy */;
+		};
+		3375297026AE6D297FE07105 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9BF9913F92F1424972E9A114 /* StreamAgentsUI */;
+			targetProxy = 16D6034DB6CC944957E449B1 /* PBXContainerItemProxy */;
+		};
+		38318B8272ACAABB7237FCA2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9BF9913F92F1424972E9A114 /* StreamAgentsUI */;
+			targetProxy = A2527A3098C37BECCC6F7324 /* PBXContainerItemProxy */;
+		};
+		3FCC1A25376BAE7A9DAD50E9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1C7C15306A1BE051515EF997 /* StreamAgentsCore */;
+			targetProxy = 69FEF14B5DAA67A6A033F8A5 /* PBXContainerItemProxy */;
+		};
+		5123E7C4EF58ADDA1B43B8EC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1C7C15306A1BE051515EF997 /* StreamAgentsCore */;
+			targetProxy = 446405D2BAFC9A49C35CD88C /* PBXContainerItemProxy */;
+		};
+		8C57CA34EA4F88FB0BC6C837 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E591159AE26725223A137794 /* StreamAgentsVoice */;
+			targetProxy = 672C6C74A6E40D0D6B042984 /* PBXContainerItemProxy */;
+		};
+		91DC493ECEF5C7C906F2F8AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9BF9913F92F1424972E9A114 /* StreamAgentsUI */;
+			targetProxy = 7BA15890A2DE849DD6CCB96B /* PBXContainerItemProxy */;
+		};
+		9B888D8E56BECCE856498672 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EEA051830389F78D5210DDB0 /* StreamAgentsOpenUI */;
+			targetProxy = A0DDA3AB131A16F21268AD1D /* PBXContainerItemProxy */;
+		};
+		AFA28B66289A826E4FBA165F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1172F44D02351497D663F6D9 /* StreamAgentsA2UI */;
+			targetProxy = EDEC5770DFC6771DC0FC7B03 /* PBXContainerItemProxy */;
+		};
+		BE25A60C7F635158C6487623 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EC21F0E4D6F668847A3B5027 /* StreamAgentsCMark */;
+			targetProxy = E6DBD6E01830E68D65CC4617 /* PBXContainerItemProxy */;
+		};
+		D70D9E4D2A0268AEDD4347B4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1C7C15306A1BE051515EF997 /* StreamAgentsCore */;
+			targetProxy = 77AF5F6903703DDDBF3F85E7 /* PBXContainerItemProxy */;
+		};
+		D79A54C7CECCB4041AA39B55 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1C7C15306A1BE051515EF997 /* StreamAgentsCore */;
+			targetProxy = 91837B3A154DDE26354033B2 /* PBXContainerItemProxy */;
+		};
+		E2F053D19C0091D7B40DF55E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1C7C15306A1BE051515EF997 /* StreamAgentsCore */;
+			targetProxy = 189EC78943DEA042515107E6 /* PBXContainerItemProxy */;
+		};
+		E6A1DF063153B63FC224BF74 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1C7C15306A1BE051515EF997 /* StreamAgentsCore */;
+			targetProxy = 68502CEBF157154E7FD0C223 /* PBXContainerItemProxy */;
+		};
+		FB0BA994D03153CDD989592B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9BF9913F92F1424972E9A114 /* StreamAgentsUI */;
+			targetProxy = 42BC79F01BD9F3645C807D00 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
-		B2000C01 /* Debug */ = {
+		050C97A6824645EC1B7DAC71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		1F073AD06A5859CF72C572A3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsUI;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4A43692AD8BCEEB8B727C85B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -224,44 +899,226 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"DEBUG=1",
 					"$(inherited)",
 				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/StreamAgentsCMark/include",
+				);
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
-		B2000C02 /* Release */ = {
+		52F7A5B0E800A55E666F9E57 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
-				SDKROOT = iphoneos;
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_VERSION = 6.0;
-				VALIDATE_PRODUCT = YES;
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsCore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5572BD3EA37E0140C4437868 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsVoice;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
-		B2000D01 /* Debug */ = {
+		57692DB38E438145C24B618A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/StreamAgentsCMark/include",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5D514C51D5E53C2D14B90CF6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsOpenUI;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		824E226DF9C01AD7AEDFC82D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsUI;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		82D49A6AC493C35447E6B80E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		916739CC238489E063FEF0EE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsA2UI;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1FE9015AEF9F02F072DFFBD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsA2UI;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A5D2A6C39E14CC3E21D6066D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
@@ -271,6 +1128,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DemoApp/SwiftAssistant/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -283,7 +1141,128 @@
 			};
 			name = Debug;
 		};
-		B2000D02 /* Release */ = {
+		A6851CD9854326FCF202B5E6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsVoice;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BE3B63F1B1C777E1DB3B5EA4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsOpenUI;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C28449456A5A705A7479770B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/StreamAgentsCMark/include",
+				);
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C2A47A588459F13B1C1F16EE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/StreamAgentsCMark/include",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D7AADD6A85DE89F5F3AEC619 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.getstream.StreamAgentsCore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) Voice";
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_PACKAGE_NAME = StreamAgents;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		FDE1EA3F9ED4E458F78997F3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
@@ -293,6 +1272,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DemoApp/SwiftAssistant/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -308,38 +1288,91 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B2000700 /* Build configuration list for PBXProject "StreamAgents" */ = {
+		028E06FA34416847FA6D4F2C /* Build configuration list for PBXNativeTarget "StreamAgentsCore" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B2000C01 /* Debug */,
-				B2000C02 /* Release */,
+				52F7A5B0E800A55E666F9E57 /* Debug */,
+				D7AADD6A85DE89F5F3AEC619 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B2000701 /* Build configuration list for PBXNativeTarget "SwiftAssistant" */ = {
+		150DCF4A788D9F586629E5B1 /* Build configuration list for PBXNativeTarget "StreamAgentsA2UI" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B2000D01 /* Debug */,
-				B2000D02 /* Release */,
+				916739CC238489E063FEF0EE /* Debug */,
+				A1FE9015AEF9F02F072DFFBD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject "StreamAgents" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4A43692AD8BCEEB8B727C85B /* Debug */,
+				C28449456A5A705A7479770B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		325E21F634AA2A5A968169B1 /* Build configuration list for PBXNativeTarget "SwiftAssistant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5D2A6C39E14CC3E21D6066D /* Debug */,
+				FDE1EA3F9ED4E458F78997F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3CF3A3911F1D48F5E1356DB3 /* Build configuration list for PBXNativeTarget "StreamAgentsTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				82D49A6AC493C35447E6B80E /* Debug */,
+				050C97A6824645EC1B7DAC71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5AD6E095EA0F267A1869CF54 /* Build configuration list for PBXNativeTarget "StreamAgentsVoice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A6851CD9854326FCF202B5E6 /* Debug */,
+				5572BD3EA37E0140C4437868 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CE321B01A3223E505CA8FF4A /* Build configuration list for PBXNativeTarget "StreamAgentsCMark" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57692DB38E438145C24B618A /* Debug */,
+				C2A47A588459F13B1C1F16EE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E71B18537A7235835FF2A231 /* Build configuration list for PBXNativeTarget "StreamAgentsUI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1F073AD06A5859CF72C572A3 /* Debug */,
+				824E226DF9C01AD7AEDFC82D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EF9C93DB0FF74C316B8893B6 /* Build configuration list for PBXNativeTarget "StreamAgentsOpenUI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE3B63F1B1C777E1DB3B5EA4 /* Debug */,
+				5D514C51D5E53C2D14B90CF6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		B2000B01 /* XCLocalSwiftPackageReference "." */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = .;
-			traits = (
-				Voice,
-			);
-		};
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
-		B2000B03 /* XCRemoteSwiftPackageReference "stream-video-swift" */ = {
+		47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/GetStream/stream-video-swift";
 			requirement = {
@@ -347,40 +1380,34 @@
 				minimumVersion = 1.54.0;
 			};
 		};
+		A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/GetStream/stream-core-swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.18.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		B2000301 /* StreamAgentsCore */ = {
+		5421FEF5DB3D4E6571973D95 /* StreamCoreUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = StreamAgentsCore;
+			package = A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */;
+			productName = StreamCoreUI;
 		};
-		B2000303 /* StreamAgentsUI */ = {
+		660BAE13C0385F2274F3DB29 /* StreamVideoSwiftUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = StreamAgentsUI;
-		};
-		B2000304 /* StreamVideo */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B2000B03 /* XCRemoteSwiftPackageReference "stream-video-swift" */;
-			productName = StreamVideo;
-		};
-		B2000306 /* StreamAgentsOpenUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = StreamAgentsOpenUI;
-		};
-		B2000307 /* StreamAgentsA2UI */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = StreamAgentsA2UI;
-		};
-		B2000305 /* StreamVideoSwiftUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B2000B03 /* XCRemoteSwiftPackageReference "stream-video-swift" */;
+			package = 47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */;
 			productName = StreamVideoSwiftUI;
 		};
-		B2000308 /* StreamAgentsVoice */ = {
+		DC18F05DA7F3ECF12D043897 /* StreamVideo */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = StreamAgentsVoice;
+			package = 47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */;
+			productName = StreamVideo;
 		};
 /* End XCSwiftPackageProductDependency section */
+
 	};
-	rootObject = B2000A00 /* Project object */;
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
 }

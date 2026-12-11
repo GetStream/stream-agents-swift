@@ -14,10 +14,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsVoice"
-               BuildableName = "StreamAgentsVoice"
-               BlueprintName = "StreamAgentsVoice"
-               ReferencedContainer = "container:">
+               BlueprintIdentifier = "9BF9913F92F1424972E9A114"
+               BuildableName = "StreamAgentsUI.framework"
+               BlueprintName = "StreamAgentsUI"
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -46,15 +46,6 @@
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
       debugDocumentVersioning = "YES">
-      <MacroExpansion>
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "StreamAgentsVoice"
-               BuildableName = "StreamAgentsVoice"
-               BlueprintName = "StreamAgentsVoice"
-               ReferencedContainer = "container:">
-            </BuildableReference>
-      </MacroExpansion>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">

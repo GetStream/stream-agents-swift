@@ -237,16 +237,16 @@ The app only does what a device may: the agent's config, minting user tokens and
    ```
 
 3. Put the `STREAM_API_KEY` from `.env` in `Assistant.streamAPIKey`, in `DemoApp/SwiftAssistant/Assistant.swift`.
-4. Open `StreamAgents.xcworkspace` and run the `SwiftAssistant` scheme on a simulator. On a device, put your Mac's address on the network in `Assistant.backendURL`.
+4. Open `StreamAgents.xcodeproj` and run the `SwiftAssistant` scheme on a simulator. On a device, put your Mac's address on the network in `Assistant.backendURL`.
 
 What the app shows, connecting Gmail and Linear, interactive UI and running against a local router are in [DemoApp/README.md](DemoApp/README.md).
 
 ## Development
 
-Open `StreamAgents.xcworkspace`. It holds the package, with its tests in the `StreamAgents` scheme, and the demo app, the `SwiftAssistant` scheme. Run the tests on an iOS Simulator from the repository root:
+Open `StreamAgents.xcodeproj`. It builds each product as a framework from `Sources/`, with the tests in the `StreamAgents` scheme, and the demo app, the `SwiftAssistant` scheme. Run the tests on an iOS Simulator from the repository root:
 
 ```bash
-xcodebuild test -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+xcodebuild test -project StreamAgents.xcodeproj -scheme StreamAgents -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
 The router this SDK talks to, its API spec and the server SDKs are in [GetStream/Agents](https://github.com/GetStream/Agents). Live tests, regenerating the client, keeping up with the router and releasing are in [DEVELOPMENT.md](DEVELOPMENT.md).
