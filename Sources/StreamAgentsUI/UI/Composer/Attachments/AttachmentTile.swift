@@ -7,19 +7,24 @@ import SwiftUI
 
 @available(iOS 15.0, macOS 12.0, *)
 struct AttachmentTile<Content: View>: View {
+    /// The tile's width and height.
+    var side: CGFloat = 100
+    /// The radius of its corners, `radiusXl` if nil.
+    var cornerRadius: CGFloat?
     @ViewBuilder var content: () -> Content
 
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.tokens.layout) private var layout
-    
+
     var body: some View {
-        RoundedRectangle(cornerRadius: layout.radiusXl)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius ?? layout.radiusXl)
+        shape
             .fill(Color(colors.attachmentPickerTileBackground))
             .overlay {
                 content()
-                    .clipShape(RoundedRectangle(cornerRadius: layout.radiusXl))
+                    .clipShape(shape)
             }
-            .frame(width: 100, height: 100)
-            .contentShape(RoundedRectangle(cornerRadius: layout.radiusXl))
+            .frame(width: side, height: side)
+            .contentShape(shape)
     }
 }

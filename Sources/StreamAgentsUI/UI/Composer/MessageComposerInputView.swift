@@ -56,24 +56,24 @@ public struct MessageComposerInputView<TrailingView: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: layout.spacingXs) {
-            Group {
-                if !composerState.attachments.isEmpty {
-                    // It runs past this group's padding and the field's, to the field's edges.
-                    SelectedAttachmentsRow(composerState: composerState, edgeInset: layout.spacingXxs + layout.spacingXs)
-                }
+            if !composerState.attachments.isEmpty {
+                // It runs past the field's padding to its edges. Each photo keeps room of its own
+                // around it for its remove button.
+                SelectedAttachmentsRow(composerState: composerState, edgeInset: layout.spacingXs)
+                    // The photos' scroll view would take any height it is offered, which leaves
+                    // the field fewer lines. Only the field gives way when the screen is short.
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-                if let selectedChatOption = composerState.selectedChatOption {
-                    SelectedChatOptionChip(option: selectedChatOption) {
-                        withAnimation {
-                            composerState.selectedChatOption = nil
-                        }
+            if let selectedChatOption = composerState.selectedChatOption {
+                SelectedChatOptionChip(option: selectedChatOption) {
+                    withAnimation {
+                        composerState.selectedChatOption = nil
                     }
                 }
+                .padding([.top, .horizontal], layout.spacingXxs)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .padding([.top, .horizontal], layout.spacingXxs)
-            // The photos' scroll view would take any height it is offered, which leaves the field
-            // fewer lines. Only the field gives way when the screen is short.
-            .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .bottom, spacing: layout.spacingXs) {
                 textField

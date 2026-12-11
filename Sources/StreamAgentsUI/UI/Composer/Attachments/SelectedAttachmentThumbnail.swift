@@ -7,28 +7,44 @@ import StreamCore
 import SwiftUI
 import UIKit
 
+/// A photo picked for the next message, with the button that removes it on its corner.
+///
+/// The photo sits `spacingXxs` inside the view, which leaves room for the button to stand out
+/// past the photo's corner.
 @available(iOS 15.0, macOS 12.0, *)
 struct SelectedAttachmentThumbnail: View {
     let url: URL
     let onRemove: () -> Void
-    
+
     @State private var image: UIImage?
     @State private var didFail = false
 
     @Environment(\.displayScale) private var displayScale
     @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
+    /// The photo's width and height.
+    static let side: CGFloat = 72
+    /// The area that takes a tap on the remove button, the least a touch target should be.
+    private static let removeTapArea: CGFloat = 48
+
     var body: some View {
-        ThumbnailTile(image: image, didFail: didFail)
+        ThumbnailTile(image: image, didFail: didFail, side: Self.side, cornerRadius: layout.radiusLg)
+            // Inside the photo, so it stays the photo's size.
+            .overlay(
+                RoundedRectangle(cornerRadius: layout.radiusLg)
+                    .strokeBorder(Color(colors.composerAttachmentBorder))
+            )
+            .padding(layout.spacingXxs)
             .overlay(alignment: .topTrailing) {
                 Button(action: onRemove) {
-                    TileBadge(image: images.composerRemove, fill: Color(colors.attachmentBadgeBackground))
-                        .frame(width: layout.buttonVisualHeightXs, height: layout.buttonVisualHeightXs)
+                    removeBadge
+                        .frame(width: Self.removeTapArea, height: Self.removeTapArea, alignment: .topTrailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(layout.spacingXs)
             }
             .task {
                 guard image == nil else { return }
@@ -41,8 +57,18 @@ struct SelectedAttachmentThumbnail: View {
             }
     }
     
+    // A filled circle with a ring that sets it off from the photo, and a cross.
+    private var removeBadge: some View {
+        images.composerRemove
+            .font(fonts.composerAttachmentRemoveIcon)
+            .foregroundStyle(Color(colors.composerAttachmentRemoveIcon))
+            .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
+            .background(Circle().fill(Color(colors.composerAttachmentRemoveBackground)))
+            .overlay(Circle().strokeBorder(Color(colors.composerAttachmentRemoveBorder), lineWidth: layout.iconStrokeEmphasis))
+    }
+
     private func loadImage() async -> UIImage? {
-        let side = 100 * max(displayScale, 1)
+        let side = Self.side * max(displayScale, 1)
         return await Task.detached(priority: .userInitiated) {
             let shouldStopAccessing = url.startAccessingSecurityScopedResource()
             defer {

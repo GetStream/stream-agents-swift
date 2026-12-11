@@ -30,6 +30,13 @@ extension AIAppearance {
         /// The chips of the selected chat option and of the message being edited.
         public lazy var composerChatOptionBackground: UIColor = colors.backgroundCoreInverse
         public lazy var composerChatOptionText: UIColor = colors.textOnInverse
+        /// The outline of a photo picked for the next message.
+        public lazy var composerAttachmentBorder: UIColor = colors.borderCoreOpacitySubtle
+        /// The button on a picked photo that removes it.
+        public lazy var composerAttachmentRemoveBackground: UIColor = colors.backgroundCoreInverse
+        /// The ring around the remove button, which sets it off from the photo.
+        public lazy var composerAttachmentRemoveBorder: UIColor = colors.borderCoreOnInverse
+        public lazy var composerAttachmentRemoveIcon: UIColor = colors.textOnInverse
 
         // MARK: - Attachment Picker
 
@@ -39,6 +46,7 @@ extension AIAppearance {
         public lazy var attachmentPickerTileFailureIcon: UIColor = colors.textSecondary
         public lazy var attachmentPickerOptionTitle: UIColor = colors.textPrimary
         public lazy var attachmentPickerOptionDescription: UIColor = colors.textSecondary
+        @available(*, deprecated, renamed: "composerAttachmentRemoveBackground", message: "The remove button, the only badge that used it, is drawn with composerAttachmentRemoveBackground.")
         public lazy var attachmentBadgeBackground: UIColor = colors.badgeBackgroundOverlay
         public lazy var attachmentBadgeSelectedBackground: UIColor = colors.accentPrimary
         /// The badge's icon, its ring, and the outline of an unselected badge.

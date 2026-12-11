@@ -11,5 +11,6 @@
 ## Other Changes
 
 - The SDK moved out of [GetStream/Agents](https://github.com/GetStream/Agents) into this repository. Add `https://github.com/GetStream/stream-agents-swift.git` in place of `https://github.com/GetStream/Agents.git`, and name the package `stream-agents-swift` in `.product(name:package:)` (it was `Agents`). The products, the modules and the API are the same, and the package no longer clones the whole router repository.
+- The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance. It is drawn with the new `AIAppearance.colors.composerAttachmentBorder`, `composerAttachmentRemoveBackground`, `composerAttachmentRemoveBorder` and `composerAttachmentRemoveIcon`, and `AIAppearance.fonts.composerAttachmentRemoveIcon`. `attachmentBadgeBackground`, which only the remove button used, is deprecated.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).

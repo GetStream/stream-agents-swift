@@ -11,7 +11,7 @@ import SwiftUI
 struct SelectedAttachmentsRow: View {
     @ObservedObject var composerState: MessageComposerState
     /// How far inside the composer's edges the row is placed. It runs out to them, and its first
-    /// and last photos stay this far in.
+    /// and last photos, with the room each keeps around it for its remove button, stay this far in.
     let edgeInset: CGFloat
 
     @State private var overflow = Overflow()
@@ -21,7 +21,7 @@ struct SelectedAttachmentsRow: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: layout.spacingSm) {
+            HStack(spacing: layout.spacingXs) {
                 ForEach(composerState.attachments, id: \.self) { url in
                     SelectedAttachmentThumbnail(url: url) {
                         withAnimation {

@@ -26,6 +26,8 @@ extension AIAppearance {
         public lazy var composerSendButtonIcon: Font = .system(size: layout.iconSizeMd, weight: .semibold)
         /// The chips of the selected chat option and of the message being edited.
         public lazy var composerChatOption: Font = fonts.footnoteBold
+        /// The cross on a picked photo's remove button.
+        public lazy var composerAttachmentRemoveIcon: Font = .system(size: 9, weight: .bold)
         public lazy var chatOptionTitle: Font = fonts.headline
         public lazy var chatOptionDescription: Font = fonts.subheadline
         public lazy var suggestion: Font = fonts.subheadline
@@ -34,7 +36,7 @@ extension AIAppearance {
 
         /// The icon of a photo's tile that couldn't load.
         public lazy var attachmentPickerTileFailureIcon: Font = fonts.title2.weight(.semibold)
-        /// The icon of a tile's badge, such as its check mark or its remove button.
+        /// The check mark on a selected photo's badge.
         public lazy var attachmentBadgeIcon: Font = .system(size: layout.iconSizeXs, weight: .bold)
 
         // MARK: - Message
