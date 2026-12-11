@@ -11,6 +11,7 @@
 
 ## Other Changes
 
+- A request refused with a 403 `wrong_region`, as the hosted router refuses an app kept in one geography that came in through another, is sent once more to the region the router names, and every request and socket after it goes straight there. Only a client on the default URL moves; one set to `Backend.regionURL(_:)` gets the error back.
 - The SDK moved out of [GetStream/Agents](https://github.com/GetStream/Agents) into this repository. Add `https://github.com/GetStream/stream-agents-swift.git` in place of `https://github.com/GetStream/Agents.git`, and name the package `stream-agents-swift` in `.product(name:package:)` (it was `Agents`). The products, the modules and the API are the same, and the package no longer clones the whole router repository.
 - The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance.
 

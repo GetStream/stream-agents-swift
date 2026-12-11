@@ -98,6 +98,13 @@ public struct Backend: Sendable {
     let identity = Identity()
     let guests = Guests()
 
+    /// The app's region, once the hosted router refused a request for coming in through another
+    /// (`RegionMiddleware`): every request and socket goes there from then on. Shared by every copy.
+    let region = AllocatedUnfairLock<URL?>(nil)
+
+    /// Where requests and sockets go: the app's region once the router named it, `url` until then.
+    var routerURL: URL { region.withLock { $0 } ?? url }
+
     public init(apiKey: String, url: URL = Backend.defaultURL, urlSession: URLSession = .shared) {
         self.url = Self.base(url)
         self.apiKey = apiKey
@@ -306,7 +313,7 @@ public struct Backend: Sendable {
     /// The socket URL for a path under the router: after the path of its address, as the generated
     /// client puts every request's.
     func socketURL(path: String, query: [String: String] = [:]) -> URL {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        var components = URLComponents(url: routerURL, resolvingAgainstBaseURL: false)!
         components.scheme = components.scheme == "https" ? "wss" : "ws"
         components.path += path
         let items =
@@ -592,6 +599,54 @@ struct FailureMiddleware: DefaultAPIClientMiddleware {
     }
 }
 
+/// Sends a request once more to the app's region when the hosted router refuses it with a 403
+/// `wrong_region`: the app's routing policy keeps it in one geography, and the request came in
+/// through another. The router refuses before doing anything, so sending it again is safe. The
+/// region is kept (`Backend.region`), so the requests and sockets after it go straight there.
+///
+/// Only a request a backend on `defaultURL` sent there moves, and only to a URL `Backend.regionURL`
+/// makes, since it carries the user's token. A refusal from a region is handed back, and the
+/// region is kept only once it took the request.
+struct RegionMiddleware: DefaultAPIClientMiddleware {
+    let backend: Backend
+
+    func intercept(
+        _ request: Request,
+        next: (Request) async throws -> (Data, URLResponse)
+    ) async throws -> (Data, URLResponse) {
+        let answer = try await next(request)
+        guard backend.url == Backend.defaultURL, request.url.host == Backend.defaultURL.host,
+            let refused = answer.1 as? HTTPURLResponse, Self.wrongRegion(answer),
+            let region = Backend.region(named: refused.value(forHTTPHeaderField: "Stream-Region-URL"))
+        else { return answer }
+        var again = request
+        var components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
+        components?.host = region.host
+        again.url = components?.url ?? request.url
+        let answered = try await next(again)
+        if !Self.wrongRegion(answered) {
+            backend.region.withLock { $0 = region }
+        }
+        return answered
+    }
+
+    private static func wrongRegion(_ answer: (Data, URLResponse)) -> Bool {
+        guard let response = answer.1 as? HTTPURLResponse, response.statusCode == 403 else { return false }
+        return HTTPFailure(response, body: answer.0.prefix(maximumFailureBody)).code == "wrong_region"
+    }
+}
+
+extension Backend {
+    /// `named` when it is exactly the URL `regionURL` makes for some region, such as
+    /// `https://accelerate-us-east4.gcp.stream-io-api.com`, and nil for anything else.
+    static func region(named: String?) -> URL? {
+        guard let named, let host = URL(string: named)?.host else { return nil }
+        let name = host.dropFirst("accelerate-".count).dropLast(".gcp.stream-io-api.com".count)
+        guard let region = try? regionURL(String(name)), region.absoluteString == named else { return nil }
+        return region
+    }
+}
+
 /// Sends a request over the backend's session and hands back whatever answered, so the
 /// middlewares see every status. A request given up because its task was cancelled throws
 /// `CancellationError`, which is how a view that went away is told apart from a lost
@@ -660,10 +715,14 @@ extension Backend {
     /// without pretending to be `URLSession`.
     func client(transport: (any DefaultAPITransport)? = nil) -> DefaultAPI {
         DefaultAPI(
-            basePath: url.absoluteString,
+            basePath: routerURL.absoluteString,
             transport: transport ?? RouterTransport(urlSession: urlSession),
             // Outermost, so nothing is asked for a path that names nothing, and a 401 is a failure
-            // only once the credentials have had their retry.
-            middlewares: [SegmentMiddleware(), FailureMiddleware(), CredentialMiddleware(backend: self)])
+            // only once the credentials have had their retry. The region innermost, so it sends
+            // again exactly what was refused.
+            middlewares: [
+                SegmentMiddleware(), FailureMiddleware(), CredentialMiddleware(backend: self),
+                RegionMiddleware(backend: self),
+            ])
     }
 }
