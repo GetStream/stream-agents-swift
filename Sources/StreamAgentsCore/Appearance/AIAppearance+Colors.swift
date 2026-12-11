@@ -16,8 +16,9 @@ extension AIAppearance {
 
         // MARK: - Composer
 
+        /// The fill of the field before iOS 26. From iOS 26 the field is glass.
         public lazy var composerBackground: UIColor = colors.backgroundCoreElevation1
-        /// The outline of the field.
+        /// The outline of the field before iOS 26. From iOS 26 the field is glass.
         public lazy var composerBorder: UIColor = colors.buttonSecondaryBorder
         public lazy var composerText: UIColor = colors.inputTextDefault
         public lazy var composerPlaceholder: UIColor = colors.inputTextPlaceholder

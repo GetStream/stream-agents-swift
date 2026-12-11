@@ -7,10 +7,13 @@ import SwiftUI
 
 /// The default field rendered by ``MessageComposer``.
 ///
-/// A rounded field that floats with a shadow. While it is empty and not focused it is one row:
-/// the leading view (``AddAttachmentsButton``), the text field, the trailing view
-/// (``SpeechToTextButton``) and the send button's place. Once it is focused or has text, the
-/// text gets a row of its own above those buttons. The text field is multi-line (a single line
+/// A rounded field that floats over the conversation: glass on iOS 26 and later, which the
+/// conversation shows through, and before that filled, with an outline and a shadow
+/// (`AIAppearance.colors.composerBackground` and `composerBorder`).
+///
+/// While it is empty and not focused it is one row: the leading view (``AddAttachmentsButton``),
+/// the text field, the trailing view (``SpeechToTextButton``) and the send button's place. Once
+/// it is focused or has text, the text gets a row of its own above those buttons. The text field is multi-line (a single line
 /// before iOS 16). Attachment thumbnails and the active chat-option chip show above the text when
 /// those are present on the composer state.
 ///
@@ -115,12 +118,7 @@ public struct MessageComposerInputView<LeadingView: View, TrailingView: View, Id
                 .frame(minHeight: layout.buttonHitTargetMinHeight)
             }
         }
-        .background(
-            RoundedRectangle(cornerRadius: layout.radius3xl)
-                .fill(Color(colors.composerBackground))
-                .elevation(light: layout.lightElevation3, dark: layout.darkElevation3)
-        )
-        .overlay(RoundedRectangle(cornerRadius: layout.radius3xl).strokeBorder(Color(colors.composerBorder)))
+        .modifier(FieldSurface(colors: colors, layout: layout))
         .onAppear {
             if composerState.isTextFieldFocused {
                 isFocused = true
@@ -277,5 +275,28 @@ where LeadingView == AddAttachmentsButton, TrailingView == SpeechToTextButton, I
             onMessageSend: onMessageSend,
             onStopGenerating: onStopGenerating
         )
+    }
+}
+
+// Glass where the system has it, which the conversation shows through and which answers a
+// touch. Before, the field is filled, with an outline and a shadow.
+@available(iOS 15.0, macOS 12.0, *)
+private struct FieldSurface: ViewModifier {
+    let colors: AIAppearance.Colors
+    let layout: DesignSystemTokens.Layout
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: layout.radius3xl)
+        if #available(iOS 26, macOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            content
+                .background(
+                    shape
+                        .fill(Color(colors.composerBackground))
+                        .elevation(light: layout.lightElevation3, dark: layout.darkElevation3)
+                )
+                .overlay(shape.strokeBorder(Color(colors.composerBorder)))
+        }
     }
 }

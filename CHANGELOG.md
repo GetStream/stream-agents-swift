@@ -10,13 +10,14 @@
 - `AIAppearance.colors.attachmentBadgeBackground` is removed. Only the remove button on a picked photo used it, and that button now takes its colors from the design tokens.
 - The composer's leading and trailing views are inside its field. `MessageComposerInputView` draws them, so it takes `leadingView:` and `idleView:` beside `trailingView:`, and is generic over all three. An input view of your own from `makeComposerInputView` places the views of `makeLeadingComposerView` and `makeTrailingComposerView`, or leaves them out. The trailing view takes the send button's place while there is nothing to send, and the input trailing view (dictation) stays beside the send and stop buttons rather than giving way to them. The three views are made again as the field moves between its one-row and two-row layouts, so a view of your own keeps its state outside itself.
 - `AIAppearance.colors.composerAttachmentButtonBackground` is removed, since the attachment button no longer has a fill.
+- From iOS 26 the composer's field is glass, so `AIAppearance.colors.composerBackground` and `composerBorder` apply only before iOS 26.
 
 ## Other Changes
 
 - The SDK moved out of [GetStream/Agents](https://github.com/GetStream/Agents) into this repository. Add `https://github.com/GetStream/stream-agents-swift.git` in place of `https://github.com/GetStream/Agents.git`, and name the package `stream-agents-swift` in `.product(name:package:)` (it was `Agents`). The products, the modules and the API are the same, and the package no longer clones the whole router repository.
 - The photos picked for the next message follow the new design: smaller, with a fine outline, and a remove button on the corner that inverts with the appearance.
-- The composer follows the new design: one field with a shadow, the attachment button inside it at the start, and the dictation button beside the send button at the end. Once it's focused or holds text, the text gets a row of its own above the buttons. The stop button is filled like the send button.
-- `AgentSessionView` floats the composer and the suggestions over the end of the conversation, which scrolls on beneath them and fades out behind the composer, softly on iOS 26 and later.
+- The composer follows the new design: one floating field, glass from iOS 26 and filled with a shadow before, the attachment button inside it at the start, and the dictation button beside the send button at the end. Once it's focused or holds text, the text gets a row of its own above the buttons. The stop button is filled like the send button.
+- `AgentSessionView` floats the composer and the suggestions over the end of the conversation, which scrolls on beneath them. From iOS 26 it shows through the glass field and blurs away under it, as under a navigation bar; before, it fades out behind the field.
 - `floatingComposer(content:)` floats a composer the same way over a screen of your own built around `MessageList`.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).
