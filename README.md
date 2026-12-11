@@ -7,20 +7,13 @@
   <a href="https://developer.apple.com/xcode/"><img src="https://img.shields.io/badge/Xcode-26%2B-blue" alt="Xcode 26+" /></a>
 </p>
 
-The official iOS SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat, real-time voice, camera vision, and interactive generative UI into a SwiftUI app — start with polished drop-in views, customize any layer, or build your own UI on the same state.
+iOS SDK for the open source [Stream Agents Go framework](https://github.com/getstream/agents). You probably want to star the main repo. 
 
-The Go backend that runs your agents, the server SDKs and the examples are in the main repo, [GetStream/Agents](https://github.com/GetStream/Agents).
+* **Build quickly**. You can build complicated text and voice agents, for support, legal, healthcare etc. (be sure to get the skills getstream.io/SKILL.md)
+* **Sovereign AI**. No lock in to specific model persistence or memory, Swap instantly when better models come out, or when you want a cheaper open model (or your own)
+* **Performance and edge**. Fast Go backend, hosted version runs on an edge network around the world for optimal performance. WARP for fast audio.
 
-## Why Stream Agents on iOS?
-
-- **Swap AI models and prompts without an App Store release.** Your app connects to a named agent (`agents.agent("my-agent")`) rather than a hardcoded provider, allowing you to switch AI models easily.
-- **Polished, AI-native SwiftUI out of the box.** Drop-in views for streaming Markdown (tables and syntax-highlighted code blocks), collapsible live reasoning, tool-call status rows, human-in-the-loop approval cards, OAuth connector sign-in prompts, photo/file attachments, voice dictation, and Metal-backed voice visualizations (`VoiceGlow`, `VoiceWave`).
-- **Flexible at every layer.** Theme the built-in views with `AIAppearance`, and replace individual slots with View Factories. Or you can build a completely custom UI using our state layer.
-- **Chat, real-time voice, and camera vision in one session.** Switch between typing and a live voice + camera call on the same `AgentSession` with one continuous transcript and shared tools.
-- **Streaming Generative UI (OpenUI & A2UI).** Stream interactive native SwiftUI cards, charts, forms, and your own custom SwiftUI components directly into chat or voice.
-- **On-device tools, approvals, and OAuth connectors.** Register local `async` Swift tools (`AgentTool`) for private on-device data (Calendar, Reminders, Location, local DBs) with built-in approval prompts, and handle third-party OAuth sign-in (`ASWebAuthenticationSession`).
-- **Production iOS resilience** Automatic WebSocket reconnections, full conversation history (query, search, pin, rename, fork, incognito, and pre-signup guest users), iOS 15+ support, and Swift 6 strict concurrency.
-- **One agent across every platform.** Connect iOS, Android, React Native, and Web to the exact same agent definition without duplicating orchestration logic on each client.
+Features: SwiftUI components, Observable state, Voice & Telephony, Connectors (slack, linear...), Sandboxes, Routing, Search, Cost controls, Progressive tool loading, Memory & knowledge, Video.
 
 ## UI Components
 
