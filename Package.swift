@@ -76,8 +76,8 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         // One test target for every module: the voice and UI tests stand on the fake router and
-        // fixtures the core tests define. It builds with Voice on, which the demo project turns
-        // on for the workspace.
+        // fixtures the core tests define. It needs Voice on. StreamAgents.xcodeproj builds and runs
+        // it from Sources/ and Tests/ without this manifest.
         .testTarget(
             name: "StreamAgentsTests",
             dependencies: ["StreamAgentsCore", "StreamAgentsVoice", "StreamAgentsUI", "StreamAgentsA2UI", "StreamAgentsOpenUI"]

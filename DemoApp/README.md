@@ -65,9 +65,9 @@ It listens on `:8098`. The simulator reaches it on the Mac's `localhost`; on a d
 Mac's address on the network in `Assistant.backendURL`.
 
 Put the app's `STREAM_API_KEY`, from `.env`, in `Assistant.streamAPIKey`, in
-`SwiftAssistant/Assistant.swift`, then open `StreamAgents.xcworkspace` at the root of this
+`SwiftAssistant/Assistant.swift`, then open `StreamAgents.xcodeproj` at the root of this
 repository and run the `SwiftAssistant` scheme on a simulator. The app takes its views from the
-repository's own package: `StreamAgentsUI`, with its renderers of A2UI and OpenUI,
+repository's own frameworks: `StreamAgentsUI`, with its renderers of A2UI and OpenUI,
 `StreamAgentsA2UI` and `StreamAgentsOpenUI`, so a change to the SDK shows in the app at once.
 
 The hosted router runs the agent's model, its voice and web search on the organization's credit,

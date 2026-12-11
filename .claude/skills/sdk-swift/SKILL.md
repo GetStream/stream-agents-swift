@@ -36,8 +36,8 @@ One package, published from this repository, with these products:
   `swift-protobuf` or StreamWebRTC for an app that leaves it off (checked on 2026-12-10 with
   `swift package resolve` and `xcodebuild -resolvePackageDependencies`). An app on a call turns
   it on (`traits: ["Voice"]`, or the Traits column of an Xcode project's package dependencies),
-  as the demo project's reference to the package does, which turns it on for the whole
-  workspace and so for the test target. Without it, `VoiceTrait.swift`'s `#error` says what is
+  as `Integration/SPM` does. `StreamAgents.xcodeproj` does not read the manifest: its SDK
+  targets define `Voice` themselves, so voice and the test target build there. Without it, `VoiceTrait.swift`'s `#error` says what is
   missing beside `import StreamVideo` failing. CI resolves an app that takes every other
   product and fails if Stream Video is fetched.
 - `StreamAgentsUI` (`Sources/StreamAgentsUI`, with the C Markdown parser in `StreamAgentsCMark`): the views, Stream Chat's AI components ported onto this
@@ -70,11 +70,20 @@ without re-exporting it, so an app on a call imports both.
 
 **Published from its own repository.** This repository is the package, laid out as SwiftPM
 lays one out: the root `Package.swift`, the targets in `Sources/`, the test target in `Tests/`.
-The demo app's project (`StreamAgents.xcodeproj`) references the root by path, and
-`StreamAgents.xcworkspace` holds both, since only a workspace makes the package's test target
-reachable beside a project. SwiftPM names the package after the repository's URL, so an app
-writes `.product(name: …, package: "stream-agents-swift")`, and the manifest's `name:` is the
-same. A release is a `X.Y.Z` tag of this repository: there is nothing to upload. Releases up to
+`StreamAgents.xcodeproj` is the development project, as in stream-chat-swift: a framework
+target per product over its folder in `Sources/` (synchronized folders, so adding a file needs
+no project change), `StreamAgentsCMark` as a static library, the test target and the demo app.
+It does not read `Package.swift`, so a new target, resource, dependency or dependency version
+goes in both; `Integration/SPM/SwiftPackageManager.xcodeproj` takes every product from
+`Package.swift` as an app does, and CI builds it. The frameworks share the package's iOS 15
+floor and Swift 6, and `SWIFT_PACKAGE_NAME` so `package` declarations reach across them. The
+project links Stream Core and Stream Video as packages, and Xcode builds a package that more
+than one of its targets needs as one dynamic framework (`PackageFrameworks/`); link
+`StreamCoreUI`, not `StreamCore`, into `StreamAgentsCore`, or core gets a static copy of
+Stream Core beside the dynamic one Stream Video uses. SwiftPM names the package after the
+repository's URL, so an app writes `.product(name: …, package: "stream-agents-swift")`, and
+the manifest's `name:` is the same.
+A release is a `X.Y.Z` tag of this repository: there is nothing to upload. Releases up to
 0.9.0 were `v` tags of GetStream/Agents, shared with its Python packages. Never move or delete a
 released tag. `Backend.version` is the tag's version, a literal the release PR sets (DEVELOPMENT.md's
 «Releasing»), since a package cannot read its own tag; it is the release `X-Stream-Client` names.
@@ -690,12 +699,13 @@ One test target, `StreamAgentsTests`, covers every product: the voice tests stan
 router and fixtures the core tests define, and `@testable import StreamAgentsVoice` beside
 `StreamAgentsCore`. Build the `StreamAgentsCore` scheme alone to check that core still compiles
 without Stream Video, and the `StreamAgentsUI` and `StreamAgentsVoice` schemes alone to check
-that neither needs the other; the shared test target would hide a stray import. The workspace
-shares a scheme for each product, since its shared `StreamAgents` scheme stops Xcode making them.
+that neither needs the other; the shared test target would hide a stray import. Build each on
+clean DerivedData: a module another scheme left in the build products imports without error.
+The project shares a scheme for each product.
 
 The package is iOS only, so the tests run on a simulator, from the root of the repository,
-through the workspace's `StreamAgents` scheme:
-`xcodebuild test -workspace StreamAgents.xcworkspace -scheme StreamAgents -destination
+through the project's `StreamAgents` scheme:
+`xcodebuild test -project StreamAgents.xcodeproj -scheme StreamAgents -destination
 'platform=iOS Simulator,name=iPhone 17 Pro'`, with `TEST_RUNNER_VISION_AGENTS_URL` for the live
 tests and `TEST_RUNNER_INTEGRATION_ROUTER_KEY` and `_SECRET` for the keyed posture checks.
 `PostureTests` and `WireTests` read the router's spec and socket code from `Contract/`.
@@ -704,8 +714,9 @@ CI is [`ci.yml`](../../../.github/workflows/ci.yml), on the `xcode-27` runner, o
 request and push to `main`. It runs `generate.py --check` (the generator is in the `chat`
 repository, which CI does not check out, so it cannot regenerate, and compares `Contract/`'s
 spec against `generated.json` instead) and its tests, runs the package's tests on the first
-iPhone simulator the runner has, builds the demo app (`SwiftAssistant`, with the versions its
-`Package.resolved` pins), and builds, vets and tests the demo's Go backend. Regenerate locally
+iPhone simulator the runner has and builds the demo app (`SwiftAssistant`), both with the
+versions the project's `Package.resolved` pins, builds `Integration/SPM` against `Package.swift`
+at the versions it allows, and builds, vets and tests the demo's Go backend. Regenerate locally
 after a spec change.
 
 Wait on a condition with a deadline, never `Task.sleep` for a fixed guess:
