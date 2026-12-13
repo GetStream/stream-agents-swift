@@ -161,7 +161,7 @@ private struct DeckCard: View, Animatable {
     }
 
     @Environment(\.suggestionDeckPressed) private var isPressed
-    @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.tokens.colors) private var colors
 
     // The corners of the cards.
     private static var radius: CGFloat { 26 }
@@ -218,12 +218,12 @@ private struct DeckCard: View, Animatable {
         .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
         .background {
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .fill(Color(colors.suggestionCardBackground))
+                .fill(Color(colors.backgroundCoreElevation1))
                 .shadow(color: .black.opacity(depth == 0 ? 0.06 : 0.035 + 0.025 * progress), radius: 10, y: 4)
         }
         .overlay {
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(Color(colors.suggestionCardBorder), lineWidth: 1)
+                .strokeBorder(Color(colors.borderCoreDefault), lineWidth: 1)
         }
         .scaleEffect(stackedScale, anchor: .bottom)
         .opacity(stackedOpacity)
@@ -239,8 +239,8 @@ private struct DeckCard: View, Animatable {
 private struct CompactCardContent: View {
     let card: SuggestionCard
 
-    @Injected(\.aiAppearance.colors) private var colors
-    @Injected(\.aiAppearance.fonts) private var fonts
+    @Injected(\.aiAppearance.tokens.colors) private var colors
+    @Injected(\.aiAppearance.tokens.fonts) private var fonts
 
     var body: some View {
         HStack(spacing: 16) {
@@ -249,19 +249,19 @@ private struct CompactCardContent: View {
                 .frame(width: 34, height: 38)
             VStack(alignment: .leading, spacing: 3) {
                 Text(card.title)
-                    .font(fonts.suggestionCardPreviewTitle)
-                    .foregroundStyle(Color(colors.suggestionCardTitle))
+                    .font(fonts.headline)
+                    .foregroundStyle(Color(colors.textPrimary))
                     .lineLimit(1)
                 // One line of the body that runs past the card and fades out at its edge. The
                 // line is drawn over a one-line placeholder, so its full width never widens the
                 // card.
                 Text(verbatim: " ")
-                    .font(fonts.suggestionCardPreviewText)
+                    .font(fonts.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .leading) {
                         Text(card.body)
-                            .font(fonts.suggestionCardPreviewText)
-                            .foregroundStyle(Color(colors.suggestionCardPreviewText))
+                            .font(fonts.body)
+                            .foregroundStyle(Color(colors.textSecondary))
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -293,8 +293,8 @@ private struct FullCardContent: View {
     let isActive: Bool
     let onSelect: () -> Void
 
-    @Injected(\.aiAppearance.colors) private var colors
-    @Injected(\.aiAppearance.fonts) private var fonts
+    @Injected(\.aiAppearance.tokens.colors) private var colors
+    @Injected(\.aiAppearance.tokens.fonts) private var fonts
 
     // With the default fonts, lines 24 pt apart, in the title as in the body.
     private static var lineSpacing: CGFloat { 3.7 }
@@ -303,8 +303,8 @@ private struct FullCardContent: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 12) {
                 Text(card.title)
-                    .font(fonts.suggestionCardTitle)
-                    .foregroundStyle(Color(colors.suggestionCardTitle))
+                    .font(fonts.headline)
+                    .foregroundStyle(Color(colors.textPrimary))
                     .lineSpacing(Self.lineSpacing)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -313,14 +313,14 @@ private struct FullCardContent: View {
                     .frame(width: 40, height: 40)
             }
             Text(highlightedBody)
-                .font(fonts.suggestionCardText)
-                .foregroundStyle(Color(colors.suggestionCardText))
+                .font(fonts.body)
+                .foregroundStyle(Color(colors.textPrimary))
                 .lineSpacing(Self.lineSpacing)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: onSelect) {
                 Text(card.actionTitle)
-                    .font(fonts.suggestionCardAction)
-                    .foregroundStyle(Color(colors.suggestionCardActionText))
+                    .font(fonts.subheadlineBold)
+                    .foregroundStyle(Color(colors.textPrimary))
                     .frame(maxWidth: .infinity, minHeight: 42)
                     .contentShape(Capsule())
             }
@@ -337,7 +337,7 @@ private struct FullCardContent: View {
     private var highlightedBody: AttributedString {
         var body = AttributedString(card.body)
         if let highlight = card.highlight, !highlight.isEmpty, let range = body.range(of: highlight) {
-            body[range].underlineStyle = Text.LineStyle(pattern: .dot, color: Color(colors.suggestionCardHighlight))
+            body[range].underlineStyle = Text.LineStyle(pattern: .dot, color: Color(colors.textSecondary))
         }
         return body
     }
@@ -346,12 +346,12 @@ private struct FullCardContent: View {
 // The outlined capsule button of a full card.
 @available(iOS 18.0, macOS 15.0, *)
 private struct CardActionStyle: ButtonStyle {
-    @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.tokens.colors) private var colors
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(Capsule().fill(configuration.isPressed ? Color(colors.suggestionCardActionPressedBackground) : .clear))
-            .overlay(Capsule().strokeBorder(Color(colors.suggestionCardActionBorder), lineWidth: 1))
+            .background(Capsule().fill(configuration.isPressed ? Color(colors.backgroundUtilityPressed) : .clear))
+            .overlay(Capsule().strokeBorder(Color(colors.borderCoreDefault), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(DeckMotion.press, value: configuration.isPressed)
     }

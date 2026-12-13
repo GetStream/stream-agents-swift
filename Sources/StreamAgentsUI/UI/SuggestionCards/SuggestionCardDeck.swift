@@ -28,7 +28,7 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// Its colors and fonts are ``AIAppearance``'s `suggestionCard` ones.
+/// Its colors and fonts are the design tokens of ``AIAppearance/tokens``.
 @available(iOS 18.0, macOS 15.0, *)
 public struct SuggestionCardDeck<Header: View>: View {
     private let cards: [SuggestionCard]

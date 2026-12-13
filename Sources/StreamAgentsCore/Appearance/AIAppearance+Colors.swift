@@ -49,26 +49,6 @@ extension AIAppearance {
         public lazy var suggestionBackground: UIColor = colors.backgroundCoreSurfaceDefault
         public lazy var suggestionText: UIColor = colors.textPrimary
 
-        // MARK: - Suggestion Cards
-
-        /// The cards of `SuggestionCardDeck`.
-        public lazy var suggestionCardBackground: UIColor = colors.backgroundCoreElevation1
-        /// A card's outline, which shows where a card lies over the one under it.
-        public lazy var suggestionCardBorder: UIColor = colors.borderCoreDefault
-        public lazy var suggestionCardTitle: UIColor = colors.textPrimary
-        /// The body of an open card.
-        public lazy var suggestionCardText: UIColor = colors.textPrimary
-        /// The line of the body under the title of the folded stack's front card.
-        public lazy var suggestionCardPreviewText: UIColor = colors.textSecondary
-        /// The dotted underline of a card's highlight.
-        public lazy var suggestionCardHighlight: UIColor = colors.textSecondary
-        /// The words of a card's button.
-        public lazy var suggestionCardActionText: UIColor = colors.textPrimary
-        /// The outline of a card's button.
-        public lazy var suggestionCardActionBorder: UIColor = colors.borderCoreDefault
-        /// The fill of a card's button while it is pressed.
-        public lazy var suggestionCardActionPressedBackground: UIColor = colors.backgroundUtilityPressed
-
         // MARK: - Code
 
         public lazy var codeBlockBackground: UIColor = colors.backgroundCoreSurfaceSubtle
