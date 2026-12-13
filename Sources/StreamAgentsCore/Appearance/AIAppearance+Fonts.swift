@@ -30,6 +30,19 @@ extension AIAppearance {
         public lazy var chatOptionDescription: Font = fonts.subheadline
         public lazy var suggestion: Font = fonts.subheadline
 
+        // MARK: - Suggestion Cards
+
+        /// The title of an open card of `SuggestionCardDeck`.
+        public lazy var suggestionCardTitle: Font = fonts.headline
+        /// The body of an open card.
+        public lazy var suggestionCardText: Font = fonts.body
+        /// The words of a card's button.
+        public lazy var suggestionCardAction: Font = fonts.subheadlineBold
+        /// The title of the folded stack's front card.
+        public lazy var suggestionCardPreviewTitle: Font = fonts.headline
+        /// The line of the body under the front card's title.
+        public lazy var suggestionCardPreviewText: Font = fonts.body
+
         // MARK: - Attachment Picker
 
         /// The icon of a photo's tile that couldn't load.

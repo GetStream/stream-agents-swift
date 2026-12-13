@@ -1,0 +1,413 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
+import StreamCore
+import SwiftUI
+
+// The cards of `SuggestionCardDeck`: a stack of one compact card with another peeking out below,
+// which opens into a list of full cards.
+//
+// One `progress`, from 0 for the stack to 1 for the list, places every card, so a finger can hold
+// the deck anywhere between, and a tap springs it the same way. As it opens, every card grows
+// from its compact height to its full one, showing its content from the top, and the cards below
+// fan out from behind the first, each tucked a little under the one above, less and less until
+// they hang apart in the list. Closing runs the same backwards.
+@available(iOS 18.0, macOS 15.0, *)
+struct SuggestionCardStack: View {
+    let cards: [SuggestionCard]
+    let isExpanded: Bool
+    let progress: CGFloat
+    // The first card's compact height, which the deck measures to centre the stack.
+    let compactHeight: CGFloat
+    let onCompactHeight: (CGFloat) -> Void
+    let onExpand: () -> Void
+    let onSelect: @MainActor (SuggestionCard) -> Void
+
+    @State private var isPressed = false
+
+    var body: some View {
+        DeckLayout(progress: progress, compactHeight: compactHeight) {
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                DeckCard(
+                    card: card,
+                    depth: index,
+                    progress: progress,
+                    onCompactHeight: onCompactHeight
+                ) {
+                    onSelect(card)
+                }
+                .zIndex(Double(cards.count - index))
+            }
+        }
+        .environment(\.suggestionDeckPressed, isPressed)
+        .contentShape(Rectangle())
+        .overlay {
+            // While stacked, the whole deck is one button that opens it.
+            if !isExpanded {
+                Button(action: onExpand) {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(DeckTapStyle(isPressed: $isPressed))
+                .accessibilityLabel(L10n.SuggestionCards.expand)
+                .accessibilityIdentifier("deck.expand")
+            }
+        }
+        .animation(DeckMotion.press, value: isPressed)
+    }
+}
+
+// The deck's springs, measured against the reference recording.
+@available(iOS 18.0, macOS 15.0, *)
+enum DeckMotion {
+    // The deck opening, and the header moving up with it: a little slower than the fold.
+    static var open: Animation { .spring(response: 0.5, dampingFraction: 0.84) }
+    // The stack settling back in the middle as the deck closes: slower than the cards fold,
+    // with no bounce.
+    static var settle: Animation { .spring(response: 0.7, dampingFraction: 1) }
+    // The deck let go by hand: it opens as a tap opens it, and closes as it settles, each from
+    // the speed the finger had.
+    static var openByHand: Spring { Spring(response: 0.5, dampingRatio: 0.84) }
+    static var closeByHand: Spring { Spring(response: 0.7, dampingRatio: 1) }
+    // The deck let go past fully open or fully closed: it springs straight back, quicker than
+    // it settles.
+    static var overshootReturn: Spring { Spring(response: 0.4, dampingRatio: 1) }
+    // The cards blurring away as the person starts writing, and back.
+    static var composing: Animation { .spring(response: 0.42, dampingFraction: 0.86) }
+    // The front card pressed in, and a card's button.
+    static var press: Animation { .spring(response: 0.32, dampingFraction: 0.86) }
+}
+
+// Where the cards are at a given progress: each card goes evenly from where it is in the stack
+// to where it is in the list, top and height alike. In the stack every card is compact, the
+// first in front and the rest behind it, 11 pt lower; in the list each is full height, 18 pt
+// under the one above. So on the way the cards below the first hang tucked under the card
+// above, less and less until they come apart near the end.
+@available(iOS 15.0, macOS 12.0, *)
+enum DeckMorph {
+    // How far the card behind shows below the first in the stack.
+    static var peek: CGFloat { 11 }
+    static var spacing: CGFloat { 18 }
+
+    // The stack's height: the compact first card and the card peeking out below it.
+    static func stackHeight(compact: CGFloat) -> CGFloat { compact + peek }
+
+    // The share of the way from `start` to `end` that `value` is, held between 0 and 1.
+    static func ramp(_ value: CGFloat, _ start: CGFloat, _ end: CGFloat) -> CGFloat {
+        min(1, max(0, (value - start) / (end - start)))
+    }
+
+    // Each card's top and height, given each one's full height.
+    static func frames(progress: CGFloat, compact: CGFloat, full: [CGFloat]) -> [(y: CGFloat, height: CGFloat)] {
+        let progress = min(1, max(0, progress))
+        var listBottom: CGFloat = 0
+        return full.enumerated().map { index, height in
+            let height = max(height, compact)
+            let stackY: CGFloat = index == 0 ? 0 : peek
+            let listY: CGFloat = index == 0 ? 0 : listBottom + spacing
+            listBottom = listY + height
+            return (stackY + (listY - stackY) * progress, compact + (height - compact) * progress)
+        }
+    }
+}
+
+// Places the cards where `DeckMorph` says, frame by frame as the progress springs.
+@available(iOS 18.0, macOS 15.0, *)
+private struct DeckLayout: Layout {
+    var progress: CGFloat
+    var compactHeight: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let frames = frames(width: width, subviews: subviews)
+        return CGSize(width: width, height: frames.map { $0.y + $0.height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = frames(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY + frame.y),
+                proposal: ProposedViewSize(width: bounds.width, height: frame.height)
+            )
+        }
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [(y: CGFloat, height: CGFloat)] {
+        // A card with no height proposed is as tall as its full content.
+        let full = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return DeckMorph.frames(progress: progress, compact: compactHeight, full: full)
+    }
+}
+
+// One card of the deck, as far open as the deck: it holds both its compact and its full content,
+// cut to the height the deck gives it, and fades from one to the other as it grows.
+@available(iOS 18.0, macOS 15.0, *)
+private struct DeckCard: View, Animatable {
+    let card: SuggestionCard
+    let depth: Int
+    var progress: CGFloat
+    let onCompactHeight: (CGFloat) -> Void
+    let onSelect: () -> Void
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    @Environment(\.suggestionDeckPressed) private var isPressed
+    @Injected(\.aiAppearance.colors) private var colors
+
+    // The corners of the cards.
+    private static var radius: CGFloat { 26 }
+
+    private var isOpen: Bool { progress > 0.999 }
+
+    // The full content. The first card's comes in quickly a quarter of the way open, just after
+    // its compact content has gone, leaving it blank for a moment; the cards below show theirs
+    // faintly at first, darkening evenly as they open.
+    private var fullOpacity: CGFloat {
+        depth == 0 ? DeckMorph.ramp(progress, 0.25, 0.345) : DeckMorph.ramp(progress, 0.24, 0.95)
+    }
+
+    // The compact content: the first card's goes slowly over the first quarter; the cards below
+    // show only a trace of theirs, where they come out from under the card above.
+    private var compactOpacity: CGFloat {
+        depth == 0 ? 1 - DeckMorph.ramp(progress, 0.02, 0.25) : 0.12 * (1 - DeckMorph.ramp(progress, 0.18, 0.25))
+    }
+
+    // The cards below the first are narrower in the stack, and widen as the deck opens.
+    private var stackedScale: CGFloat { depth == 0 ? 1 : 0.955 + 0.045 * min(1, max(0, progress)) }
+
+    // In the stack the cards after the second are right behind it. The third shows only as a
+    // trace under the second while the deck is closed, and comes out below it as soon as the
+    // deck starts to open; the rest come in late, once it is half open.
+    private var stackedOpacity: CGFloat {
+        switch depth {
+        case 0, 1: return 1
+        case 2: return 0.3 + 0.7 * DeckMorph.ramp(progress, 0.03, 0.15)
+        default: return DeckMorph.ramp(progress, 0.5, 0.9)
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            FullCardContent(card: card, isActive: isOpen, onSelect: onSelect)
+                .fixedSize(horizontal: false, vertical: true)
+                .opacity(fullOpacity)
+                .blur(radius: depth == 0 ? (1 - fullOpacity) * 2 : 0)
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(!isOpen)
+            CompactCardContent(card: card)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if depth == 0 { onCompactHeight(height) }
+                }
+                .opacity(compactOpacity)
+                .blur(radius: depth == 0 ? (1 - compactOpacity) * 2 : 0)
+                .accessibilityHidden(true)
+        }
+        // As tall as the deck makes it, its content running on below and cut off; with no
+        // height given, as tall as its full content.
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                .fill(Color(colors.suggestionCardBackground))
+                .shadow(color: .black.opacity(depth == 0 ? 0.06 : 0.035 + 0.025 * progress), radius: 10, y: 4)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                .strokeBorder(Color(colors.suggestionCardBorder), lineWidth: 1)
+        }
+        .scaleEffect(stackedScale, anchor: .bottom)
+        .opacity(stackedOpacity)
+        .scaleEffect(depth == 0 && isPressed && progress == 0 ? 0.97 : 1)
+        .accessibilityElement(children: isOpen ? .contain : .ignore)
+        .accessibilityLabel(card.title)
+    }
+}
+
+// The front card of the stack: the emoji, the title, and the first line of the body fading out
+// at the edge.
+@available(iOS 18.0, macOS 15.0, *)
+private struct CompactCardContent: View {
+    let card: SuggestionCard
+
+    @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.fonts) private var fonts
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(card.emoji)
+                .font(.system(size: 30))
+                .frame(width: 34, height: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(card.title)
+                    .font(fonts.suggestionCardPreviewTitle)
+                    .foregroundStyle(Color(colors.suggestionCardTitle))
+                    .lineLimit(1)
+                // One line of the body that runs past the card and fades out at its edge. The
+                // line is drawn over a one-line placeholder, so its full width never widens the
+                // card.
+                Text(verbatim: " ")
+                    .font(fonts.suggestionCardPreviewText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .leading) {
+                        Text(card.body)
+                            .font(fonts.suggestionCardPreviewText)
+                            .foregroundStyle(Color(colors.suggestionCardPreviewText))
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .clipped()
+                    .mask {
+                        LinearGradient(
+                            stops: [.init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    }
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// A card of the open deck: the title beside the emoji, the whole body, and the button that
+// picks it.
+@available(iOS 18.0, macOS 15.0, *)
+private struct FullCardContent: View {
+    let card: SuggestionCard
+    // Whether the deck is open, so the button can be used. The content is there all the time,
+    // so the deck knows its height, and only names its button while it can be pressed: UI
+    // automation finds a named view even when accessibility hides it.
+    let isActive: Bool
+    let onSelect: () -> Void
+
+    @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.fonts) private var fonts
+
+    // With the default fonts, lines 24 pt apart, in the title as in the body.
+    private static var lineSpacing: CGFloat { 3.7 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 12) {
+                Text(card.title)
+                    .font(fonts.suggestionCardTitle)
+                    .foregroundStyle(Color(colors.suggestionCardTitle))
+                    .lineSpacing(Self.lineSpacing)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Text(card.emoji)
+                    .font(.system(size: 34))
+                    .frame(width: 40, height: 40)
+            }
+            Text(highlightedBody)
+                .font(fonts.suggestionCardText)
+                .foregroundStyle(Color(colors.suggestionCardText))
+                .lineSpacing(Self.lineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: onSelect) {
+                Text(card.actionTitle)
+                    .font(fonts.suggestionCardAction)
+                    .foregroundStyle(Color(colors.suggestionCardActionText))
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(CardActionStyle())
+            .accessibilityIdentifier(isActive ? "deck.action.\(card.id)" : "")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 19)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // The body, with its highlight underlined with dots.
+    private var highlightedBody: AttributedString {
+        var body = AttributedString(card.body)
+        if let highlight = card.highlight, !highlight.isEmpty, let range = body.range(of: highlight) {
+            body[range].underlineStyle = Text.LineStyle(pattern: .dot, color: Color(colors.suggestionCardHighlight))
+        }
+        return body
+    }
+}
+
+// The outlined capsule button of a full card.
+@available(iOS 18.0, macOS 15.0, *)
+private struct CardActionStyle: ButtonStyle {
+    @Injected(\.aiAppearance.colors) private var colors
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Capsule().fill(configuration.isPressed ? Color(colors.suggestionCardActionPressedBackground) : .clear))
+            .overlay(Capsule().strokeBorder(Color(colors.suggestionCardActionBorder), lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(DeckMotion.press, value: configuration.isPressed)
+    }
+}
+
+// Opens the stack on a tap, and presses the front card in while it is held still. A finger that
+// moves the stack and lets go over it is a drag, not a tap, so it doesn't open it too.
+@available(iOS 18.0, macOS 15.0, *)
+private struct DeckTapStyle: PrimitiveButtonStyle {
+    @Binding var isPressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            // One touch is the press and the tap: a tap is a touch let go where it began on the
+            // screen. (SwiftUI's tap gesture still fires after a finger has moved some way, and
+            // the stack follows the finger, so it is measured on the screen, not the card.)
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .onChanged { value in isPressed = Self.isStill(value) }
+                    .onEnded { value in
+                        isPressed = false
+                        if Self.isStill(value) { configuration.trigger() }
+                    }
+            )
+    }
+
+    private static func isStill(_ value: DragGesture.Value) -> Bool {
+        abs(value.translation.width) < 10 && abs(value.translation.height) < 10
+    }
+}
+
+// A blur that SwiftUI can animate in and out with an opacity.
+@available(iOS 18.0, macOS 15.0, *)
+private struct DeckBlurFade: ViewModifier {
+    let active: Bool
+    var radius: CGFloat = 8
+    var scale: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: active ? radius : 0)
+            .opacity(active ? 0 : 1)
+            .scaleEffect(active ? scale : 1)
+    }
+}
+
+@available(iOS 18.0, macOS 15.0, *)
+extension AnyTransition {
+    // Content that blurs and fades away, or sharpens and fades in.
+    static func deckBlurFade(radius: CGFloat, scale: CGFloat = 1) -> AnyTransition {
+        .modifier(active: DeckBlurFade(active: true, radius: radius, scale: scale), identity: DeckBlurFade(active: false))
+    }
+}
+
+@available(iOS 18.0, macOS 15.0, *)
+extension EnvironmentValues {
+    // Whether the folded stack is held down, so its front card presses in.
+    @Entry var suggestionDeckPressed = false
+}

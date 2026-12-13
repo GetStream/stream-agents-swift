@@ -69,6 +69,12 @@ enum L10n {
         }
     }
 
+    enum SuggestionCards {
+        static var expand: String {
+            localized("suggestion_cards.button.expand", comment: "Accessibility label of the folded stack of suggestion cards, which opens it into a list.")
+        }
+    }
+
     enum Attachment {
         static var image: String {
             localized("attachment.image", comment: "The name of an image attachment without one of its own.")
