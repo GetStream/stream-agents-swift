@@ -335,15 +335,21 @@ private struct FullCardContent: View {
     }
 }
 
-// A card's icon, in the accent color on a tile of the brand's faintest shade.
+// A card's icon, in the accent color on a tile of a faint brand shade: the faintest in light
+// mode, and the next in dark, which stands out from a dark card.
 @available(iOS 18.0, macOS 15.0, *)
 private struct SuggestionIconTile: View {
     let icon: String
 
+    @Environment(\.colorScheme) private var colorScheme
     @Injected(\.aiAppearance.tokens.colors) private var colors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     private static var size: CGFloat { 40 }
+
+    private var tile: Color {
+        Color(colorScheme == .dark ? colors.palette.brand100 : colors.palette.brand50)
+    }
 
     var body: some View {
         Image(systemName: icon)
@@ -352,7 +358,7 @@ private struct SuggestionIconTile: View {
             .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
             .foregroundStyle(Color(colors.accentPrimary))
             .frame(width: Self.size, height: Self.size)
-            .background(Color(colors.palette.brand50), in: .rect(cornerRadius: layout.radiusXl, style: .continuous))
+            .background(tile, in: .rect(cornerRadius: layout.radiusXl, style: .continuous))
             .accessibilityHidden(true)
     }
 }

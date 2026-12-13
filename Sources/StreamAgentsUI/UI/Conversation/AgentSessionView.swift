@@ -26,6 +26,7 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
     public let componentFactory: Factory
 
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
+    @Injected(\.aiAppearance.tokens.layout) private var layout
     @State private var isDeckExpanded = false
 
     public init(
@@ -76,7 +77,16 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
                                 isDeckExpanded = false
                                 state.createResponse(card.prompt)
                             } header: {
-                                componentFactory.makeEmptyView(options: .init())
+                                VStack(spacing: layout.spacingMd) {
+                                    componentFactory.makeEmptyView(options: .init())
+                                    // As in the message list: why a first message isn't
+                                    // there, such as an error to retry.
+                                    if !isIdle {
+                                        componentFactory.makeFooter(
+                                            options: .init(state: state, showToolCalls: showToolCalls)
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -121,6 +131,12 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
     private var showsDeck: Bool {
         guard #available(iOS 18.0, macOS 15.0, *) else { return false }
         return !suggestionCards.isEmpty && !state.hasMessages
+    }
+
+    // Whether nothing is being asked or answered, and nothing failed.
+    private var isIdle: Bool {
+        if case .idle = state.status { return true }
+        return false
     }
 
     // The suggestions over the composer before the first message: the strings, or the cards'
