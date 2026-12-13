@@ -7,16 +7,16 @@ import Foundation
 /// A suggestion of ``SuggestionCardDeck``: something the agent can do, and the prompt that asks
 /// it.
 ///
-/// The folded deck's front card shows its emoji, its title and the start of its body. Open,
-/// every card shows its title and emoji, its whole body with ``highlight`` underlined with dots,
+/// The folded deck's front card shows its icon, its title and the start of its body. Open,
+/// every card shows its icon and title, its whole body with ``highlight`` underlined with dots,
 /// and a button titled ``actionTitle``.
 @available(iOS 15.0, macOS 12.0, *)
 public struct SuggestionCard: Identifiable, Hashable, Sendable {
     /// Unique among the deck's cards. The open card's button is identified for UI tests as
     /// `deck.action.<id>`.
     public let id: String
-    /// Shown beside the title.
-    public var emoji: String
+    /// The name of the SF Symbol shown beside the title, such as `"calendar"`.
+    public var icon: String
     public var title: String
     public var body: String
     /// Words of ``body`` to underline with dots, such as what the agent reads to answer. Nothing
@@ -30,7 +30,7 @@ public struct SuggestionCard: Identifiable, Hashable, Sendable {
 
     public init(
         id: String,
-        emoji: String,
+        icon: String,
         title: String,
         body: String,
         highlight: String? = nil,
@@ -38,7 +38,7 @@ public struct SuggestionCard: Identifiable, Hashable, Sendable {
         prompt: String
     ) {
         self.id = id
-        self.emoji = emoji
+        self.icon = icon
         self.title = title
         self.body = body
         self.highlight = highlight

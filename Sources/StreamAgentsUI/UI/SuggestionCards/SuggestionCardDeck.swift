@@ -2,12 +2,13 @@
 // Copyright © 2026 Stream.io Inc. All rights reserved.
 //
 
+import StreamCore
 import SwiftUI
 
 /// Suggestions for a new conversation as a deck of cards: a folded stack under a header, such as
 /// a greeting, centred in the space it's given, which opens into a list of full cards.
 ///
-/// The stack is one compact card with the next peeking out below it. A tap opens it: every card
+/// The stack is one compact card with the next two peeking out below it. A tap opens it: every card
 /// grows to its full height, with its body and a button, and the cards below fan out from behind
 /// the first, the header moving up with them. The open list scrolls. The deck follows a finger
 /// too: moving the stack up opens it as far as the finger goes, and pulling the open list down
@@ -80,21 +81,21 @@ public struct SuggestionCardDeck<Header: View>: View {
     /// How far the deck is moved past fully open or fully closed: a little, against resistance.
     @State private var overshoot: CGFloat = 0
     @State private var headerHeight: CGFloat = 0
-    @State private var compactHeight: CGFloat = 67
+    @State private var compactHeight: CGFloat = 72
+
+    @Injected(\.aiAppearance.tokens.layout) private var layout
 
     /// Between the header and the cards.
-    private static var spacing: CGFloat { 24 }
+    private var spacing: CGFloat { layout.spacingXl }
     /// Where the open list starts, below the top of the space it's given.
     private static var listTop: CGFloat { 18 }
-    /// Between the cards and the sides.
-    private static var horizontalInset: CGFloat { 20 }
 
     /// How far open the deck is, from 0 for the stack to 1 for the list.
     private var progress: CGFloat { heldProgress ?? (isExpanded ? 1 : 0) }
 
     /// Where the header is with the stack centred.
     private var stackTop: CGFloat {
-        let height = headerHeight + Self.spacing + DeckMorph.stackHeight(compact: compactHeight)
+        let height = headerHeight + spacing + DeckMorph.stackHeight(compact: compactHeight, count: cards.count)
         return max(Self.listTop, (visibleHeight - height) / 2)
     }
 
@@ -105,7 +106,7 @@ public struct SuggestionCardDeck<Header: View>: View {
         // The scroll view fills the space it's given, under the bars, so the open deck fades out
         // beneath a floating composer with the soft scroll edge.
         ScrollView {
-            VStack(spacing: Self.spacing) {
+            VStack(spacing: spacing) {
                 header
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                 if !isComposing {
@@ -123,7 +124,7 @@ public struct SuggestionCardDeck<Header: View>: View {
                     .transition(.deckBlurFade(radius: 10, scale: 0.97))
                 }
             }
-            .padding(.horizontal, Self.horizontalInset)
+            .padding(.horizontal, layout.spacingMd)
             // Writing centres the header in what the keyboard leaves; otherwise the deck's
             // progress places everything, at rest as under a finger.
             .padding(.top, isComposing ? 0 : stackTop + (Self.listTop - stackTop) * progress)

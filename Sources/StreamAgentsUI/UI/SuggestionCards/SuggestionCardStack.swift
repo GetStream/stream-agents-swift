@@ -5,7 +5,7 @@
 import StreamCore
 import SwiftUI
 
-// The cards of `SuggestionCardDeck`: a stack of one compact card with another peeking out below,
+// The cards of `SuggestionCardDeck`: a stack of one compact card with two more peeking out below,
 // which opens into a list of full cards.
 //
 // One `progress`, from 0 for the stack to 1 for the list, places every card, so a finger can hold
@@ -80,17 +80,27 @@ enum DeckMotion {
 
 // Where the cards are at a given progress: each card goes evenly from where it is in the stack
 // to where it is in the list, top and height alike. In the stack every card is compact, the
-// first in front and the rest behind it, 11 pt lower; in the list each is full height, 18 pt
-// under the one above. So on the way the cards below the first hang tucked under the card
-// above, less and less until they come apart near the end.
+// first in front and the next two behind it, each 8 pt lower than the one in front, and the rest
+// right behind the third; in the list each is full height, 18 pt under the one above. So on the
+// way the cards below the first hang tucked under the card above, less and less until they come
+// apart near the end.
 @available(iOS 15.0, macOS 12.0, *)
 enum DeckMorph {
-    // How far the card behind shows below the first in the stack.
-    static var peek: CGFloat { 11 }
+    // How far each card behind shows below the one in front of it in the stack.
+    static var peek: CGFloat { 8 }
+    // How much narrower each card behind is than the one in front of it, on either side.
+    static var narrowing: CGFloat { 6 }
+    // How many cards show behind the first in the stack.
+    static var behind: Int { 2 }
     static var spacing: CGFloat { 18 }
 
-    // The stack's height: the compact first card and the card peeking out below it.
-    static func stackHeight(compact: CGFloat) -> CGFloat { compact + peek }
+    // How many cards in front of a card show in the stack, 0 for the first.
+    static func stackDepth(_ depth: Int) -> CGFloat { CGFloat(min(max(0, depth), behind)) }
+
+    // The stack's height: the compact first card and the cards peeking out below it.
+    static func stackHeight(compact: CGFloat, count: Int) -> CGFloat {
+        compact + stackDepth(count - 1) * peek
+    }
 
     // The share of the way from `start` to `end` that `value` is, held between 0 and 1.
     static func ramp(_ value: CGFloat, _ start: CGFloat, _ end: CGFloat) -> CGFloat {
@@ -103,7 +113,7 @@ enum DeckMorph {
         var listBottom: CGFloat = 0
         return full.enumerated().map { index, height in
             let height = max(height, compact)
-            let stackY: CGFloat = index == 0 ? 0 : peek
+            let stackY = stackDepth(index) * peek
             let listY: CGFloat = index == 0 ? 0 : listBottom + spacing
             listBottom = listY + height
             return (stackY + (listY - stackY) * progress, compact + (height - compact) * progress)
@@ -162,9 +172,7 @@ private struct DeckCard: View, Animatable {
 
     @Environment(\.suggestionDeckPressed) private var isPressed
     @Injected(\.aiAppearance.tokens.colors) private var colors
-
-    // The corners of the cards.
-    private static var radius: CGFloat { 26 }
+    @Injected(\.aiAppearance.tokens.layout) private var layout
 
     private var isOpen: Bool { progress > 0.999 }
 
@@ -181,16 +189,21 @@ private struct DeckCard: View, Animatable {
         depth == 0 ? 1 - DeckMorph.ramp(progress, 0.02, 0.25) : 0.12 * (1 - DeckMorph.ramp(progress, 0.18, 0.25))
     }
 
-    // The cards below the first are narrower in the stack, and widen as the deck opens.
-    private var stackedScale: CGFloat { depth == 0 ? 1 : 0.955 + 0.045 * min(1, max(0, progress)) }
+    // How far in from either side the card is: the cards behind the first are narrower in the
+    // stack, each a little more than the one in front, and widen as the deck opens.
+    private var stackedInset: CGFloat {
+        DeckMorph.stackDepth(depth) * DeckMorph.narrowing * (1 - min(1, max(0, progress)))
+    }
 
-    // In the stack the cards after the second are right behind it. The third shows only as a
-    // trace under the second while the deck is closed, and comes out below it as soon as the
-    // deck starts to open; the rest come in late, once it is half open.
+    // In the stack the two cards behind the first show faintly, the second fainter, and come up
+    // to full as soon as the deck starts to open. The rest are right behind the third, and come
+    // in late, once it is half open.
     private var stackedOpacity: CGFloat {
+        let opening = DeckMorph.ramp(progress, 0.03, 0.15)
         switch depth {
-        case 0, 1: return 1
-        case 2: return 0.3 + 0.7 * DeckMorph.ramp(progress, 0.03, 0.15)
+        case 0: return 1
+        case 1: return 0.75 + 0.25 * opening
+        case 2: return 0.5 + 0.5 * opening
         default: return DeckMorph.ramp(progress, 0.5, 0.9)
         }
     }
@@ -215,17 +228,20 @@ private struct DeckCard: View, Animatable {
         // As tall as the deck makes it, its content running on below and cut off; with no
         // height given, as tall as its full content.
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
-        .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
+        .clipShape(.rect(cornerRadius: layout.radius3xl, style: .continuous))
         .background {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+            RoundedRectangle(cornerRadius: layout.radius3xl, style: .continuous)
                 .fill(Color(colors.backgroundCoreElevation1))
-                .shadow(color: .black.opacity(depth == 0 ? 0.06 : 0.035 + 0.025 * progress), radius: 10, y: 4)
+                .elevation(light: layout.lightElevation2, dark: layout.darkElevation2)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+            RoundedRectangle(cornerRadius: layout.radius3xl, style: .continuous)
                 .strokeBorder(Color(colors.borderCoreDefault), lineWidth: 1)
         }
-        .scaleEffect(stackedScale, anchor: .bottom)
+        // Narrowed from the bottom edge, the part that shows below the card in front.
+        .visualEffect { [inset = stackedInset] content, proxy in
+            content.scaleEffect(proxy.size.width > 0 ? 1 - 2 * inset / proxy.size.width : 1, anchor: .bottom)
+        }
         .opacity(stackedOpacity)
         .scaleEffect(depth == 0 && isPressed && progress == 0 ? 0.97 : 1)
         .accessibilityElement(children: isOpen ? .contain : .ignore)
@@ -233,57 +249,37 @@ private struct DeckCard: View, Animatable {
     }
 }
 
-// The front card of the stack: the emoji, the title, and the first line of the body fading out
-// at the edge.
+// The front card of the stack: the icon, the title, and the start of the body on one line.
 @available(iOS 18.0, macOS 15.0, *)
 private struct CompactCardContent: View {
     let card: SuggestionCard
 
     @Injected(\.aiAppearance.tokens.colors) private var colors
     @Injected(\.aiAppearance.tokens.fonts) private var fonts
+    @Injected(\.aiAppearance.tokens.layout) private var layout
 
     var body: some View {
-        HStack(spacing: 16) {
-            Text(card.emoji)
-                .font(.system(size: 30))
-                .frame(width: 34, height: 38)
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: layout.spacingMd) {
+            SuggestionIconTile(icon: card.icon)
+            VStack(alignment: .leading, spacing: 0) {
                 Text(card.title)
                     .font(fonts.headline)
                     .foregroundStyle(Color(colors.textPrimary))
                     .lineLimit(1)
-                // One line of the body that runs past the card and fades out at its edge. The
-                // line is drawn over a one-line placeholder, so its full width never widens the
-                // card.
-                Text(verbatim: " ")
-                    .font(fonts.body)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .leading) {
-                        Text(card.body)
-                            .font(fonts.body)
-                            .foregroundStyle(Color(colors.textSecondary))
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .clipped()
-                    .mask {
-                        LinearGradient(
-                            stops: [.init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    }
+                Text(card.body)
+                    .font(fonts.footnote)
+                    .foregroundStyle(Color(colors.textSecondary))
+                    .lineLimit(1)
                     .accessibilityHidden(true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(layout.spacingMd)
     }
 }
 
-// A card of the open deck: the title beside the emoji, the whole body, and the button that
-// picks it.
+// A card of the open deck: the icon beside the title, the whole body, and the button that picks
+// it.
 @available(iOS 18.0, macOS 15.0, *)
 private struct FullCardContent: View {
     let card: SuggestionCard
@@ -295,22 +291,20 @@ private struct FullCardContent: View {
 
     @Injected(\.aiAppearance.tokens.colors) private var colors
     @Injected(\.aiAppearance.tokens.fonts) private var fonts
+    @Injected(\.aiAppearance.tokens.layout) private var layout
 
-    // With the default fonts, lines 24 pt apart, in the title as in the body.
+    // With the default fonts, the body's lines 24 pt apart.
     private static var lineSpacing: CGFloat { 3.7 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: layout.spacingMd) {
+            HStack(spacing: layout.spacingMd) {
+                SuggestionIconTile(icon: card.icon)
                 Text(card.title)
                     .font(fonts.headline)
                     .foregroundStyle(Color(colors.textPrimary))
-                    .lineSpacing(Self.lineSpacing)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Text(card.emoji)
-                    .font(.system(size: 34))
-                    .frame(width: 40, height: 40)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(highlightedBody)
                 .font(fonts.body)
@@ -320,16 +314,14 @@ private struct FullCardContent: View {
             Button(action: onSelect) {
                 Text(card.actionTitle)
                     .font(fonts.subheadlineBold)
-                    .foregroundStyle(Color(colors.textPrimary))
-                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .foregroundStyle(Color(colors.buttonSecondaryText))
+                    .frame(maxWidth: .infinity, minHeight: layout.buttonVisualHeightMd)
                     .contentShape(Capsule())
             }
             .buttonStyle(CardActionStyle())
             .accessibilityIdentifier(isActive ? "deck.action.\(card.id)" : "")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 19)
+        .padding(layout.spacingMd)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -343,6 +335,28 @@ private struct FullCardContent: View {
     }
 }
 
+// A card's icon, in the accent color on a tile of the brand's faintest shade.
+@available(iOS 18.0, macOS 15.0, *)
+private struct SuggestionIconTile: View {
+    let icon: String
+
+    @Injected(\.aiAppearance.tokens.colors) private var colors
+    @Injected(\.aiAppearance.tokens.layout) private var layout
+
+    private static var size: CGFloat { 40 }
+
+    var body: some View {
+        Image(systemName: icon)
+            .resizable()
+            .scaledToFit()
+            .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
+            .foregroundStyle(Color(colors.accentPrimary))
+            .frame(width: Self.size, height: Self.size)
+            .background(Color(colors.palette.brand50), in: .rect(cornerRadius: layout.radiusXl, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
 // The outlined capsule button of a full card.
 @available(iOS 18.0, macOS 15.0, *)
 private struct CardActionStyle: ButtonStyle {
@@ -351,7 +365,7 @@ private struct CardActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(Capsule().fill(configuration.isPressed ? Color(colors.backgroundUtilityPressed) : .clear))
-            .overlay(Capsule().strokeBorder(Color(colors.borderCoreDefault), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(Color(colors.buttonSecondaryBorder), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(DeckMotion.press, value: configuration.isPressed)
     }

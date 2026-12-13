@@ -25,6 +25,8 @@ struct ChatScreen: View {
     /// Why the conversation could not be opened, or nil.
     @State private var failure: String?
     @State private var isVoiceShown = false
+    /// Whether the starters are open as a list.
+    @State private var isDeckExpanded = false
     /// The brand Settings chose, applied to the agent's UI.
     @AppStorage(Brand.storageKey) private var brand = Brand.stream
 
@@ -32,10 +34,42 @@ struct ChatScreen: View {
     private static let thinkHarder = "think_harder"
 
     private static let starters = [
-        "What's on my calendar today?",
-        "Remind me to call mum at 6pm",
-        "Plan a weekend in Ohrid",
-        "What should I cook tonight?",
+        SuggestionCard(
+            id: "calendar",
+            icon: "calendar",
+            title: "What's on my calendar today?",
+            body: "List today's meetings with their times and who's in each, and flag any that overlap.",
+            highlight: "today's meetings",
+            actionTitle: "Check my calendar",
+            prompt: "What's on my calendar today?"
+        ),
+        SuggestionCard(
+            id: "reminder",
+            icon: "bell",
+            title: "Remind me to call mum at 6pm",
+            body: "Set a reminder for six this evening, so the call home doesn't slip through the day.",
+            highlight: "six this evening",
+            actionTitle: "Set the reminder",
+            prompt: "Remind me to call mum at 6pm"
+        ),
+        SuggestionCard(
+            id: "weekend",
+            icon: "map",
+            title: "Plan a weekend in Ohrid",
+            body: "Two days by the lake: where to stay, what to see in the old town and where to eat, with a plan for each day.",
+            highlight: "a plan for each day",
+            actionTitle: "Plan my weekend",
+            prompt: "Plan a weekend in Ohrid"
+        ),
+        SuggestionCard(
+            id: "dinner",
+            icon: "fork.knife",
+            title: "What should I cook tonight?",
+            body: "A quick dinner from what's usually in the kitchen, with the steps to make it in under half an hour.",
+            highlight: "under half an hour",
+            actionTitle: "Find a recipe",
+            prompt: "What should I cook tonight?"
+        ),
     ]
 
     init(sessionID: String?, isIncognito: Bool, onStarted: @escaping (String) -> Void) {
@@ -58,10 +92,21 @@ struct ChatScreen: View {
         // the list shows its thinking, which the reply's first step takes over once it arrives.
         // A conversation from the list shows once its messages are read, so the list opens at
         // its end rather than scrolling there from the top.
+        // A new conversation shows the starters as a deck of cards under the greeting, which
+        // blur away while a message is written.
         ZStack {
             if isReading {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if showsDeck {
+                if #available(iOS 18, *) {
+                    SuggestionCardDeck(cards: Self.starters, isExpanded: $isDeckExpanded, isComposing: isComposing) { card in
+                        isDeckExpanded = false
+                        state.createResponse(card.prompt)
+                    } header: {
+                        Welcome(isIncognito: isIncognito)
+                    }
+                }
             } else {
                 MessageList(
                     state: state,
@@ -104,8 +149,12 @@ struct ChatScreen: View {
     /// The starters, why asking failed, and the composer, over the bottom of the conversation.
     private var composerBar: some View {
         VStack(spacing: 0) {
-            if isWelcoming {
-                SuggestionsView(suggestions: Self.starters) { state.createResponse($0.text) }
+            // Before iOS 18, the starters are chips over the composer.
+            if isWelcoming, !showsDeck {
+                SuggestionsView(suggestions: Self.starters.map(\.title)) { suggestion in
+                    let card = Self.starters.first { $0.title == suggestion.text }
+                    state.createResponse(card?.prompt ?? suggestion.text)
+                }
             }
             if let failure = failure ?? chat.failure ?? stateFailure ?? chat.sessionFailure {
                 HStack(spacing: 8) {
@@ -133,6 +182,17 @@ struct ChatScreen: View {
 
     private var isWelcoming: Bool {
         !state.hasMessages && !isReading
+    }
+
+    /// Whether the starters show as a deck in the conversation's place.
+    private var showsDeck: Bool {
+        guard #available(iOS 18, *) else { return false }
+        return isWelcoming
+    }
+
+    /// Whether a message is being written, so the deck's cards make way for it.
+    private var isComposing: Bool {
+        composer.isTextFieldFocused || !composer.text.isEmpty || !composer.attachments.isEmpty
     }
 
     /// Whether a carried-on conversation's messages are still being read, so the screen waits
@@ -276,7 +336,7 @@ private struct Welcome: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(32)
+        .padding(.horizontal, 32)
     }
 
     private var greeting: String {
