@@ -26,6 +26,13 @@ import SwiftUI
 /// button while there is something to send, and otherwise the factory's trailing view, such as
 /// a button into voice mode.
 ///
+/// While the ``SpeechHandler`` records, the field is one row in place of both layouts: a button
+/// that cancels the dictation in the leading view's place, a waveform of how loud the microphone
+/// is in the text's place, then the input trailing view (``SpeechToTextButton``'s stop button)
+/// and the send button. What is heard goes into the text meanwhile, and shows once the dictation
+/// stops. Cancelling puts back the text from before it started, and sending stops it and sends
+/// what was heard.
+///
 /// `MessageComposerInputView` observes ``MessageComposerState/isTextFieldFocused`` and keeps
 /// the keyboard in sync: set `isTextFieldFocused = true` to programmatically focus
 /// the field and `false` to dismiss the keyboard. Sending sets it to `false`
@@ -42,6 +49,7 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     private let placeholderText: String?
@@ -50,6 +58,8 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     var onStopGenerating: (() -> Void)?
 
     @FocusState var isFocused: Bool
+    // What cancelling a dictation puts back, since what is heard replaces the text.
+    @State private var textBeforeDictation = ""
 
     /// - Parameters:
     ///   - factory: Makes the views of the leading, input trailing and trailing slots.
@@ -96,29 +106,39 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            // The text field stays the same view in both layouts, so it keeps the keyboard as the
-            // buttons move below it. The buttons are made again in their new place.
-            HStack(spacing: 0) {
-                if !isExpanded {
-                    leading
-                }
-                textField
-                    .padding(.horizontal, isExpanded ? layout.spacingMd : 0)
-                    .padding(.top, isExpanded ? layout.spacingSm + layout.spacingXxxs : 0)
-                    .padding(.bottom, isExpanded ? layout.spacingXxxs : 0)
-                if !isExpanded {
-                    actions
-                }
-            }
-            .frame(minHeight: isExpanded ? 0 : layout.buttonHitTargetMinHeight)
-
-            if isExpanded {
-                HStack(spacing: 0) {
-                    leading
-                    Spacer(minLength: 0)
+            if isDictating {
+                HStack(spacing: layout.spacingSm) {
+                    cancelDictationButton
+                        .padding(.horizontal, layout.spacingXs)
+                    DictationWaveform(levels: speechHandler.levels)
                     actions
                 }
                 .frame(minHeight: layout.buttonHitTargetMinHeight)
+            } else {
+                // The text field stays the same view in both layouts, so it keeps the keyboard as
+                // the buttons move below it. The buttons are made again in their new place.
+                HStack(spacing: 0) {
+                    if !isExpanded {
+                        leading
+                    }
+                    textField
+                        .padding(.horizontal, isExpanded ? layout.spacingMd : 0)
+                        .padding(.top, isExpanded ? layout.spacingSm + layout.spacingXxxs : 0)
+                        .padding(.bottom, isExpanded ? layout.spacingXxxs : 0)
+                    if !isExpanded {
+                        actions
+                    }
+                }
+                .frame(minHeight: isExpanded ? 0 : layout.buttonHitTargetMinHeight)
+
+                if isExpanded {
+                    HStack(spacing: 0) {
+                        leading
+                        Spacer(minLength: 0)
+                        actions
+                    }
+                    .frame(minHeight: layout.buttonHitTargetMinHeight)
+                }
             }
         }
         .modifier(FieldSurface(colors: colors, layout: layout))
@@ -141,6 +161,16 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                 speechHandler.stop()
             }
         }
+        .onChange(of: speechHandler.isRecording) { isRecording in
+            if isRecording {
+                textBeforeDictation = composerState.text
+            }
+        }
+    }
+
+    // What is heard goes into the text, but the field shows the waveform until it stops.
+    private var isDictating: Bool {
+        speechHandler.isRecording
     }
 
     // One row while there is nothing to edit; the text above the buttons once there is.
@@ -172,6 +202,22 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
         }
     }
 
+    private var cancelDictationButton: some View {
+        Button {
+            speechHandler.stop()
+            composerState.text = textBeforeDictation
+        } label: {
+            images.composerCancelDictation
+                .font(fonts.composerIcon)
+                .foregroundStyle(Color(colors.composerIcon))
+                .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
+                .padding(layout.buttonPaddingYSm)
+                .background(Circle().fill(Color(tokenColors.buttonSecondaryBackground)))
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(L10n.Composer.cancelDictation)
+    }
+
     // Before iOS 16 a text field can't grow as its text wraps, so it stays one line.
     @ViewBuilder
     private var textField: some View {
@@ -199,7 +245,7 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     }
 
     // The stop button while a response is generating, the send button once there is something
-    // to send, and the factory's trailing view otherwise.
+    // to send or while dictating, and the factory's trailing view otherwise.
     @ViewBuilder
     private var primaryAction: some View {
         if composerState.isGenerating {
@@ -215,7 +261,7 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                     .contentShape(Circle())
             }
             .accessibilityLabel(L10n.Composer.stopGenerating)
-        } else if canSend {
+        } else if canSend || isDictating {
             Button {
                 send()
             } label: {
@@ -236,10 +282,10 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     }
 
     private func send() {
-        guard canSend else { return }
         // Stopped first, also while it is starting, so what it hears doesn't come back into the
-        // empty composer.
+        // empty composer. With nothing heard yet, sending only stops the dictation.
         speechHandler.stop()
+        guard canSend else { return }
         onMessageSend(.init(text: text, attachments: composerState.attachments, chatOption: composerState.selectedChatOption))
         composerState.clearAfterSending()
     }

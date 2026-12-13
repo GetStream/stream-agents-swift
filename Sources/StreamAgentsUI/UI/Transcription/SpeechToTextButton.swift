@@ -16,6 +16,7 @@ public struct SpeechToTextButton: View {
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     var onTranscriptChange: (String) -> Void
@@ -46,6 +47,7 @@ public struct SpeechToTextButton: View {
                     .foregroundStyle(Color(colors.composerIcon))
                     .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
                     .padding(layout.buttonPaddingYSm)
+                    .background(Circle().fill(speech.isRecording ? Color(tokenColors.buttonSecondaryBackground) : .clear))
                     .contentShape(Circle())
             }
             .accessibilityLabel(speech.isRecording ? L10n.Composer.stopDictation : L10n.Composer.startDictation)
