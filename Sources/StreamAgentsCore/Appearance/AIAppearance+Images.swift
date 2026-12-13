@@ -19,6 +19,8 @@ extension AIAppearance {
         public var composerStopGenerating = Image(systemName: "stop.circle")
         public var composerStartDictation = Image(systemName: "mic")
         public var composerStopDictation = Image(systemName: "stop.circle")
+        /// Drawn on the button that throws away what is being dictated.
+        public var composerCancelDictation = Image(systemName: "xmark")
         public var composerRemove = Image(systemName: "xmark")
 
         // MARK: - Attachment Picker
