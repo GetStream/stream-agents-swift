@@ -20,5 +20,6 @@
 - The composer follows the new design: one floating field, glass from iOS 26 and filled with a shadow before, the attachment button inside it at the start, and the dictation button beside the send button at the end. Once it's focused or holds text, the text gets a row of its own above the buttons. The stop button is filled like the send button.
 - `AgentSessionView` floats the composer and the suggestions over the end of the conversation, which scrolls on beneath them. From iOS 26 it shows through the glass field and blurs away under it, as under a navigation bar; before, it fades out behind the field.
 - `floatingComposer(content:)` floats a composer the same way over a screen of your own built around `MessageList`.
+- While the composer dictates, its field follows the new design: a waveform that moves with how loud the microphone is takes the text's place, between a button that cancels the dictation and puts back the text from before it, and the stop and send buttons. Sending stops the dictation and sends what was heard. The cancel button's icon is `AIAppearance.images.composerCancelDictation`.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).

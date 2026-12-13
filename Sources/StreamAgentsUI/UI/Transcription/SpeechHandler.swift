@@ -16,6 +16,9 @@ public final class SpeechHandler: NSObject, ObservableObject {
     @Published var transcript: String = ""
     @Published var authorizationStatus: SFSpeechRecognizerAuthorizationStatus = .notDetermined
     @Published var lastError: Error?
+    // How loud the microphone is while it records, from 0 to 1, one level for each bar of the
+    // composer's waveform. Not published, so the composer doesn't redraw for each of them.
+    let levels = PassthroughSubject<Float, Never>()
 
     // Configuration
     var locale: Locale = Locale(identifier: "en-US")
@@ -29,6 +32,8 @@ public final class SpeechHandler: NSObject, ObservableObject {
     private var recognitionTask: SFSpeechRecognitionTask?
     // When the person last spoke: written from the audio thread, read on the main actor.
     private let lastSpeech = AllocatedUnfairLock(Date.distantPast)
+    // The microphone's level: written from the audio thread, read on the main actor.
+    private let meter = AllocatedUnfairLock(DictationMeter())
     private var monitorTask: Task<Void, Never>?
     private var interruptionObserver: NSObjectProtocol?
     // Incremented by each start and stop, so what an earlier start still hears back, and what
@@ -182,7 +187,7 @@ public final class SpeechHandler: NSObject, ObservableObject {
             let request = startRecognition(using: recognizer)
             try startAudioEngine(feeding: request)
             isRecording = true
-            startSilenceMonitor()
+            startMonitor()
         } catch {
             stop()
             lastError = error
@@ -221,7 +226,7 @@ public final class SpeechHandler: NSObject, ObservableObject {
             onBus: 0,
             bufferSize: 1024,
             format: format,
-            block: Self.audioTap(feeding: request, lastSpeech: lastSpeech)
+            block: Self.audioTap(feeding: request, lastSpeech: lastSpeech, meter: meter)
         )
 
         audioEngine.prepare()
@@ -238,6 +243,7 @@ public final class SpeechHandler: NSObject, ObservableObject {
 
         transcript = ""
         lastSpeech.value = Date()
+        meter.value = DictationMeter()
 
         recognitionTask = recognizer.recognitionTask(
             with: request,
@@ -246,12 +252,15 @@ public final class SpeechHandler: NSObject, ObservableObject {
         return request
     }
 
-    private func startSilenceMonitor() {
+    // Hands the waveform a level for each bar, and stops after `silenceTimeout` with nothing
+    // heard.
+    private func startMonitor() {
         monitorTask?.cancel()
         monitorTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 300_000_000) // 0.3s
+                try? await Task.sleep(nanoseconds: UInt64(DictationMeter.barDuration * 1_000_000_000))
                 guard !Task.isCancelled, let self else { break }
+                self.levels.send(self.meter.withLock { $0.next() })
                 let elapsed = Date().timeIntervalSince(self.lastSpeech.value)
                 if elapsed >= self.silenceTimeout {
                     self.stop()
@@ -266,12 +275,16 @@ public final class SpeechHandler: NSObject, ObservableObject {
 
     private nonisolated static func audioTap(
         feeding request: SFSpeechAudioBufferRecognitionRequest,
-        lastSpeech: AllocatedUnfairLock<Date>
+        lastSpeech: AllocatedUnfairLock<Date>,
+        meter: AllocatedUnfairLock<DictationMeter>
     ) -> AVAudioNodeTapBlock {
         { buffer, _ in
             request.append(buffer)
             let frameCount = Int(buffer.frameLength)
             guard frameCount > 0, let channelData = buffer.floatChannelData?[0] else { return }
+            let audio = UnsafeBufferPointer(start: channelData, count: frameCount)
+            let sampleRate = buffer.format.sampleRate
+            meter.withLock { $0.add(audio, sampleRate: sampleRate) }
             var sum: Float = 0
             for i in 0..<frameCount { sum += channelData[i] * channelData[i] }
             if sqrt(sum / Float(frameCount)) > 0.01 {

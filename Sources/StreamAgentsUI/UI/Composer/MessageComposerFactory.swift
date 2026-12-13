@@ -54,6 +54,8 @@ public protocol MessageComposerFactory {
     /// The view type returned by ``makeLeadingComposerView(options:)``.
     associatedtype LeadingComposerViewType: View
     /// Returns the view rendered at the start of the field, on the row of its buttons.
+    /// While the composer dictates, ``MessageComposerInputView`` shows a button that cancels the
+    /// dictation in its place.
     ///
     /// The default implementation renders ``AddAttachmentsButton``.
     /// - Parameter options: The tap handler that opens the attachment picker.
@@ -88,7 +90,8 @@ public protocol MessageComposerFactory {
     /// button's place.
     ///
     /// The default implementation renders ``SpeechToTextButton``, which dictates into the
-    /// field. Return `EmptyView` to leave dictation out.
+    /// field. While it dictates, the field shows a waveform in place of the text. Return
+    /// `EmptyView` to leave dictation out.
     /// - Parameter options: Composer state and speech handler.
     func makeComposerInputTrailingView(options: MessageComposerInputTrailingViewOptions) -> ComposerInputTrailingViewType
 
