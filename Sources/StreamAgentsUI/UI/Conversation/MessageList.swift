@@ -202,7 +202,7 @@ public struct DefaultSessionEmptyState: View {
                 .foregroundStyle(Color(tokenColors.textSecondary))
         }
         .multilineTextAlignment(.center)
-        .padding(layout.spacingXl)
+        .padding(.horizontal, layout.spacingXl)
     }
 }
 

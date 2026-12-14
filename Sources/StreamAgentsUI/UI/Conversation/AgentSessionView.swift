@@ -9,7 +9,8 @@ import SwiftUI
 ///
 /// Orchestrates connection lifecycle (connecting, ready, offline banner, failed with retry),
 /// message list, quick-start suggestions, and the prompt composer, which floats over the end of
-/// the message list as it scrolls on beneath. Customize any slot by conforming to
+/// the message list as it scrolls on beneath. Before the first message, suggestion cards show as
+/// a ``SuggestionCardDeck`` under the empty state. Customize any slot by conforming to
 /// ``AgentSessionComponentFactory``.
 @available(iOS 15.0, macOS 12.0, *)
 public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
@@ -17,16 +18,23 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
     public let ui: AIUIHost<Factory.Renderers>?
     public let containerColor: Color?
     public let suggestions: [String]
+    /// Suggestions shown as a ``SuggestionCardDeck`` in the conversation's place before its first
+    /// message, on iOS 18 and later, instead of ``suggestions``. Earlier, their titles show as
+    /// ``suggestions`` do, and ask their prompts.
+    public let suggestionCards: [SuggestionCard]
     public let showToolCalls: Bool
     public let componentFactory: Factory
 
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
+    @Injected(\.aiAppearance.tokens.layout) private var layout
+    @State private var isDeckExpanded = false
 
     public init(
         state: AgentSessionState,
         ui: AIUIHost<Factory.Renderers>? = nil,
         containerColor: Color? = nil,
         suggestions: [String] = [],
+        suggestionCards: [SuggestionCard] = [],
         showToolCalls: Bool = true,
         componentFactory: Factory
     ) {
@@ -34,6 +42,7 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
         self.ui = ui
         self.containerColor = containerColor
         self.suggestions = suggestions
+        self.suggestionCards = suggestionCards
         self.showToolCalls = showToolCalls
         self.componentFactory = componentFactory
     }
@@ -62,14 +71,34 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
                 }
 
                 ZStack {
-                    componentFactory.makeMessageList(
-                        options: .init(
-                            state: state,
-                            ui: ui,
-                            showToolCalls: showToolCalls
+                    if showsDeck {
+                        if #available(iOS 18.0, macOS 15.0, *) {
+                            SuggestionCardDeck(cards: suggestionCards, isExpanded: $isDeckExpanded) { card in
+                                isDeckExpanded = false
+                                state.createResponse(card.prompt)
+                            } header: {
+                                VStack(spacing: layout.spacingMd) {
+                                    componentFactory.makeEmptyView(options: .init())
+                                    // As in the message list: why a first message isn't
+                                    // there, such as an error to retry.
+                                    if !isIdle {
+                                        componentFactory.makeFooter(
+                                            options: .init(state: state, showToolCalls: showToolCalls)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        componentFactory.makeMessageList(
+                            options: .init(
+                                state: state,
+                                ui: ui,
+                                showToolCalls: showToolCalls
+                            )
                         )
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
 
                     if state.connection == .connecting {
                         componentFactory.makeConnectingView(options: .init())
@@ -85,16 +114,36 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
     // The suggestions and the composer, over the end of the conversation.
     private var composerBar: some View {
         VStack(spacing: 0) {
-            if !suggestions.isEmpty, !state.hasMessages {
+            if !chips.isEmpty {
                 componentFactory.makeSuggestionsView(
-                    options: .init(suggestions: suggestions) { suggestion in
-                        state.createResponse(suggestion)
+                    options: .init(suggestions: chips) { suggestion in
+                        let card = suggestionCards.first { $0.title == suggestion }
+                        state.createResponse(card?.prompt ?? suggestion)
                     }
                 )
             }
 
             componentFactory.makeMessageComposer(options: .init(state: state))
         }
+    }
+
+    // Whether the suggestion cards show as a deck, in the conversation's place.
+    private var showsDeck: Bool {
+        guard #available(iOS 18.0, macOS 15.0, *) else { return false }
+        return !suggestionCards.isEmpty && !state.hasMessages
+    }
+
+    // Whether nothing is being asked or answered, and nothing failed.
+    private var isIdle: Bool {
+        if case .idle = state.status { return true }
+        return false
+    }
+
+    // The suggestions over the composer before the first message: the strings, or the cards'
+    // titles where they can't show as a deck.
+    private var chips: [String] {
+        guard !state.hasMessages, !showsDeck else { return [] }
+        return suggestions.isEmpty ? suggestionCards.map(\.title) : suggestions
     }
 }
 
@@ -104,6 +153,7 @@ public extension AgentSessionView where Factory == DefaultAgentSessionComponentF
         state: AgentSessionState,
         containerColor: Color? = nil,
         suggestions: [String] = [],
+        suggestionCards: [SuggestionCard] = [],
         showToolCalls: Bool = true
     ) {
         self.init(
@@ -111,6 +161,7 @@ public extension AgentSessionView where Factory == DefaultAgentSessionComponentF
             ui: nil,
             containerColor: containerColor,
             suggestions: suggestions,
+            suggestionCards: suggestionCards,
             showToolCalls: showToolCalls,
             componentFactory: .shared
         )
@@ -124,6 +175,7 @@ public extension AgentSessionView {
         ui: AIUIHost<Renderers>?,
         containerColor: Color? = nil,
         suggestions: [String] = [],
+        suggestionCards: [SuggestionCard] = [],
         showToolCalls: Bool = true
     ) where Factory == DefaultAgentSessionComponentFactory<Renderers> {
         self.init(
@@ -131,6 +183,7 @@ public extension AgentSessionView {
             ui: ui,
             containerColor: containerColor,
             suggestions: suggestions,
+            suggestionCards: suggestionCards,
             showToolCalls: showToolCalls,
             componentFactory: DefaultAgentSessionComponentFactory<Renderers>()
         )
