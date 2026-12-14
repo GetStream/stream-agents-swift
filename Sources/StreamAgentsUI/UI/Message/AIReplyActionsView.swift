@@ -8,6 +8,9 @@ import UIKit
 
 /// The buttons under a finished reply: copy and share while it has text, then regenerate and rate
 /// when the app handles them.
+///
+/// The buttons are wider than their icons, so the row starts a little before its leading edge,
+/// for the first icon to line up with the reply's text above it.
 @available(iOS 15.0, macOS 12.0, *)
 public struct AIReplyActionsView: View {
     var text: String
@@ -50,6 +53,9 @@ public struct AIReplyActionsView: View {
             }
         }
         .buttonStyle(.plain)
+        .frame(minHeight: layout.buttonHitTargetMinHeight)
+        .padding(.vertical, layout.spacingXxs)
+        .padding(.leading, -layout.spacingXs)
     }
 
     @ViewBuilder
@@ -81,7 +87,8 @@ public struct AIReplyActionsView: View {
         image
             .font(fonts.messageAction)
             .foregroundStyle(Color(colors.messageAction))
-            .frame(width: layout.buttonVisualHeightMd, height: layout.buttonVisualHeightMd)
+            .frame(minWidth: layout.buttonVisualHeightSm, minHeight: layout.buttonVisualHeightSm)
+            .fixedSize()
             .contentShape(Rectangle())
     }
 }

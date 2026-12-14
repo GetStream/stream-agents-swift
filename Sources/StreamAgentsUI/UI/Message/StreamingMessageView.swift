@@ -22,6 +22,7 @@ public struct StreamingMessageView: View {
 
     @Environment(\.aiThinkingTurn) private var turn
     @Environment(\.aiMarkdownImageLoading) private var imageLoading
+    @Injected(\.aiAppearance.tokens.layout) private var layout
     
     private static let supportedChartLanguages = ["json", "chart", "chartjs", "echarts", "highcharts", "vega-lite", "vegalite"]
     
@@ -40,7 +41,26 @@ public struct StreamingMessageView: View {
     }
     
     public var body: some View {
+        let blockSpacing = layout.spacingSm
+        let markerWidth = layout.spacingMd
         Markdown(MarkdownContent(displayedText).loadingImages(imageLoading))
+            .markdownBlockStyle(\.paragraph) { configuration in
+                configuration.label
+                    .fixedSize(horizontal: false, vertical: true)
+                    .markdownMargin(top: 0, bottom: blockSpacing)
+            }
+            .markdownBlockStyle(\.heading1) { Self.heading($0, spacing: blockSpacing) }
+            .markdownBlockStyle(\.heading2) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
+            .markdownBlockStyle(\.heading3) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
+            .markdownBlockStyle(\.heading4) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
+            .markdownBlockStyle(\.heading5) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
+            .markdownBlockStyle(\.heading6) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
+            // The text's own bullet, at the end of a narrow column just before the item's text,
+            // which widens for a bullet in large text.
+            .markdownBulletedListMarker(BlockStyle { configuration in
+                Text(Self.bullets[min(configuration.listLevel, Self.bullets.count) - 1])
+                    .frame(minWidth: markerWidth, alignment: .trailing)
+            })
             .markdownBlockStyle(\.codeBlock) { cfg in
                 if #available(iOS 16.0, *), let spec = Self.chartSpec(cfg) {
                     USpecChartView(spec: spec)
@@ -181,6 +201,25 @@ public struct StreamingMessageView: View {
         guard letterInterval > 0, letterInterval.isFinite else { return letterInterval > 0 ? 1 : .max }
         let count = (1.0 / 60 / letterInterval).rounded(.up)
         return Int(min(count, 10000))
+    }
+
+    // The bullets of a list and of the lists nested in it, all of them in the system font.
+    private static let bullets = ["•", "◦", "⁃"]
+
+    // The size of the headings below the first level, beside the text's 17 pt.
+    private static let subheadingSize: CGFloat = 15
+
+    // A heading, semibold: the first level the size of the text, the others `size`.
+    @MainActor
+    private static func heading(_ configuration: BlockConfiguration, size: CGFloat? = nil, spacing: CGFloat) -> some View {
+        configuration.label
+            .markdownMargin(top: 0, bottom: spacing)
+            .markdownTextStyle {
+                FontWeight(.semibold)
+                if let size {
+                    FontSize(size)
+                }
+            }
     }
 
     /// The chart a code block describes: its language is one charts are written in, and its

@@ -69,7 +69,8 @@ extension AIAppearance {
 
         // MARK: - Reasoning
 
-        /// The header, such as "Thinking…" and "Thought for 12s", and its icons.
+        /// The header, such as "Thinking…" and "Thought for 12s", and its icon. The chevron
+        /// beside it is the tokens' `textTertiary`.
         public lazy var reasoningTitle: UIColor = colors.textSecondary
         public lazy var reasoningText: UIColor = colors.textSecondary
         /// The note under the open reasoning.
@@ -117,7 +118,7 @@ extension AIAppearance {
         /// The borders of the tables in a reply.
         public lazy var assistantMessageTableBorder: UIColor = colors.borderCoreDefault
         /// The buttons under a reply, such as copy and regenerate.
-        public lazy var messageAction: UIColor = colors.textSecondary
+        public lazy var messageAction: UIColor = colors.buttonSecondaryText
         /// The spinner at the start of the list while older messages load.
         public lazy var conversationLoadingIndicator: UIColor = colors.textSecondary
         /// The button that scrolls to the end of the conversation.

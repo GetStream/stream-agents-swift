@@ -39,6 +39,7 @@ public struct StreamingReasoningView: View {
 
     @Environment(\.aiThinkingTurn) private var turn
     @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.images) private var images
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.tokens.layout) private var layout
@@ -74,7 +75,7 @@ public struct StreamingReasoningView: View {
     ///   - showsLiveReasoning: Whether the reasoning is open while the model thinks.
     ///   - maxExpandedHeight: How tall the reasoning grows before it scrolls.
     ///   - font: The font of the reasoning, `AIAppearance.fonts.messagePart` by default. The
-    ///     header uses it in a medium weight.
+    ///     header uses it in a semibold weight.
     public init(
         text: String,
         isThinking: Bool,
@@ -138,6 +139,12 @@ public struct StreamingReasoningView: View {
                             .foregroundStyle(Color(colors.reasoningFootnote))
                     }
                 }
+                // The rule runs beside the open reasoning only: the header lines up with the
+                // reply below it.
+                .padding(.leading, layout.spacingSm)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color(isThinking ? colors.reasoningShimmer : colors.reasoningRule)).frame(width: 2)
+                }
                 .padding(.top, layout.spacingXs)
                 // Folding shrinks the panel in place rather than removing it, so what sits
                 // below glides up with it instead of jumping.
@@ -148,12 +155,6 @@ public struct StreamingReasoningView: View {
             }
         }
         .font(resolvedFont)
-        .padding(.leading, layout.spacingSm)
-        .overlay(alignment: .leading) {
-            if !text.isEmpty {
-                Capsule().fill(Color(isThinking ? colors.reasoningShimmer : colors.reasoningRule)).frame(width: 2)
-            }
-        }
         .onAppear {
             if showsFinished && choice == nil {
                 setOpen(true, unfolding: true)
@@ -225,7 +226,10 @@ public struct StreamingReasoningView: View {
             setOpen(expands)
         } label: {
             HStack(spacing: layout.spacingXs) {
+                // At least the icon size, and never squeezed below the symbol in large text.
                 ThinkingIcon(image: images.reasoning, isActive: isThinking)
+                    .frame(minWidth: layout.iconSizeSm, minHeight: layout.iconSizeSm)
+                    .fixedSize()
                 Group {
                     if isThinking {
                         ThinkingTitle(duration: duration, since: since)
@@ -245,10 +249,13 @@ public struct StreamingReasoningView: View {
                 if opens {
                     images.reasoningDisclosure
                         .font(fonts.reasoningDisclosure)
+                        .foregroundStyle(Color(tokenColors.textTertiary))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(minWidth: layout.iconSizeSm, minHeight: layout.iconSizeSm)
+                        .fixedSize()
                 }
             }
-            .font(resolvedFont.weight(.medium))
+            .font(resolvedFont.weight(.semibold))
             .foregroundStyle(Color(colors.reasoningTitle))
             .contentShape(Rectangle())
         }
