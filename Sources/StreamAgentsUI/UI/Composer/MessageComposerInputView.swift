@@ -22,6 +22,9 @@ import SwiftUI
 /// ``MessageComposerFactory/makeComposerInputTrailingView(options:)`` and
 /// ``MessageComposerFactory/makeTrailingComposerView(options:)``.
 ///
+/// The leading view's tap opens the attachment menu (``MessageComposerState/attachmentMenuShown``),
+/// which grows out of it and hides it while it's open.
+///
 /// The send button's place holds the stop button while a response is generating, the send
 /// button while there is something to send, and otherwise the factory's trailing view, such as
 /// a button into voice mode.
@@ -183,8 +186,15 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     private var leading: some View {
         ZStack(alignment: .leading) {
             Color.clear.frame(width: layout.spacingMd, height: 0)
-            factory.makeLeadingComposerView(options: .init(onTap: { composerState.sheetShown = true }))
+            factory.makeLeadingComposerView(options: .init(onTap: { composerState.attachmentMenuShown = true }))
                 .padding(.horizontal, layout.spacingXs)
+                // The attachment menu grows out of the "+", so it goes at once, and comes back as
+                // the menu folds almost to a circle on it.
+                .opacity(composerState.attachmentMenuShown ? 0 : 1)
+                .animation(
+                    composerState.attachmentMenuShown ? .easeOut(duration: 0.06) : .easeInOut(duration: 0.1).delay(0.16),
+                    value: composerState.attachmentMenuShown
+                )
         }
     }
 

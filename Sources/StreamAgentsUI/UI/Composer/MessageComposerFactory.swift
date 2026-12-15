@@ -15,7 +15,7 @@ import SwiftUI
 /// | Input (the field) | ``MessageComposerInputView`` |
 /// | Input trailing (in the field, after the text) | ``SpeechToTextButton`` |
 /// | Trailing (in the field, in the send button's place while there is nothing to send) | `EmptyView` |
-/// | Picker (attachment sheet) | `MessageComposerPickerView` |
+/// | Picker (the sheet the attachment menu's Photos opens) | `MessageComposerPickerView` |
 ///
 /// ``MessageComposerInputView`` asks the factory for the views of the leading, input trailing
 /// and trailing slots, and draws them in the field: an input view of your own places them, or
@@ -58,7 +58,7 @@ public protocol MessageComposerFactory {
     /// dictation in its place.
     ///
     /// The default implementation renders ``AddAttachmentsButton``.
-    /// - Parameter options: The tap handler that opens the attachment picker.
+    /// - Parameter options: The tap handler that opens the attachment menu.
     func makeLeadingComposerView(options: MessageComposerLeadingViewOptions) -> LeadingComposerViewType
 
     /// The view type returned by ``makeTrailingComposerView(options:)``.
@@ -97,7 +97,8 @@ public protocol MessageComposerFactory {
 
     /// The view type returned by ``makeComposerPickerView(options:)``.
     associatedtype ComposerPickerViewType: View
-    /// Returns the view presented in the attachment picker sheet.
+    /// Returns the view presented in the attachment picker sheet, which the attachment menu's
+    /// Photos opens.
     ///
     /// The default implementation renders the built-in `MessageComposerPickerView` which
     /// shows recent photos, a camera option, and the chat-option chips.

@@ -31,3 +31,32 @@ func writeAttachmentDataToTemporaryURL(_ data: Data) -> URL? {
         return nil
     }
 }
+
+/// Copies of files picked from outside the app, which the composer can read until it removes
+/// them.
+@available(iOS 15.0, macOS 12.0, *)
+enum TemporaryAttachmentCopy {
+    /// A temporary copy of the file at `url`, such as one from the file picker, which can only be
+    /// read while its security scope is open. Nil if it couldn't be copied.
+    static func make(of url: URL) async -> AttachmentLocation? {
+        let copy = await Task.detached(priority: .userInitiated) { () -> URL? in
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer {
+                if isScoped {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "streamchat-attachment-\(UUID().uuidString)-\(url.lastPathComponent)"
+            )
+            do {
+                try FileManager.default.copyItem(at: url, to: copy)
+                return copy
+            } catch {
+                log.error("Couldn't copy a picked file", error: error)
+                return nil
+            }
+        }.value
+        return copy.map { AttachmentLocation(url: $0, isTemporary: true) }
+    }
+}

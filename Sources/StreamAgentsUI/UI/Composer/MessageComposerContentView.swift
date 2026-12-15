@@ -4,6 +4,7 @@
 
 import StreamCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 // What a MessageComposer shows, following the composer state it is given.
 @available(iOS 15.0, macOS 12.0, *)
@@ -18,6 +19,12 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
+    // The layer of the `floatingComposer(content:)` the composer floats in, which draws its
+    // attachment menu over the whole screen. Without one, the composer draws the menu itself.
+    @Environment(\.attachmentMenuHost) private var floatingMenuHost
+    // Kept rather than observed, as `floatingComposer(content:)` keeps its own.
+    @State private var ownMenuHost = AttachmentMenuHost()
+
     var body: some View {
         viewFactory.makeComposerInputView(
             options: .init(
@@ -27,10 +34,23 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
                 onStopGenerating: onStopGenerating
             )
         )
+        // The attachment menu stands on the field's bottom-leading corner.
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { menuHost.fieldFrame = proxy.frame(in: .global) }
+                    .onChange(of: proxy.frame(in: .global)) { menuHost.fieldFrame = $0 }
+            }
+        )
         // Only the field's text: a view in it, such as a filled button, keeps its own colors.
         .foregroundStyle(Color(colors.composerText))
         .padding(layout.spacingMd)
         .background(fade)
+        .overlay {
+            if floatingMenuHost == nil {
+                AttachmentMenuLayer(host: ownMenuHost, tapOutset: ownMenuTapOutset)
+            }
+        }
         .sheet(isPresented: $composerState.sheetShown) {
             let picker = viewFactory.makeComposerPickerView(options: .init(composerState: composerState))
             if #available(iOS 16, *) {
@@ -39,19 +59,57 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
                 picker
             }
         }
+        .fullScreenCover(isPresented: $composerState.cameraShown) {
+            CameraPicker(isPresented: $composerState.cameraShown) { result in
+                composerState.appendAttachment(result)
+            }
+        }
+        .fileImporter(isPresented: $composerState.filesShown, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+            addFiles(result)
+        }
+        .onAppear {
+            menuHost.composerState = composerState
+        }
         .onDisappear {
             // Ends dictation, which silences other audio while it is active, or cancels it while
             // it still waits for a permission or the audio session, so it doesn't start off screen.
             speechHandler.stop()
+            // Nor does its menu stay open over the screen it left.
+            composerState.attachmentMenuShown = false
         }
         .onChange(of: ObjectIdentifier(composerState)) { _ in
             // What the person says belongs in the draft they started it in, not another
             // conversation's.
             speechHandler.stop()
+            menuHost.composerState = composerState
         }
         // A stack would split its height evenly between the messages and the composer. Sized
         // first, the field grows to five lines, and gives lines back only on a short screen.
         .layoutPriority(1)
+    }
+
+    private var menuHost: AttachmentMenuHost {
+        floatingMenuHost ?? ownMenuHost
+    }
+
+    // Far enough past the composer that a tap anywhere else on the screen closes its own menu.
+    private var ownMenuTapOutset: CGFloat { 4000 }
+
+    // The agent reads photos, so the file picker offers images. Each is copied into a temporary
+    // file, which the composer removes once it's no longer needed.
+    private func addFiles(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            Task {
+                for url in urls {
+                    if let copy = await TemporaryAttachmentCopy.make(of: url) {
+                        composerState.appendAttachment(copy)
+                    }
+                }
+            }
+        case .failure(let error):
+            log.error("Couldn't pick files to attach", error: error)
+        }
     }
 
     // Before iOS 26, what scrolls on beneath the field fades out behind it, down to the bottom of
