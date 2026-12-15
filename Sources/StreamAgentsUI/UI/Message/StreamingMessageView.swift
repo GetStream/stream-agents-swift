@@ -41,25 +41,25 @@ public struct StreamingMessageView: View {
     }
     
     public var body: some View {
-        let blockSpacing = layout.spacingSm
-        let markerWidth = layout.spacingMd
+        let spacing = layout.spacingSm
         Markdown(MarkdownContent(displayedText).loadingImages(imageLoading))
+            // The basic theme is a web page's: headings up to twice the text's size, and an em or
+            // more between blocks. A reply's blocks are 12 pt apart, its headings no bigger than
+            // its text. The theme styles each heading level on its own.
             .markdownBlockStyle(\.paragraph) { configuration in
                 configuration.label
                     .fixedSize(horizontal: false, vertical: true)
-                    .markdownMargin(top: 0, bottom: blockSpacing)
+                    .markdownMargin(top: 0, bottom: spacing)
             }
-            .markdownBlockStyle(\.heading1) { Self.heading($0, spacing: blockSpacing) }
-            .markdownBlockStyle(\.heading2) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
-            .markdownBlockStyle(\.heading3) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
-            .markdownBlockStyle(\.heading4) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
-            .markdownBlockStyle(\.heading5) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
-            .markdownBlockStyle(\.heading6) { Self.heading($0, size: Self.subheadingSize, spacing: blockSpacing) }
-            // The text's own bullet, at the end of a narrow column just before the item's text,
-            // which widens for a bullet in large text.
-            .markdownBulletedListMarker(BlockStyle { configuration in
-                Text(Self.bullets[min(configuration.listLevel, Self.bullets.count) - 1])
-                    .frame(minWidth: markerWidth, alignment: .trailing)
+            .markdownBlockStyle(\.heading1) { Self.heading($0, size: 1, spacing: spacing) }
+            .markdownBlockStyle(\.heading2) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading3) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading4) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading5) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading6) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            // The text's own bullet an em before the item, rather than a drawn disc 1.5 em before it.
+            .markdownBulletedListMarker(BlockStyle { _ in
+                Text("•").relativeFrame(minWidth: .em(1), alignment: .trailing)
             })
             .markdownBlockStyle(\.codeBlock) { cfg in
                 if #available(iOS 16.0, *), let spec = Self.chartSpec(cfg) {
@@ -203,22 +203,17 @@ public struct StreamingMessageView: View {
         return Int(min(count, 10000))
     }
 
-    // The bullets of a list and of the lists nested in it, all of them in the system font.
-    private static let bullets = ["•", "◦", "⁃"]
+    // The headings below the first level: 15 pt beside the text's 17 pt, growing with it.
+    private static let subheadingSize: CGFloat = 15 / 17
 
-    // The size of the headings below the first level, beside the text's 17 pt.
-    private static let subheadingSize: CGFloat = 15
-
-    // A heading, semibold: the first level the size of the text, the others `size`.
+    // A semibold heading, `size` times the text's size.
     @MainActor
-    private static func heading(_ configuration: BlockConfiguration, size: CGFloat? = nil, spacing: CGFloat) -> some View {
+    private static func heading(_ configuration: BlockConfiguration, size: CGFloat, spacing: CGFloat) -> some View {
         configuration.label
             .markdownMargin(top: 0, bottom: spacing)
             .markdownTextStyle {
                 FontWeight(.semibold)
-                if let size {
-                    FontSize(size)
-                }
+                FontSize(.em(size))
             }
     }
 
