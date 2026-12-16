@@ -100,7 +100,8 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     // The photo sheet opens at half the screen. From iOS 26 that's half the window rather than the
     // medium detent: once the system photo picker shows the photos, it takes 10 points off the
     // height the medium detent is worked out from, and a sheet there drops 5 points (on a later
-    // opening, while it still rises). Half the window is where the medium detent starts.
+    // opening, while it still rises). Half the window is about where the medium detent starts,
+    // and the picker doesn't change it.
     @available(iOS 16, macOS 13, *)
     private var halfSheet: PresentationDetent {
         if #available(iOS 26, *), let window = Self.keyWindow {
