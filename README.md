@@ -127,7 +127,7 @@ Stream Video comes with the `Voice` trait, so you don't add it yourself. Without
 Add the `Info.plist` usage descriptions for what your app uses:
 
 - Voice calls: `NSMicrophoneUsageDescription`. iOS stops the app if it is missing when a call starts.
-- Dictation and photos in the composer: `NSSpeechRecognitionUsageDescription`, `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`
+- Dictation and the camera in the composer: `NSSpeechRecognitionUsageDescription`, `NSCameraUsageDescription`. Photos come from the system photo picker, which needs no permission.
 
 ## Quickstart
 
