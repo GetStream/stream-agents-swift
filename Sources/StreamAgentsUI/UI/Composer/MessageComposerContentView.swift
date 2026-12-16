@@ -61,7 +61,9 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
         }
         .fullScreenCover(isPresented: $composerState.cameraShown) {
             CameraPicker(isPresented: $composerState.cameraShown) { result in
-                composerState.appendAttachment(result)
+                withAnimation {
+                    composerState.appendAttachment(result)
+                }
             }
         }
         .fileImporter(isPresented: $composerState.filesShown, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
@@ -96,14 +98,17 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     private var ownMenuTapOutset: CGFloat { 4000 }
 
     // The agent reads photos, so the file picker offers images. Each is copied into a temporary
-    // file, which the composer removes once it's no longer needed.
+    // file, which the composer removes once it's no longer needed. A file joins the composer
+    // animated, as a photo does.
     private func addFiles(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
             Task {
                 for url in urls {
                     if let copy = await TemporaryAttachmentCopy.make(of: url) {
-                        composerState.appendAttachment(copy)
+                        withAnimation {
+                            composerState.appendAttachment(copy)
+                        }
                     }
                 }
             }

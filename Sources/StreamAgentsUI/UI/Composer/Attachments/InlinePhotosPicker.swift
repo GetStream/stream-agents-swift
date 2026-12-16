@@ -58,7 +58,9 @@ struct InlinePhotosPicker: View {
             loading: loading
         )
         for identifier in change.removed {
-            composerState.deselectAsset(assetID: identifier)
+            withAnimation {
+                composerState.deselectAsset(assetID: identifier)
+            }
         }
         let added = items.filter { item in
             item.itemIdentifier.map(change.added.contains) ?? false
@@ -83,7 +85,9 @@ struct InlinePhotosPicker: View {
     private func settle(_ identifiers: [String]) {
         let picked = Set(selection.compactMap(\.itemIdentifier))
         for identifier in identifiers where !picked.contains(identifier) {
-            composerState.deselectAsset(assetID: identifier)
+            withAnimation {
+                composerState.deselectAsset(assetID: identifier)
+            }
         }
         selection.removeAll { item in
             guard let identifier = item.itemIdentifier else { return false }

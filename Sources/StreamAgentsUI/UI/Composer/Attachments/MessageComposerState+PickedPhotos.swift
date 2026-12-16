@@ -79,10 +79,14 @@ extension MessageComposerState {
                 continue
             }
 
-            if let identifier = photo.identifier {
-                selectAsset(assetID: identifier, attachment: attachment)
-            } else {
-                appendAttachment(attachment)
+            // Animated, as taking a photo away is, so the composer grows smoothly and what it
+            // floats over, such as the suggestion cards, moves with it rather than jumping.
+            withAnimation {
+                if let identifier = photo.identifier {
+                    selectAsset(assetID: identifier, attachment: attachment)
+                } else {
+                    appendAttachment(attachment)
+                }
             }
         }
         return didLoadAll
