@@ -22,6 +22,7 @@ public struct StreamingMessageView: View {
 
     @Environment(\.aiThinkingTurn) private var turn
     @Environment(\.aiMarkdownImageLoading) private var imageLoading
+    @Injected(\.aiAppearance.tokens.layout) private var layout
     
     private static let supportedChartLanguages = ["json", "chart", "chartjs", "echarts", "highcharts", "vega-lite", "vegalite"]
     
@@ -40,7 +41,26 @@ public struct StreamingMessageView: View {
     }
     
     public var body: some View {
+        let spacing = layout.spacingSm
         Markdown(MarkdownContent(displayedText).loadingImages(imageLoading))
+            // The basic theme is a web page's: headings up to twice the text's size, and an em or
+            // more between blocks. A reply's blocks are 12 pt apart, its headings no bigger than
+            // its text. The theme styles each heading level on its own.
+            .markdownBlockStyle(\.paragraph) { configuration in
+                configuration.label
+                    .fixedSize(horizontal: false, vertical: true)
+                    .markdownMargin(top: 0, bottom: spacing)
+            }
+            .markdownBlockStyle(\.heading1) { Self.heading($0, size: 1, spacing: spacing) }
+            .markdownBlockStyle(\.heading2) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading3) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading4) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading5) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading6) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            // The text's own bullet an em before the item, rather than a drawn disc 1.5 em before it.
+            .markdownBulletedListMarker(BlockStyle { _ in
+                Text("•").relativeFrame(minWidth: .em(1), alignment: .trailing)
+            })
             .markdownBlockStyle(\.codeBlock) { cfg in
                 if #available(iOS 16.0, *), let spec = Self.chartSpec(cfg) {
                     USpecChartView(spec: spec)
@@ -181,6 +201,20 @@ public struct StreamingMessageView: View {
         guard letterInterval > 0, letterInterval.isFinite else { return letterInterval > 0 ? 1 : .max }
         let count = (1.0 / 60 / letterInterval).rounded(.up)
         return Int(min(count, 10000))
+    }
+
+    // The headings below the first level: 15 pt beside the text's 17 pt, growing with it.
+    private static let subheadingSize: CGFloat = 15 / 17
+
+    // A semibold heading, `size` times the text's size.
+    @MainActor
+    private static func heading(_ configuration: BlockConfiguration, size: CGFloat, spacing: CGFloat) -> some View {
+        configuration.label
+            .markdownMargin(top: 0, bottom: spacing)
+            .markdownTextStyle {
+                FontWeight(.semibold)
+                FontSize(.em(size))
+            }
     }
 
     /// The chart a code block describes: its language is one charts are written in, and its
