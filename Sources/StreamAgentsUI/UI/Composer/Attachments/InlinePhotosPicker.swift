@@ -41,7 +41,7 @@ struct InlinePhotosPicker: View {
         }
         .photosPickerStyle(.inline)
         .background(
-            PhotoSheetBridge(selection: selection.count) {
+            SheetClosing {
                 Task { await draft.commit() }
             }
         )
@@ -173,14 +173,11 @@ struct PickedPhotosChange: Equatable {
     }
 }
 
-/// Between the photo sheet and the system picker in it. It says when the sheet starts to close
-/// for good, so the photos join the composer as the sheet goes rather than after: at once for a tap
-/// above it or the picker's check, and for a swipe down once the person lets go without taking it
-/// back. And it lets the sheet be swiped down with photos picked.
+/// Says when the sheet it's in starts to close for good, so the photos join the composer as the
+/// sheet goes rather than after: at once for a tap above it or the picker's check, and for a swipe
+/// down once the person lets go without taking it back.
 @available(iOS 17.0, macOS 14.0, *)
-private struct PhotoSheetBridge: UIViewControllerRepresentable {
-    /// How many photos are picked, so the bridge hears of each change.
-    let selection: Int
+private struct SheetClosing: UIViewControllerRepresentable {
     let onClose: @MainActor () -> Void
 
     func makeUIViewController(context: Context) -> Controller {
@@ -191,30 +188,10 @@ private struct PhotoSheetBridge: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.onClose = onClose
-        controller.letSwipeClose()
     }
 
     final class Controller: UIViewController {
         var onClose: (@MainActor () -> Void)?
-
-        // Once a photo is picked, the system picker stops its sheet from being swiped down, as it
-        // does on its own, where a swipe is Cancel and would lose them. Here a swipe keeps them. The
-        // picker is the `PHPickerViewController` beside this one in the sheet; should it not be
-        // found, the sheet still closes with a tap above it.
-        func letSwipeClose() {
-            // After the picker has taken the change.
-            Task { @MainActor [weak self] in
-                guard let sheet = self?.parent, let picker = Self.picker(in: sheet) else { return }
-                picker.isModalInPresentation = false
-            }
-        }
-
-        private static func picker(in controller: UIViewController) -> PHPickerViewController? {
-            if let picker = controller as? PHPickerViewController {
-                return picker
-            }
-            return controller.children.lazy.compactMap(picker(in:)).first
-        }
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)

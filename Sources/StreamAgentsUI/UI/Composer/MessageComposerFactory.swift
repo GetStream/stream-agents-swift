@@ -102,8 +102,8 @@ public protocol MessageComposerFactory {
     ///
     /// The default is the system photo picker, which numbers the photos in the order they're
     /// picked. They join the composer as the sheet closes, so what the composer floats over
-    /// stays still while the person picks: from iOS 17 however it closes, a swipe down included,
-    /// and before only once the person taps Add.
+    /// stays still while the person picks: from iOS 17 however it closes, and before only once
+    /// the person taps Add.
     /// - Parameter options: The shared ``MessageComposerState``.
     func makeComposerPickerView(options: MessageComposerPickerViewOptions) -> ComposerPickerViewType
 }
