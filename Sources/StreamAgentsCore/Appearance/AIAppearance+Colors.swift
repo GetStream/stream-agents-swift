@@ -34,12 +34,19 @@ extension AIAppearance {
 
         // MARK: - Attachment Picker
 
+        @available(*, deprecated, message: "No longer read: the photo sheet is the system photo picker.")
         public lazy var attachmentPickerButtonBackground: UIColor = colors.backgroundCoreSurfaceDefault
         public lazy var attachmentPickerTileBackground: UIColor = colors.backgroundCoreSurfaceSubtle
+        @available(*, deprecated, message: "No longer read: the photo sheet is the system photo picker.")
         public lazy var attachmentPickerTileIcon: UIColor = colors.textPrimary
         public lazy var attachmentPickerTileFailureIcon: UIColor = colors.textSecondary
+        public lazy var attachmentPickerOptionTitle: UIColor = colors.textPrimary
+        @available(*, deprecated, message: "No longer read: the attachment menu shows a chat option's title only.")
+        public lazy var attachmentPickerOptionDescription: UIColor = colors.textSecondary
+        @available(*, deprecated, message: "No longer read: the photo sheet is the system photo picker.")
         public lazy var attachmentBadgeSelectedBackground: UIColor = colors.accentPrimary
         /// The badge's icon, its ring, and the outline of an unselected badge.
+        @available(*, deprecated, message: "No longer read: the photo sheet is the system photo picker.")
         public lazy var attachmentBadgeForeground: UIColor = colors.textOnAccent
 
         // MARK: - Suggestions

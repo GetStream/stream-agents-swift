@@ -16,7 +16,7 @@ enum AttachmentSource: CaseIterable, Identifiable {
 }
 
 /// The menu the composer's "+" opens: Camera, Photos and Files, and under a line, the composer's
-/// chat options, such as Think harder.
+/// chat options, if it has any.
 ///
 /// The "+" turns into the menu: opening, the panel grows up and to the right out of a circle on
 /// the "+", from a little more than a third of the way, and runs a touch past its size before it
@@ -31,6 +31,8 @@ struct AttachmentMenu: View {
     /// The field's bottom-leading corner, in this view's coordinates.
     let bottomLeading: CGPoint
 
+    @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.fonts) private var componentFonts
     @Injected(\.aiAppearance.images) private var images
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.fonts) private var fonts
@@ -103,7 +105,9 @@ struct AttachmentMenu: View {
                         icon: Image(systemName: option.icon),
                         title: option.title,
                         rowHeight: rowHeight,
-                        isEnabled: true
+                        isEnabled: true,
+                        titleFont: componentFonts.chatOptionTitle,
+                        titleColor: colors.attachmentPickerOptionTitle
                     ) {
                         choose(option)
                     }
@@ -166,6 +170,10 @@ private struct AttachmentMenuRow: View {
     let title: String
     let rowHeight: CGFloat
     let isEnabled: Bool
+    /// The tokens' `headline` if nil.
+    var titleFont: Font?
+    /// The tokens' `textPrimary` if nil.
+    var titleColor: UIColor?
     let action: () -> Void
 
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
@@ -183,8 +191,8 @@ private struct AttachmentMenuRow: View {
                     .background(Circle().fill(Color(tokenColors.backgroundCoreOnElevation)))
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(fonts.headline)
-                    .foregroundStyle(Color(isEnabled ? tokenColors.textPrimary : tokenColors.textDisabled))
+                    .font(titleFont ?? fonts.headline)
+                    .foregroundStyle(Color(isEnabled ? titleColor ?? tokenColors.textPrimary : tokenColors.textDisabled))
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }

@@ -167,8 +167,7 @@ router takes more, under [Against a local router](#against-a-local-router).
   the session and follows the channel: what the person asks shows at once, Stop interrupts the reply, a question that failed can be
   tried again, and replies are rated on the phone, since the router takes no ratings yet. A reply
   is not written again and a message is not edited: the router cannot rewind a conversation kept
-  in Chat. The composer's `+` menu has Think harder, which asks with a higher
-  `reasoning_effort`.
+  in Chat.
 - **Incognito chat** is the dashed circle at the top right of a new chat. Its session is created
   with `incognito: true`, so it has no channel, isn't listed, and Juno learns nothing from it;
   `AgentChat` shows it from the session's `turnMessages`, reasoning, tool calls and approvals

@@ -50,4 +50,46 @@ import Testing
         composer.clearAfterSending()
         #expect(composer.libraryPhotoIdentifiers.isEmpty)
     }
+
+    // Each picker hands its photos over the same way: copied, in the order picked, and a library
+    // photo the composer already holds isn't added again. The test can't read the library, so
+    // every photo is copied.
+    @MainActor @Test func pickedPhotosJoinTheComposerOnceEachInOrder() async {
+        let composer = MessageComposerState()
+        let attached = URL(fileURLWithPath: "/tmp/attached.jpg")
+        let library = URL(fileURLWithPath: "/tmp/library.jpg")
+        let unknown = URL(fileURLWithPath: "/tmp/unknown.jpg")
+        composer.selectAsset(assetID: "attached", attachment: .init(url: attached, isTemporary: false))
+
+        let didLoadAll = await composer.addPhotos(
+            [
+                PickedPhoto(identifier: "library") { library },
+                PickedPhoto(identifier: "attached") {
+                    Issue.record("A photo the composer holds was copied again")
+                    return nil
+                },
+                PickedPhoto(identifier: nil) { unknown }
+            ],
+            from: PhotoLibraryService()
+        )
+
+        #expect(didLoadAll)
+        #expect(composer.attachments == [attached, library, unknown])
+        #expect(composer.libraryPhotoIdentifiers == ["attached", "library"])
+        #expect(composer.temporaryAttachmentURLs == [library, unknown])
+    }
+
+    @MainActor @Test func aPhotoThatCantBeLoadedIsLeftOut() async {
+        let composer = MessageComposerState()
+        let loaded = URL(fileURLWithPath: "/tmp/loaded.jpg")
+
+        let didLoadAll = await composer.addPhotos(
+            [PickedPhoto(identifier: "missing") { nil }, PickedPhoto(identifier: "loaded") { loaded }],
+            from: PhotoLibraryService()
+        )
+
+        #expect(!didLoadAll)
+        #expect(composer.attachments == [loaded])
+        #expect(composer.libraryPhotoIdentifiers == ["loaded"])
+    }
 }

@@ -15,7 +15,7 @@ import SwiftUI
 struct InlinePhotosPicker: View {
     @ObservedObject var composerState: MessageComposerState
 
-    @StateObject private var photoLibrary = PhotoLibraryService()
+    private let photoLibrary = PhotoLibraryService()
     // What the picker shows as picked: the library's photos the composer holds, then each one
     // tapped.
     @State private var selection: [PhotosPickerItem]
@@ -69,7 +69,7 @@ struct InlinePhotosPicker: View {
         let previous = queue
         queue = Task {
             await previous?.value
-            let didLoadAll = await composerState.addPhotos(added, from: photoLibrary)
+            let didLoadAll = await composerState.addPhotos(added.map(PickedPhoto.init), from: photoLibrary)
             loading.subtract(change.added)
             settle(change.added)
             if !didLoadAll {

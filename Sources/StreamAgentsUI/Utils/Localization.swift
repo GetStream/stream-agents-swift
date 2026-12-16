@@ -11,10 +11,6 @@ enum L10n {
             localized("composer.placeholder.ask_anything", comment: "Placeholder shown in the message composer text field.")
         }
         
-        static var buttonAllPhotos: String {
-            localized("composer.button.all_photos", comment: "Label for the button that shows the full photo library.")
-        }
-
         static var photosFailedTitle: String {
             localized("composer.photos_failed.title", comment: "Title of the alert shown when photos picked from the library couldn't be loaded.")
         }
