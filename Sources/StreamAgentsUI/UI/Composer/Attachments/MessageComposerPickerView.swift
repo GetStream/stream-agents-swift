@@ -5,7 +5,7 @@
 import SwiftUI
 
 /// The photo sheet: the system photo picker. From iOS 17 it's inline, and the photos picked join
-/// the composer when the sheet closes; before, they join once the person taps Add.
+/// the composer as the sheet closes; before, they join once the person taps Add.
 @available(iOS 15.0, macOS 12.0, *)
 struct MessageComposerPickerView: View {
     @ObservedObject var composerState: MessageComposerState

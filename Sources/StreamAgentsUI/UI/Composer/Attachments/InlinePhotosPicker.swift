@@ -9,7 +9,7 @@ import SwiftUI
 /// The system photo picker, filling the photo sheet from iOS 17. The sheet opens at half the
 /// screen, where the picker shows the library's photos, and the person drags it up for the whole
 /// picker, with its albums, search and check, which closes it. The photos tapped are numbered in
-/// the order they were picked, and join the composer when the sheet closes: the sheet covers the
+/// the order they were picked, and join the composer as the sheet closes: the sheet covers the
 /// composer meanwhile, and what the composer floats over stays still while the person picks. The
 /// picker hands over only the photos the person picks, so it asks no permission.
 @available(iOS 17.0, macOS 14.0, *)
@@ -40,6 +40,11 @@ struct InlinePhotosPicker: View {
             EmptyView()
         }
         .photosPickerStyle(.inline)
+        .background(
+            PhotoSheetBridge(selection: selection.count) {
+                Task { await draft.commit() }
+            }
+        )
         .onChange(of: selection) { _, items in
             draft.pick(items.map(PickedPhoto.init)) { failed in
                 // A photo that couldn't be loaded leaves the picker.
@@ -49,12 +54,7 @@ struct InlinePhotosPicker: View {
                 photosFailed = true
             }
         }
-        // Hands the composer the photos when the sheet closes, or the picker goes some other way.
-        .onChange(of: composerState.sheetShown) { _, shown in
-            if !shown {
-                Task { await draft.commit() }
-            }
-        }
+        // Should the picker go some way other than its sheet closing.
         .onDisappear {
             Task { await draft.commit() }
         }
@@ -173,3 +173,60 @@ struct PickedPhotosChange: Equatable {
     }
 }
 
+/// Between the photo sheet and the system picker in it. It says when the sheet starts to close
+/// for good, so the photos join the composer as the sheet goes rather than after: at once for a tap
+/// above it or the picker's check, and for a swipe down once the person lets go without taking it
+/// back. And it lets the sheet be swiped down with photos picked.
+@available(iOS 17.0, macOS 14.0, *)
+private struct PhotoSheetBridge: UIViewControllerRepresentable {
+    /// How many photos are picked, so the bridge hears of each change.
+    let selection: Int
+    let onClose: @MainActor () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.onClose = onClose
+        return controller
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.onClose = onClose
+        controller.letSwipeClose()
+    }
+
+    final class Controller: UIViewController {
+        var onClose: (@MainActor () -> Void)?
+
+        // Once a photo is picked, the system picker stops its sheet from being swiped down, as it
+        // does on its own, where a swipe is Cancel and would lose them. Here a swipe keeps them. The
+        // picker is the `PHPickerViewController` beside this one in the sheet; should it not be
+        // found, the sheet still closes with a tap above it.
+        func letSwipeClose() {
+            // After the picker has taken the change.
+            Task { @MainActor [weak self] in
+                guard let sheet = self?.parent, let picker = Self.picker(in: sheet) else { return }
+                picker.isModalInPresentation = false
+            }
+        }
+
+        private static func picker(in controller: UIViewController) -> PHPickerViewController? {
+            if let picker = controller as? PHPickerViewController {
+                return picker
+            }
+            return controller.children.lazy.compactMap(picker(in:)).first
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            guard let coordinator = transitionCoordinator, coordinator.isInteractive else {
+                onClose?()
+                return
+            }
+            coordinator.notifyWhenInteractionChanges { [weak self] context in
+                if !context.isCancelled {
+                    self?.onClose?()
+                }
+            }
+        }
+    }
+}
