@@ -90,8 +90,9 @@ final class PickedPhotosDraft: ObservableObject {
 
     /// Follows the picker's selection, loading each photo picked that the composer doesn't hold
     /// and that isn't loaded yet. `onFailure` gets the photos that couldn't be loaded, while the
-    /// picker is open.
+    /// picker is open. Once it closes, the composer has its choice, and a tap is left out.
     func pick(_ photos: [PickedPhoto], onFailure: @escaping @MainActor ([String]) -> Void) {
+        guard isOpen else { return }
         picked = photos
         let attached = Set(composerState.selectedAssetURLs.keys)
         let toLoad = photos.filter { photo in

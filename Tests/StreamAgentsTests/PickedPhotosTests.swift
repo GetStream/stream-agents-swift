@@ -153,6 +153,24 @@ import Testing
         #expect(composer.attachments == [photo])
     }
 
+    // A photo tapped as the sheet closes isn't loaded: the composer has the picker's choice.
+    @MainActor @Test func aPhotoPickedOnceThePickerClosesIsLeftOut() async {
+        let composer = MessageComposerState()
+        let kept = URL(fileURLWithPath: "/tmp/kept.jpg")
+        let draft = PickedPhotosDraft(composerState: composer)
+        draft.pick([PickedPhoto(identifier: "kept") { kept }]) { _ in }
+
+        await draft.commit()
+        draft.pick([PickedPhoto(identifier: "kept") { kept }, PickedPhoto(identifier: "late") {
+            Issue.record("A photo picked once the picker closed was loaded")
+            return nil
+        }]) { _ in }
+        await draft.waitUntilLoaded()
+        await draft.commit()
+
+        #expect(composer.attachments == [kept])
+    }
+
     // While the picker is open, a photo that can't be loaded is reported, so the picker can say so;
     // once it closes, it's only left out.
     @MainActor @Test func aPhotoThatCantBeLoadedIsReportedAndLeftOut() async {

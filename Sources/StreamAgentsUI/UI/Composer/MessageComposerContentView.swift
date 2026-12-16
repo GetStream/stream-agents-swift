@@ -24,6 +24,8 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     @Environment(\.attachmentMenuHost) private var floatingMenuHost
     // Kept rather than observed, as `floatingComposer(content:)` keeps its own.
     @State private var ownMenuHost = AttachmentMenuHost()
+    // The height of the window the composer is in, which the photo sheet opens at half of.
+    @State private var windowHeight: CGFloat?
 
     var body: some View {
         viewFactory.makeComposerInputView(
@@ -51,6 +53,7 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
                 AttachmentMenuLayer(host: ownMenuHost, tapOutset: ownMenuTapOutset)
             }
         }
+        .background(WindowHeightReader { windowHeight = $0 })
         .sheet(isPresented: $composerState.sheetShown) {
             let picker = viewFactory.makeComposerPickerView(options: .init(composerState: composerState))
             if #available(iOS 16, *) {
@@ -104,17 +107,10 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     // and the picker doesn't change it.
     @available(iOS 16, macOS 13, *)
     private var halfSheet: PresentationDetent {
-        if #available(iOS 26, *), let window = Self.keyWindow {
-            return .height(window.bounds.height / 2)
+        if #available(iOS 26, *), let windowHeight {
+            return .height(windowHeight / 2)
         }
         return .medium
-    }
-
-    private static var keyWindow: UIWindow? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
     }
 
     // The agent reads photos, so the file picker offers images. Each is copied into a temporary
@@ -155,6 +151,47 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea(.container, edges: .bottom)
+        }
+    }
+}
+
+// Hands over the height of the window it's in: once it's in one, and again whenever it's laid out
+// at another, as after a rotation.
+@available(iOS 15.0, macOS 12.0, *)
+private struct WindowHeightReader: UIViewRepresentable {
+    let onChange: @MainActor (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.isUserInteractionEnabled = false
+        view.onChange = onChange
+        return view
+    }
+
+    func updateUIView(_ view: ReaderView, context: Context) {
+        view.onChange = onChange
+    }
+
+    final class ReaderView: UIView {
+        var onChange: (@MainActor (CGFloat) -> Void)?
+        private var reported: CGFloat?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            report()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            report()
+        }
+
+        private func report() {
+            guard let height = window?.bounds.height, height != reported else { return }
+            reported = height
+            // Not in the middle of the layout that asked.
+            let onChange = onChange
+            Task { @MainActor in onChange?(height) }
         }
     }
 }
