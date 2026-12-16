@@ -101,7 +101,7 @@ extension MessageComposerState {
     // Prefers the photo's file in the library, and otherwise copies the photo into a temporary
     // file. The library is read only where the person already let it be: reading it otherwise
     // asks them, which the system picker never needs.
-    private func attachment(for photo: PickedPhoto, from photoLibrary: PhotoLibraryService) async -> AttachmentLocation? {
+    func attachment(for photo: PickedPhoto, from photoLibrary: PhotoLibraryService) async -> AttachmentLocation? {
         if let identifier = photo.identifier,
            photoLibrary.isReadable,
            let asset = photoLibrary.asset(for: identifier),

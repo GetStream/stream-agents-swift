@@ -101,8 +101,9 @@ public protocol MessageComposerFactory {
     /// The sheet opens at half the screen, and the person drags it up to the whole of it.
     ///
     /// The default is the system photo picker, which numbers the photos in the order they're
-    /// picked. From iOS 17 each photo tapped joins the composer at once, and one tapped again
-    /// leaves it. Before, the photos picked join it once the person taps Add.
+    /// picked. They join the composer when the sheet closes, so what the composer floats over
+    /// stays still while the person picks: from iOS 17 however it closes, and before only once
+    /// the person taps Add.
     /// - Parameter options: The shared ``MessageComposerState``.
     func makeComposerPickerView(options: MessageComposerPickerViewOptions) -> ComposerPickerViewType
 }
