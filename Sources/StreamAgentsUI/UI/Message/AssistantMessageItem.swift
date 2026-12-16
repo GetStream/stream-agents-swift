@@ -56,7 +56,7 @@ public struct AssistantMessageItem<Factory: AgentSessionComponentFactory>: View 
             : toolCalls.filter { $0.authorization?.canRetry == true }
         let actionRequiredCalls = toolCalls.filter { $0.status.requiresUserAction }
 
-        VStack(alignment: .leading, spacing: layout.spacingXs) {
+        VStack(alignment: .leading, spacing: layout.spacingMd) {
             ForEach(reasonings) { reasoning in
                 StreamingReasoningView(part: reasoning)
             }

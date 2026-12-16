@@ -37,11 +37,11 @@ extension AIAppearance {
 
         // MARK: - Message Actions
 
-        public var messageCopy = Image(systemName: "doc.on.doc")
+        public var messageCopy = Image(systemName: "square.on.square")
         /// Shown for a moment once a message is copied.
         public var messageCopied = Image(systemName: "checkmark")
         public var messageShare = Image(systemName: "square.and.arrow.up")
-        public var messageRegenerate = Image(systemName: "arrow.clockwise")
+        public var messageRegenerate = Image(systemName: "arrow.2.circlepath")
         public var messageRatePositive = Image(systemName: "hand.thumbsup")
         public var messageRatedPositive = Image(systemName: "hand.thumbsup.fill")
         public var messageRateNegative = Image(systemName: "hand.thumbsdown")
@@ -64,7 +64,7 @@ extension AIAppearance {
 
         // MARK: - Reasoning
 
-        public var reasoning = Image(systemName: "brain")
+        public var reasoning = Image(systemName: "sparkle")
         public var reasoningDisclosure = Image(systemName: "chevron.right")
 
         // MARK: - Tool Call
