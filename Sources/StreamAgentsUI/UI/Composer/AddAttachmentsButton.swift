@@ -8,7 +8,7 @@ import SwiftUI
 /// The default leading button for ``MessageComposer``.
 ///
 /// Renders a `+` icon at the start of the field that, when tapped, opens the attachment menu:
-/// Camera, Photos, which shows the attachment picker sheet, and Files. The menu grows out of the
+/// Camera, Photos, which shows the system photo picker, Files, and the composer's chat options. The menu grows out of the
 /// `+`, which is hidden under it while it's open.
 /// The ``MessageComposerFactory/makeLeadingComposerView(options:)`` default implementation
 /// returns this view. Supply your own factory method to replace it.

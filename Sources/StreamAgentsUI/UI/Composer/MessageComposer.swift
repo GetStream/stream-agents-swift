@@ -28,8 +28,9 @@ import SwiftUI
 /// screen, rather than a `safeAreaBar` of your own: from iOS 26 a bar takes touches only within
 /// its own bounds, so the menu's rows above it would take none.
 ///
-/// - Note: Before iOS 16 the text field is a single line, the attachment sheet opens at full
-///   height, and the sheet has no button that browses the whole photo library.
+/// - Note: Before iOS 17 the photo sheet shows the library's recent photos rather than the
+///   system photo picker. Before iOS 16 the text field is a single line, the photo sheet opens
+///   at full height, and it has no button that browses the whole photo library.
 @available(iOS 15.0, macOS 12.0, *)
 public struct MessageComposer<Factory: MessageComposerFactory>: View {
     private let viewFactory: Factory

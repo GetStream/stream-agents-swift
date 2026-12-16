@@ -5,8 +5,25 @@
 import StreamCore
 import SwiftUI
 
+/// The photo sheet: from iOS 17 the system photo picker, and before, the library's recent photos
+/// with a camera tile and, from iOS 16, a button into the whole library.
 @available(iOS 15.0, macOS 12.0, *)
 struct MessageComposerPickerView: View {
+    @ObservedObject var composerState: MessageComposerState
+
+    var body: some View {
+        if #available(iOS 17, macOS 14, *) {
+            InlinePhotosPicker(composerState: composerState)
+        } else {
+            RecentPhotosSheet(composerState: composerState)
+        }
+    }
+}
+
+/// The photo sheet before iOS 17: the library's recent photos, which it asks permission for, a
+/// camera tile, and from iOS 16, a button into the whole library.
+@available(iOS 15.0, macOS 12.0, *)
+private struct RecentPhotosSheet: View {
     @ObservedObject var composerState: MessageComposerState
 
     @StateObject private var photoLibrary = PhotoLibraryService()
@@ -34,11 +51,6 @@ struct MessageComposerPickerView: View {
                 cameraPresented = true
             }
             Spacer()
-            if !composerState.chatOptions.isEmpty {
-                Divider()
-
-                ChatOptionsList(options: composerState.chatOptions)
-            }
         }
         .task {
             await photoLibrary.prepare(limit: 10)

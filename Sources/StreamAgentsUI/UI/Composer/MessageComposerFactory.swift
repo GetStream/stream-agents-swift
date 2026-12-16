@@ -97,11 +97,13 @@ public protocol MessageComposerFactory {
 
     /// The view type returned by ``makeComposerPickerView(options:)``.
     associatedtype ComposerPickerViewType: View
-    /// Returns the view presented in the attachment picker sheet, which the attachment menu's
-    /// Photos opens.
+    /// Returns the view presented in the photo sheet, which the attachment menu's Photos opens.
+    /// The sheet opens at half the screen, and the person drags it up to the whole of it.
     ///
-    /// The default implementation renders the built-in `MessageComposerPickerView` which
-    /// shows recent photos, a camera option, and the chat-option chips.
+    /// From iOS 17 the default is the system photo picker. Each photo tapped joins the composer
+    /// at once, numbered in the order it was picked, and one tapped again leaves it. Before
+    /// iOS 17 it shows the library's recent photos, a camera tile, and from iOS 16 a button into
+    /// the whole library.
     /// - Parameter options: The shared ``MessageComposerState``.
     func makeComposerPickerView(options: MessageComposerPickerViewOptions) -> ComposerPickerViewType
 }

@@ -15,7 +15,8 @@ enum AttachmentSource: CaseIterable, Identifiable {
     var id: Self { self }
 }
 
-/// The menu the composer's "+" opens: Camera, Photos and Files.
+/// The menu the composer's "+" opens: Camera, Photos and Files, and under a line, the composer's
+/// chat options, such as Think harder.
 ///
 /// The "+" turns into the menu: opening, the panel grows up and to the right out of a circle on
 /// the "+", from a little more than a third of the way, and runs a touch past its size before it
@@ -64,8 +65,12 @@ struct AttachmentMenu: View {
     // The panel, and the "+" it grows out of: a circle as wide as the field's leading button,
     // whose corner the panel's corner is.
     private var geometry: MenuGeometry {
-        let rows = CGFloat(AttachmentSource.allCases.count)
-        let height = 2 * layout.spacingSm + rows * rowHeight + (rows - 1) * layout.spacingXxxs
+        let rows = CGFloat(AttachmentSource.allCases.count + composerState.chatOptions.count)
+        var height = 2 * layout.spacingSm + rows * rowHeight + (rows - 1) * layout.spacingXxxs
+        if !composerState.chatOptions.isEmpty {
+            // The line is one more item in the stack.
+            height += layout.spacingXs + layout.spacingXxxs
+        }
         let button = layout.buttonHitTargetMinHeight
         return MenuGeometry(
             size: CGSize(width: Self.width, height: height),
@@ -86,6 +91,24 @@ struct AttachmentMenu: View {
                     choose(source)
                 }
             }
+            if !composerState.chatOptions.isEmpty {
+                Rectangle()
+                    .fill(Color(tokenColors.borderCoreOpacitySubtle))
+                    .frame(height: 1)
+                    .padding(.horizontal, layout.spacingMd)
+                    .frame(height: layout.spacingXs)
+                    .accessibilityHidden(true)
+                ForEach(composerState.chatOptions) { option in
+                    AttachmentMenuRow(
+                        icon: Image(systemName: option.icon),
+                        title: option.title,
+                        rowHeight: rowHeight,
+                        isEnabled: true
+                    ) {
+                        choose(option)
+                    }
+                }
+            }
         }
         .padding(.vertical, layout.spacingSm)
         .frame(width: Self.width, alignment: .leading)
@@ -104,6 +127,14 @@ struct AttachmentMenu: View {
             composerState.sheetShown = true
         case .files:
             composerState.filesShown = true
+        }
+    }
+
+    // An option's own action is what selects it: the menu only runs it.
+    private func choose(_ option: ChatOption) {
+        composerState.attachmentMenuShown = false
+        withAnimation {
+            option.action()
         }
     }
 
@@ -128,7 +159,7 @@ struct AttachmentMenu: View {
     }
 }
 
-/// One source in the attachment menu: its icon on a circle, and its name.
+/// One source or chat option in the attachment menu: its icon on a circle, and its name.
 @available(iOS 15.0, macOS 12.0, *)
 private struct AttachmentMenuRow: View {
     let icon: Image

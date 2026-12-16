@@ -36,6 +36,13 @@ final class PhotoLibraryService: ObservableObject {
         recentAssets = assets
     }
 
+    /// Whether the person let the app read the library, wholly or in part. Reading it before they
+    /// decide asks them.
+    var isReadable: Bool {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        return status == .authorized || status == .limited
+    }
+
     func asset(for identifier: String) -> PHAsset? {
         let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
         return fetchResult.firstObject

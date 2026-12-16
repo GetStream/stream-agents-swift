@@ -30,9 +30,18 @@ extension MessageComposerState {
         return didLoadAll
     }
 
-    // Prefers the photo's file in the library, and otherwise copies the photo into a temporary file.
+    /// The library's photos the composer holds, in the order they're attached.
+    var libraryPhotoIdentifiers: [String] {
+        let identifiers = Dictionary(selectedAssetURLs.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+        return attachments.compactMap { identifiers[$0] }
+    }
+
+    // Prefers the photo's file in the library, and otherwise copies the photo into a temporary
+    // file. The library is read only where the person already let it be: reading it otherwise
+    // asks them, which the system picker never needs.
     private func attachment(for item: PhotosPickerItem, from photoLibrary: PhotoLibraryService) async -> AttachmentLocation? {
         if let identifier = item.itemIdentifier,
+           photoLibrary.isReadable,
            let asset = photoLibrary.asset(for: identifier),
            let url = await photoLibrary.fileURL(for: asset) {
             return .init(url: url, isTemporary: false)

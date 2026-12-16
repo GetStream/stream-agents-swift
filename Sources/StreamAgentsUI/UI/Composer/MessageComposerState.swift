@@ -35,6 +35,8 @@ public class MessageComposerState: ObservableObject {
     /// Whether the agent is answering. While it is, the composer shows a stop button in place
     /// of the send button.
     @Published public var isGenerating: Bool
+    /// The options a message can be asked with, such as Think harder, which the attachment menu
+    /// offers under its sources.
     @Published public var chatOptions: [ChatOption]
 
     public init(

@@ -216,8 +216,8 @@ struct ChatScreen: View {
         return true
     }
 
-    /// The composer, whose options sheet has Think harder, which asks with a higher
-    /// `reasoning_effort`. An option's own action is what selects it: the list only runs it.
+    /// The composer, whose attachment menu has Think harder, which asks with a higher
+    /// `reasoning_effort`. An option's own action is what selects it: the menu only runs it.
     private static func composer() -> MessageComposerState {
         let state = MessageComposerState()
         state.chatOptions = [
@@ -227,7 +227,6 @@ struct ChatScreen: View {
                 shortTitle: "Think", reasoningEffort: "high"
             ) { [weak state] in
                 state?.selectedChatOption = state?.chatOptions.first { $0.id == thinkHarder }
-                state?.sheetShown = false
             }
         ]
         return state
