@@ -150,17 +150,20 @@ import Testing
     }
 
     /// What Stream Video's coordinator answers a join with, as its spec writes it.
+    static let joinAnswer = """
+        {"call": {"cid": "agent:c1"}, "created": false, "members": [], "own_capabilities": ["send-audio"],
+         "duration": "12ms", "stats_options": {"reporting_interval_ms": 10000},
+         "credentials": {"server": {"edge_name": "sfu-a1", "url": "https://sfu-a1.stream-io-video.com/twirp",
+                                     "ws_endpoint": "wss://sfu-a1.stream-io-video.com/ws"},
+                         "token": "sfu-token",
+                         "ice_servers": [{"urls": ["turn:turn.example.com:3478"], "username": "u", "password": "p"}]}}
+        """
+
+    /// How Stream refuses a token that has expired.
+    static let expiredToken = #"{"code": 40, "message": "token is expired", "StatusCode": 401, "duration": "0.1ms"}"#
+
     @Test func theCoordinatorsCredentialsAreRead() throws {
-        let answer = Data(
-            """
-            {"call": {"cid": "agent:c1"}, "created": false, "members": [], "own_capabilities": ["send-audio"],
-             "duration": "12ms", "stats_options": {"reporting_interval_ms": 10000},
-             "credentials": {"server": {"edge_name": "sfu-a1", "url": "https://sfu-a1.stream-io-video.com/twirp",
-                                         "ws_endpoint": "wss://sfu-a1.stream-io-video.com/ws"},
-                             "token": "sfu-token",
-                             "ice_servers": [{"urls": ["turn:turn.example.com:3478"], "username": "u", "password": "p"}]}}
-            """.utf8)
-        let credentials = try CallCoordinator.credentials(in: answer, apiKey: "key", userID: "john")
+        let credentials = try CallCoordinator.credentials(in: Data(Self.joinAnswer.utf8), apiKey: "key", userID: "john")
         #expect(credentials.serverURL.absoluteString == "https://sfu-a1.stream-io-video.com/twirp")
         #expect(credentials.webSocketURL.absoluteString == "wss://sfu-a1.stream-io-video.com/ws")
         #expect(credentials.edgeName == "sfu-a1")
@@ -168,6 +171,119 @@ import Testing
         #expect(credentials.iceServers == [.init(urls: ["turn:turn.example.com:3478"], username: "u", password: "p")])
         #expect(credentials.apiKey == "key" && credentials.userID == "john")
         #expect(throws: AgentsError.self) { try CallCoordinator.credentials(in: Data("{}".utf8), apiKey: "", userID: "") }
+    }
+
+    /// A join is a POST to the call's join path, with the app's key in the query and the user's
+    /// token in `Authorization`. One Stream refuses because the token expired is sent once more,
+    /// with a new token.
+    @Test func aJoinWithAnExpiredTokenIsSentAgainWithANewOne() async throws {
+        let server = try ChatServer()
+        server.answerQueries { request in
+            request.headers["authorization"] == "token-1" ? (401, Self.expiredToken, 0) : (201, Self.joinAnswer, 0)
+        }
+        let backend = try await Wire.backend(server)
+        let coordinator = CallCoordinator(backend: backend, url: backend.chatURL)
+
+        let credentials = try await coordinator.join(type: "agent", id: "s 1", location: "FRA", migratingFrom: "sfu-old")
+
+        #expect(credentials.token == "sfu-token" && credentials.userID == "jlahey")
+        let joins = server.requests
+        #expect(joins.map(\.headers["authorization"]) == ["token-1", "token-2"])
+        // Escaped once: the server reads the path decoded.
+        #expect(joins.allSatisfy { $0.method == "POST" && $0.path == "/video/call/agent/s 1/join" })
+        #expect(joins.allSatisfy { $0.query["api_key"] == "key" && $0.headers["stream-auth-type"] == "jwt" })
+        #expect(joins.first?.body == ["create": .bool(true), "location": "FRA", "migrating_from": "sfu-old"])
+    }
+
+    /// A new token Stream refuses too is not asked for again: the join fails with Stream's error.
+    @Test func aJoinIsSentAgainOnlyOnce() async throws {
+        let server = try ChatServer()
+        server.answerQueries { _ in (401, Self.expiredToken, 0) }
+        let backend = try await Wire.backend(server)
+        let coordinator = CallCoordinator(backend: backend, url: backend.chatURL)
+
+        await #expect {
+            try await coordinator.join(type: "agent", id: "s1", location: "auto", migratingFrom: nil)
+        } throws: { error in
+            guard case AgentsError.http(let failure) = error else { return false }
+            return failure.status == 401 && failure.code == HTTPFailure.expiredToken
+        }
+        #expect(server.requests.count == 2)
+    }
+
+    /// A token refused for somebody who signed out meanwhile is not renewed as the next user's:
+    /// their call is not joined as them.
+    @Test func anExpiredTokenIsNotRenewedForTheNextUser() async throws {
+        let server = try ChatServer()
+        let backend = try await Wire.backend(server)
+        server.answerQueries { _ in
+            backend.setUser(User(id: "somebody-else"), token: "their-token")
+            return (401, Self.expiredToken, 0)
+        }
+        let coordinator = CallCoordinator(backend: backend, url: backend.chatURL)
+
+        await #expect {
+            try await coordinator.join(type: "agent", id: "s1", location: "auto", migratingFrom: nil)
+        } throws: { error in
+            guard case AgentsError.http(let failure) = error else { return false }
+            return failure.code == HTTPFailure.expiredToken
+        }
+        #expect(server.requests.map(\.headers["authorization"]) == ["token-1"])
+    }
+
+    /// A join the SFU answers with the call's end, or with an error that says to disconnect,
+    /// ends joining for good; any other error can be tried again.
+    @Test func aJoinTheSFUEndsIsNotTriedAgain() async throws {
+        func joined(_ event: SFUEvent) async -> any Error {
+            let (stream, signals) = AsyncStream<CallSignal>.makeStream()
+            signals.yield(.event(event))
+            signals.finish()
+            do {
+                _ = try await VoiceCall.joined(stream)
+                return CancellationError()
+            } catch {
+                return error
+            }
+        }
+        let failure = SFUFailure(code: 206, message: "lost")
+
+        guard case JoinEnd.ended? = await joined(.callEnded) as? JoinEnd else {
+            Issue.record("a call that ended is joined again")
+            return
+        }
+        guard case JoinEnd.refused(.reported(let code, "sfu", "lost"))? = await joined(.error(failure, .disconnect)) as? JoinEnd
+        else {
+            Issue.record("an SFU that says to disconnect is joined again")
+            return
+        }
+        #expect(code == "206")
+        guard case AgentsError.reported(code: "206", context: "sfu", message: "lost")? = await joined(.error(failure, .rejoin)) as? AgentsError
+        else {
+            Issue.record("an error to rejoin after ends the call")
+            return
+        }
+    }
+
+    /// A field this client does not know, after the event, leaves the event as it was read.
+    @Test func anUnknownFieldAfterAnEventLeavesTheEvent() throws {
+        // Field 99, a varint, after the offer.
+        guard case .subscriberOffer(let offer) = try event(Fixtures.subscriberOffer + "980601") else {
+            Issue.record("the offer was replaced")
+            return
+        }
+        #expect(offer.negotiationID == 42)
+        #expect(try event("980601") == .other(99))
+    }
+
+    /// A Twirp error reads with its `meta`, and an answer that is not one keeps its status's
+    /// words.
+    @Test func twirpErrorsAreReadWithTheirMeta() {
+        let twirp = SignalClient.failure(
+            status: 404, body: Data(#"{"code":"not_found","msg":"no such participant","meta":{"sid":"s-1"}}"#.utf8),
+            requestID: "r-1")
+        #expect(twirp.code == "not_found" && twirp.message == "no such participant" && twirp.requestID == "r-1")
+        let proxy = SignalClient.failure(status: 502, body: Data("<html>bad gateway</html>".utf8), requestID: "")
+        #expect(proxy.code == "" && proxy.message == HTTPURLResponse.localizedString(forStatusCode: 502))
     }
 
     /// Only audio is asked for, of everybody publishing it, in an order that does not change.

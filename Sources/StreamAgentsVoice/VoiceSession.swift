@@ -48,6 +48,10 @@ public final class VoiceSession: ObservableObject {
     /// Whether this device's microphone is off.
     @Published public private(set) var isMuted = false
 
+    /// The call `join()` is joining, until it is `call` or given up on, so a leave meanwhile
+    /// stops it at once.
+    private var joining: VoiceCall?
+
     /// Why joining or muting failed, or why the call ended, or nil. Set rather than thrown because
     /// joining happens in a `task`, where there is nobody to throw to. A call Stream refused is
     /// `.http` with Stream's error, one its SFU refused `.reported` with the context `sfu`, and a
@@ -191,6 +195,10 @@ public final class VoiceSession: ObservableObject {
 
             let call = calls.call(type: session.session.callType, id: session.session.callID, backend: backend)
             joining = call
+            self.joining = call
+            defer {
+                if self.joining === call { self.joining = nil }
+            }
             call.onEnd = { [weak self, weak call] failure in
                 guard let self, let call else { return }
                 self.ended(call, failure)
@@ -208,19 +216,12 @@ public final class VoiceSession: ObservableObject {
     }
 
     /// Turns this device's microphone on or off. The agent stays on the call either way.
+    /// The microphone changes at once, and `isMuted` with it, so the two never disagree. The SFU
+    /// is told too, at best: what it shows others of this device is not worth failing the call.
     public func setMuted(_ muted: Bool) async {
         guard let call else { return }
-        let generation = phase.generation
-        do {
-            try await call.setMuted(muted)
-            // Left meanwhile: there is no call to be muted on.
-            guard phase.isCurrent(generation) else { return }
-            isMuted = muted
-        } catch {
-            if phase.isCurrent(generation), let failure = AgentsError(reporting: error) {
-                self.failure = failure
-            }
-        }
+        isMuted = muted
+        await call.setMuted(muted)
     }
 
     /// Leaves this device's RTC call, and does to `session` what how it came says: one `start`
@@ -243,18 +244,20 @@ public final class VoiceSession: ObservableObject {
     private func ended(_ ended: VoiceCall, _ failure: AgentsError?) {
         guard ended === call else { return }
         phase.leave()
-        call = nil
+        // Why, before the call goes, so whoever follows `call` reads why it went.
         if let failure {
             self.failure = failure
         }
+        call = nil
         phase.left()
     }
 
     /// Leaves the call, then does to `session` what leaving one held as `held` does.
     private func leaveCall(_ held: Holding) async {
         phase.leave()
-        let left = call
+        let left = call ?? joining
         call = nil
+        joining = nil
         await left?.leave()
         switch held {
         case .owned:

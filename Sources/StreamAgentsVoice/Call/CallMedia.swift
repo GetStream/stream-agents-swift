@@ -27,9 +27,43 @@ final class CallMedia {
     }
 
     /// Reads every 10 ms of the microphone, after WebRTC's processing, into `tap`; nil stops.
+    /// The processing module lets go of the old tap before it is released here, since it holds
+    /// it weakly.
     func tapMicrophone(_ tap: (any RTCAudioCustomProcessingDelegate)?) {
-        self.tap = tap
         processing.capturePostProcessingDelegate = tap
+        self.tap = tap
+    }
+
+    /// Stops `tap`, if it is still the one reading the microphone: a call left late does not
+    /// take the tap of the call after it.
+    func untap(_ tap: (any RTCAudioCustomProcessingDelegate)?) {
+        guard let tap, self.tap === tap else { return }
+        tapMicrophone(nil)
+    }
+
+    /// Whether the person allows recording, asked the first time. A denied microphone records
+    /// silence rather than failing, so a call checks before it joins.
+    ///
+    /// An app without `NSMicrophoneUsageDescription` is not asked: asking ends it, as recording
+    /// does, with iOS naming the key, so the call goes on to that.
+    static func microphoneAllowed() async -> Bool {
+        guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { return true }
+        if #available(iOS 17, *) {
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: return true
+            case .denied: return false
+            default: return await AVAudioApplication.requestRecordPermission()
+            }
+        }
+        let session = AVAudioSession.sharedInstance()
+        switch session.recordPermission {
+        case .granted: return true
+        case .denied: return false
+        default:
+            return await withCheckedContinuation { continuation in
+                session.requestRecordPermission { continuation.resume(returning: $0) }
+            }
+        }
     }
 
     /// The audio session WebRTC sets when a call starts: its own for voice chat, out of the

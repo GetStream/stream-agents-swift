@@ -200,7 +200,7 @@ public final class AgentSession: ObservableObject {
     }
 
     private func connect(_ attempt: UUID) async {
-        // A text session outlives its socket, and so does a call, whose audio is Stream Video's:
+        // A text session outlives its socket, and so does a call, whose audio goes over WebRTC:
         // both are opened again after a drop. But a router going down takes a call with it, the
         // agent leaving it, and a watch on the next router would carry the conversation on in
         // writing, so a call's socket the router closes on its way down is the call's end.

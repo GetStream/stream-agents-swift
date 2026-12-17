@@ -181,10 +181,17 @@ final class PeerConnection {
         }
     }
 
-    /// The audio tracks the SFU forwards over this connection.
+    /// The audio tracks the SFU forwards over this connection: of transceivers neither stopped
+    /// nor negotiated to receive nothing. One not negotiated yet counts, as its direction is not
+    /// known.
     var remoteAudioTracks: [RTCAudioTrack] {
         connection.transceivers.compactMap { transceiver in
-            transceiver.direction == .stopped ? nil : transceiver.receiver.track as? RTCAudioTrack
+            guard !transceiver.isStopped, transceiver.direction != .stopped else { return nil }
+            var current = RTCRtpTransceiverDirection.inactive
+            if transceiver.currentDirection(&current), current == .inactive || current == .stopped || current == .sendOnly {
+                return nil
+            }
+            return transceiver.receiver.track as? RTCAudioTrack
         }
     }
 

@@ -27,8 +27,10 @@ actor SFUSocket {
     }
 
     /// Opens the socket to `url` and reads its frames into `signals` as `.event`, and its end as
-    /// one `.socketClosed`, unless it was closed here. Returns whether the upgrade was taken.
-    func open(_ url: URL, signals: AsyncStream<CallSignal>.Continuation) async -> Bool {
+    /// one `.socketClosed`, unless it was closed here. Throws if the SFU did not take the upgrade:
+    /// `.http` with its status when it answered one, such as a 401, and `.socketClosed` when the
+    /// connection went first. A task cancelled while the upgrade is under way stops it.
+    func open(_ url: URL, signals: AsyncStream<CallSignal>.Continuation) async throws {
         close()
         let task = urlSession.webSocketTask(with: url)
         task.maximumMessageSize = maximumFrameSize
@@ -39,11 +41,24 @@ actor SFUSocket {
         heard = Self.uptime
         task.resume()
         reader = Task { [weak self] in await self?.read(task) }
-        let opened = await upgrade.answered()
-        if opened, self.task === task {
-            pinger = Task { [weak self] in await self?.ping(task) }
+        let opened = await withTaskCancellationHandler {
+            await upgrade.answered()
+        } onCancel: {
+            task.cancel()
         }
-        return opened
+        guard opened, !Task.isCancelled, self.task === task else {
+            if self.task === task { close() }
+            try Task.checkCancellation()
+            if let response = task.response as? HTTPURLResponse, response.statusCode >= 400 {
+                throw AgentsError.http(
+                    HTTPFailure(
+                        status: response.statusCode,
+                        message: HTTPURLResponse.localizedString(forStatusCode: response.statusCode), code: "",
+                        requestID: response.value(forHTTPHeaderField: "X-Request-Id") ?? ""))
+            }
+            throw AgentsError.socketClosed(code: 0, reason: "the SFU did not take the socket")
+        }
+        pinger = Task { [weak self] in await self?.ping(task) }
     }
 
     func send(_ request: SFURequest) async throws {
@@ -54,6 +69,21 @@ actor SFUSocket {
             try await task.send(.data(request.protoData))
         } catch {
             throw AgentsError.transport(error)
+        }
+    }
+
+    /// Tells the SFU this device left, then closes the socket as a leave, once the frame went or
+    /// `seconds` went by, whichever is first: a send waits on a network that went away.
+    func leave(sessionID: String, reason: String, within seconds: TimeInterval) async {
+        guard let task else { return }
+        let frame = SFURequest.leave(sessionID: sessionID, reason: reason).protoData
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let once = ResumeOnce(continuation)
+            task.send(.data(frame)) { _ in once.resume() }
+            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { once.resume() }
+        }
+        if self.task === task {
+            close(.normalClosure)
         }
     }
 
@@ -119,6 +149,23 @@ actor SFUSocket {
 
     /// Seconds since the device started, which a change of the clock does not move.
     private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
+}
+
+/// A continuation resumed by whichever of several callbacks comes first, and only once.
+private final class ResumeOnce: Sendable {
+    private let continuation: AllocatedUnfairLock<CheckedContinuation<Void, Never>?>
+
+    init(_ continuation: CheckedContinuation<Void, Never>) {
+        self.continuation = AllocatedUnfairLock(continuation)
+    }
+
+    func resume() {
+        let waiting = continuation.withLock { held -> CheckedContinuation<Void, Never>? in
+            defer { held = nil }
+            return held
+        }
+        waiting?.resume()
+    }
 }
 
 extension URLSessionWebSocketTask.CloseCode {

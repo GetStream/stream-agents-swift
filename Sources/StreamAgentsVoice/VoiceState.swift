@@ -283,7 +283,9 @@ public final class VoiceState: ObservableObject {
         voice.$failure
             .sink { [weak self] failure in
                 MainActor.assumeIsolated {
-                    guard let self, let failure else { return }
+                    // A failure while the call is on leaves it on; one that ended it is shown
+                    // as the call goes (`joined`).
+                    guard let self, let failure, voice.call == nil else { return }
                     self.phase = .failed
                     self.error = failure.localizedDescription
                 }
@@ -312,10 +314,21 @@ public final class VoiceState: ObservableObject {
     }
 
     private func joined(_ call: VoiceCall?, on voice: VoiceSession) {
+        let wasJoined = isCallJoined
         isCallJoined = call != nil
         stopMetering()
         if let call {
             meter(call, on: voice)
+        } else if wasJoined {
+            // The call went without a hang-up here: the agent ended it, Stream would not have
+            // this device back on it, or the voice session was left directly. Not before it
+            // joined: the call is nil from the start.
+            if let failure = voice.failure {
+                phase = .failed
+                error = failure.localizedDescription
+            } else {
+                hangUp()
+            }
         }
     }
 

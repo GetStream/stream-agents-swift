@@ -310,7 +310,12 @@ enum SFUEvent: Equatable, Sendable {
                 event = .iceRestart(peer)
             case 23: event = .callEnded
             case 24: event = .participantUpdated(try Self.participant(in: payload))
-            default: event = .other(field)
+            default:
+                // A field this client does not know, a new event or anything beside the oneof,
+                // never replaces an event it read.
+                if case .other = event {
+                    event = .other(field)
+                }
             }
         }
         self = event

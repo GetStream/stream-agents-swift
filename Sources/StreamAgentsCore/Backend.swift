@@ -175,8 +175,8 @@ public struct Backend: Sendable {
         }
     }
 
-    /// Forgets the user, which is what signing out is, and disconnects the Stream Chat connection
-    /// and Video client built for them. The Video client the app gave with `use` stays connected.
+    /// Forgets the user, which is what signing out is, disconnects the Stream Chat connection
+    /// built for them, and leaves their calls.
     ///
     /// Every session opened as them is detached, as `AgentSession.detach()` detaches it: its socket
     /// would go on carrying their conversation and running their tools here. The router keeps each
@@ -296,6 +296,13 @@ public struct Backend: Sendable {
         guard customerID.isEmpty, !apiKey.isEmpty else { return false }
         guard let user = identity.user else { return true }
         return guests.store(of: user.id) != nil
+    }
+
+    /// Lets go of the Stream token `refused`, sent for `user`, so the next request asks for
+    /// another. Nothing is let go once `user` is no longer the one set, whose token it is not, and
+    /// false says the request is not to be sent again.
+    package func expire(streamToken refused: String, sentFor user: String) -> Bool {
+        identity.expire(refused, sentFor: user)
     }
 
     /// Drops the token a request carrying `refused` was refused for, so the next request asks

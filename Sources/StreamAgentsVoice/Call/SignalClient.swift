@@ -38,13 +38,10 @@ struct SignalClient: Sendable {
             throw AgentsError.unreadable("the SFU did not answer over HTTP")
         }
         guard (200..<300).contains(response.statusCode) else {
-            // Twirp's own errors are JSON: {"code": "unauthenticated", "msg": "..."}.
-            let twirp = (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
             throw AgentsError.http(
-                HTTPFailure(
-                    status: response.statusCode,
-                    message: twirp["msg"] ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode),
-                    code: twirp["code"] ?? "", requestID: response.value(forHTTPHeaderField: "X-Request-Id") ?? ""))
+                Self.failure(
+                    status: response.statusCode, body: data,
+                    requestID: response.value(forHTTPHeaderField: "X-Request-Id") ?? ""))
         }
         if let failure = try Self.failure(in: data, of: request) {
             throw AgentsError.reported(code: String(failure.code), context: "sfu", message: failure.message)
@@ -55,6 +52,20 @@ struct SignalClient: Sendable {
     /// Sends this device's offer for the publisher connection, and answers the SFU's answer.
     func setPublisher(sdp: String, sessionID: String, tracks: [TrackInfo]) async throws -> String {
         try Self.answer(in: try await send(.setPublisher(sdp: sdp, sessionID: sessionID, tracks: tracks)))
+    }
+
+    /// A Twirp error answer as an `HTTPFailure`. Twirp writes its errors as JSON,
+    /// `{"code": "unauthenticated", "msg": "...", "meta": {...}}`, and an answer that is not one,
+    /// such as a proxy's, keeps its status's words.
+    static func failure(status: Int, body: Data, requestID: String) -> HTTPFailure {
+        struct Twirp: Decodable {
+            var code: String?
+            var msg: String?
+        }
+        let twirp = try? JSONDecoder().decode(Twirp.self, from: body)
+        return HTTPFailure(
+            status: status, message: twirp?.msg ?? HTTPURLResponse.localizedString(forStatusCode: status),
+            code: twirp?.code ?? "", requestID: requestID)
     }
 
     /// The SFU's own error in a successful answer to `request`, if it carries one.

@@ -1,10 +1,15 @@
 import Foundation
 import StreamAgentsCore
 
-/// The calls of one user, which `Backend.shared` builds once per key and user, as it builds the
-/// chat's connection. Signing out, or `setUser` with somebody else, disconnects it, which leaves
-/// every call still on: it was joined with the last user's token, and would go on hearing what
-/// is said to them.
+/// The calls joined as one user, kept so that signing out leaves them.
+///
+/// A call goes on after its user signs out unless something leaves it: its audio runs over
+/// WebRTC, which neither the session's socket nor the token cares about once the call is
+/// joined, so the device would go on hearing what is said to the last user, with their
+/// microphone open. Signing out, or `setUser` with somebody else, disconnects what
+/// `Backend.shared` built for the last user, as it disconnects the chat's connection. This is
+/// what it builds for voice, once per key and user, so that disconnecting it leaves every call
+/// still on (`leaveAll`). It also names the user, so a join can check it is still theirs.
 @MainActor
 final class VoiceCalls: Sendable {
     /// Who the calls are joined as.
