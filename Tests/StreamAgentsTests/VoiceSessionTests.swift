@@ -4,9 +4,9 @@ import Testing
 @testable import StreamAgentsCore
 @testable import StreamAgentsVoice
 
-/// Joins and leaves that overlap, caught at the first thing `join()` waits for: the token Stream
-/// Video connects with, which the gate holds until the test lets it go. It lets go by failing,
-/// since a token let through builds a `StreamVideo`, and that connects to Stream at once.
+/// Joins and leaves that overlap, caught at the first thing `join()` waits for: the token the
+/// call is joined with, which the gate holds until the test lets it go. It lets go by failing,
+/// since a token let through asks Stream Video's coordinator for the call at once.
 @MainActor
 @Suite struct VoiceSessionTests {
     @Test func aJoinWhileOneIsUnderWayReturnsAtOnce() async throws {
@@ -43,7 +43,6 @@ import Testing
 
         #expect(voice.call == nil)
         #expect(voice.failure == nil)
-        #expect(!voice.isCameraEnabled)
     }
 
     /// A join the SDK cannot make, here with no Stream key to build a video client with, says
@@ -217,7 +216,7 @@ import Testing
     }
 
     /// A voice session on a session this device attached to, so leaving closes nothing, whose
-    /// Stream Video token comes from `gate`.
+    /// call's token comes from `gate`.
     private static func voice(_ gate: TokenGate) -> VoiceSession {
         let backend = Backend(url: URL(string: "http://127.0.0.1:9")!, customerID: "test", apiKey: "key")
         backend.identity.set(User(id: "john")) { try await gate.token() }
@@ -232,7 +231,7 @@ import Testing
     }
 
     /// Whether `failure` is the token gate's refusal, which the join met asking for the token
-    /// Stream Video would connect with: a failure to get through, with the refusal inside.
+    /// the call would be joined with: a failure to get through, with the refusal inside.
     static func refusedToken(_ failure: AgentsError?) -> Bool {
         guard case .transport(let underlying)? = failure else { return false }
         return underlying is Refused
@@ -249,7 +248,7 @@ import Testing
     }
 }
 
-/// Holds every Stream Video token asked for until the test fails them, counting the asks.
+/// Holds every token asked for until the test fails them, counting the asks.
 private actor TokenGate {
     private(set) var asked = 0
     private var waiting: [CheckedContinuation<String, any Error>] = []

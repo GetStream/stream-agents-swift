@@ -25,30 +25,35 @@ One package, published from this repository, with these products:
   which it reads the channel without (see [Stream Chat](#stream-chat)), Stream Video or
   `StreamChatAI`. The module is not named after its
   client, `StreamAgents`, so `StreamAgentsCore.Session` picks the SDK's type over an app's.
-- `StreamAgentsVoice` (`Sources/StreamAgentsVoice`): `VoiceSession` (joining the agent's call over Stream
-  Video), `agents.voice`, `agents.use(_: StreamVideo)` and the views that show a voice agent
-  (`AIVoiceGlowView`, `AIVoiceWaveView`). It depends on `StreamAgentsCore` and
-  `stream-video-swift` (`StreamVideo` only), never on `StreamAgentsUI`, so only an app that
-  takes it compiles and links Stream Video and its `StreamWebRTC` binary (an app taking only
-  `StreamAgentsUI` does not, checked by building that scheme alone on 2026-12-07). Nor does it
-  download them: `StreamVideo` is voice's dependency only under the package's `Voice` trait,
-  which is off by default, so SwiftPM and Xcode fetch none of `stream-video-swift`,
-  `swift-protobuf` or StreamWebRTC for an app that leaves it off (checked on 2026-12-10 with
-  `swift package resolve` and `xcodebuild -resolvePackageDependencies`). An app on a call turns
-  it on (`traits: ["Voice"]`, or the Traits column of an Xcode project's package dependencies),
-  as `Integration/SPM` does. `StreamAgents.xcodeproj` does not read the manifest: its SDK
-  targets define `Voice` themselves, so voice and the test target build there. Without it, `VoiceTrait.swift`'s `#error` says what is
-  missing beside `import StreamVideo` failing. CI resolves an app that takes every other
-  product and fails if Stream Video is fetched.
+- `StreamAgentsVoice` (`Sources/StreamAgentsVoice`): `VoiceSession` (joining the agent's call with
+  the SDK's own audio-only client, `VoiceCall`; see [Calls](#calls)), `agents.voice` and the
+  views that show a voice agent (`AIVoiceGlowView`, `AIVoiceWaveView`). It depends on
+  `StreamAgentsCore` and `StreamWebRTCAudioOnly`, the audio-only WebRTC `stream-video-swift-webrtc`
+  releases beside its `StreamWebRTC` from 156.0.8 (GetStream/webrtc built with
+  `stream_audio_only`: Opus only, no video, data channels, frame encryption or legacy stats;
+  4.2 MB on a device rather than 13 MB),
+  never on `stream-video-swift` or `StreamAgentsUI`, so only an app that takes it compiles and
+  links WebRTC. Nor does it download it: `StreamWebRTCAudioOnly` is voice's dependency only under the
+  package's `Voice` trait, which is off by default, so SwiftPM and Xcode fetch nothing of it for
+  an app that leaves it off (checked on 2026-12-17 with `swift package resolve`). Its classes
+  have the names of `StreamWebRTC`'s, so an app that uses Stream Video cannot link both. The
+  demo app links the product too, though it imports nothing of it: Xcode embeds a package's
+  framework only in an app that links it, and a framework target linking it is not enough, which
+  only a device shows (the simulator finds it in the build folder). An app on a call
+  turns the trait on (`traits: ["Voice"]`, or the Traits column of an Xcode project's package
+  dependencies), as `Integration/SPM` does. `StreamAgents.xcodeproj` does not read the
+  manifest: its SDK targets define `Voice` themselves, so voice and the test target build there.
+  Without it, `VoiceTrait.swift`'s `#error` says what is missing beside
+  `import StreamWebRTCAudioOnly` failing. CI resolves an app that takes every other product and fails if WebRTC is fetched.
 - `StreamAgentsUI` (`Sources/StreamAgentsUI`, with the C Markdown parser in `StreamAgentsCMark`): the views, Stream Chat's AI components ported onto this
   SDK's own types; see [Views](#views). `StreamAgentsOpenUI` and `StreamAgentsA2UI` beside it
   draw a reply's generated UI, one product per format.
 
-Anything that imports `StreamVideo` or `StreamWebRTC` goes in voice. What voice needs of core
-that an app must not see (`Backend.shared`, `AgentSession.backend`, `CameraFrames`) is
-`package`, not `public`. `CameraFrames` stays in core, since `AgentSession` answers
-`get_video_frames` from it; only its video filter is voice's. Voice imports `StreamAgentsCore`
-without re-exporting it, so an app on a call imports both.
+Anything that imports `StreamWebRTCAudioOnly` goes in voice. What voice needs of core that an app must
+not see (`Backend.shared`, `AgentSession.backend`, `Backend.client`, `Reconnection`,
+`Recovery`, `Upgrade`, `HTTPFailure(stream:body:)`) is `package`, not `public`. There is no
+camera: a session leaves an agent's `get_video_frames` unanswered, as one with the camera off
+did. Voice imports `StreamAgentsCore` without re-exporting it, so an app on a call imports both.
 
 - **No views in core.** The views are `StreamAgentsUI`, which shows core's `AgentSessionState`
   as it is: no transport, no message protocol, no mapping between message types; see
@@ -56,15 +61,16 @@ without re-exporting it, so an app on a call imports both.
   `AIAppearance`, with the strings of every view in core's `Localizable.strings`, read through
   `AIAppearance.localizationProvider`: that is how voice's views share it without the UI. What
   only voice reads of it is `package` (`voiceVisualizationPalette`).
-- Stream's types cross the public API only where an app uses Stream's own SDK: the app's
-  `StreamVideo` in `use` and `VoiceSession.call`. The exception is StreamCore, which Chat and
+- No Stream SDK's types cross the public API: the SDK talks to Chat and Video itself.
+  `StreamWebRTCAudioOnly`'s cross only on `VoiceCall`, for an app that meters the call itself
+  (`remoteAudio`, an `RTCAudioTrack`, and `microphoneTap`, an `RTCAudioCustomProcessingDelegate`).
+  The exception is StreamCore, which Chat and
   Video both stand on: its `User` is who `setUser` acts for, its `UserTokenProvider` and
-  `UserToken` are how `setUser` asks for a token (the closure an app hands `StreamVideo`), and its
+  `UserToken` are how `setUser` asks for a token (the closure an app hands Stream's own SDKs), and its
   `RawJSON` is every open-ended value, and core `@_exported import`s it as they do. Do not
   write a second `User` or JSON enum beside them. Nothing generated crosses.
-- iOS only, because Stream Video is.
-- Core builds with Xcode 27. `stream-video-swift` is required
-  from 1.54.0, since 1.51.0's `StreamVideoSwiftUI` does not compile under Xcode 27.
+- iOS only, as `StreamWebRTCAudioOnly` and the views are.
+- Core builds with Xcode 27.
 - Declare `platforms:`. An unspecified platform makes consumers discover availability
   failures inside generated code.
 
@@ -77,10 +83,10 @@ It does not read `Package.swift`, so a new target, resource, dependency or depen
 goes in both; `Integration/SPM/SwiftPackageManager.xcodeproj` takes every product from
 `Package.swift` as an app does, and CI builds it. The frameworks share the package's iOS 15
 floor and Swift 6, and `SWIFT_PACKAGE_NAME` so `package` declarations reach across them. The
-project links Stream Core and Stream Video as packages, and Xcode builds a package that more
+project links Stream Core and `StreamWebRTCAudioOnly` as packages, and Xcode builds a package that more
 than one of its targets needs as one dynamic framework (`PackageFrameworks/`); link
 `StreamCoreUI`, not `StreamCore`, into `StreamAgentsCore`, or core gets a static copy of
-Stream Core beside the dynamic one Stream Video uses. SwiftPM names the package after the
+Stream Core beside the dynamic one the other frameworks use. SwiftPM names the package after the
 repository's URL, so an app writes `.product(name: …, package: "stream-agents-swift")`, and
 the manifest's `name:` is the same.
 A release is a `X.Y.Z` tag of this repository: there is nothing to upload. Releases up to
@@ -228,7 +234,7 @@ control frames yourself.
   back; without that, a router restart reads as the session ending.
 
 **Every session's socket is resumed** (`AgentSession.reconnect`), as the [sdk](https://github.com/GetStream/Agents/blob/main/.claude/skills/sdk/SKILL.md)
-skill's paragraph on resuming `watchSession` describes, a call's too: its audio is Stream Video's,
+skill's paragraph on resuming `watchSession` describes, a call's too: its audio is the call's,
 which a dropped socket never touches, as JavaScript's does (`2026-11-30-session-socket-resume.md`).
 But a router going down takes a call with it (the agent leaves it, and a watch on the next router
 reopens the conversation in writing), so a call's socket the router closes with 1012 is the call's
@@ -450,7 +456,8 @@ the JWT `kind` claim (`authenticated`, `guest`, or `anonymous`).
 One `AgentsError`, deliberately: it has seven cohesive cases over one service, not a dumping
 ground. If it starts collecting unrelated cases, split it per domain (REST, socket, session)
 rather than letting it grow. Every `failure` the SDK publishes is one: `AgentSession.failure`,
-`VoiceSession.failure` (Stream Video's own errors as `.transport`, with them inside) and
+`VoiceSession.failure` (a join the coordinator refused as `.http`, one the SFU refused as
+`.reported` with the context `sfu`) and
 `Conversation.failure`, the router's `error` frame as `.reported(code:context:message:)`.
 `AgentsError(reporting:)` is how an error becomes one, and a cancellation becomes none. It is not
 built on StreamCore's `ClientError`, whose `APIError` is Stream Chat and Video's error body, not
@@ -463,8 +470,8 @@ socket close, or a session ending.
 
 Distinguish, and keep distinguishing: transport failure before any response; an HTTP status;
 a decoded error body; a socket close code. Never classify by parsing `localizedDescription`.
-The one exception is a voice session's `failure`: what Stream Video, the microphone or the
-camera failed with is `.transport` too, with their error inside to tell it apart.
+The one exception is a voice session's `failure`: what WebRTC failed with, such as a
+description it would not set, is `.transport` too, with its error inside to tell it apart.
 
 `http` carries an `HTTPFailure`: the status, the envelope's `type`, `code`, `message` and
 `docURL`, and `requestID` from `X-Request-Id`, which is what a user quotes for a 500. `type` and
@@ -550,11 +557,11 @@ for the router, Stream Chat and Stream Video. `VoiceSession.join()` and `session
 no credentials: `Backend.shared` builds one client per kind, key and user, single-flighted and
 shared by every session, and hands Stream a provider that asks `streamCredentials(refresh:
 true)`, so an hour-long call outlives its token and two clients refreshing at once fetch one.
-The chat's is a `ChatConnection` of core's own (see [Stream Chat](#stream-chat)), never one an
-app hands over. `agents.use(_:)` hands over the app's own `StreamVideo`, which is used first,
-kept across `setUser` and never disconnected here; one connected as another user, or still
-connected once no user is set (after signing out it can only be the last user's), is a
-`.configuration` error (`Backend.check(_:connectedAs:opening:)`). `agents.disconnect()` closes only what was built, and closing a session
+The chat's is a `ChatConnection` of core's own (see [Stream Chat](#stream-chat)), and a call's
+is `VoiceCalls`, voice's own, each user's calls, which disconnecting leaves; neither is one an
+app hands over. A join finds them built for whoever `setUser` names now, or refuses with
+`.configuration` (`Backend.check(_:connectedAs:opening:)`), as after signing out. `Backend.give`
+remains for a client an app owns, and nothing hands one over today. `agents.disconnect()` closes only what was built, and closing a session
 closes nothing. Signing out (`clearUser`, `forgetGuest`) and `setUser` with another user
 disconnect what was built for the last user, since it would go on receiving what was theirs, and
 a client built next waits for that, so two of a kind are never connected at once; the same user
@@ -691,8 +698,11 @@ Three layers, in order of how much they cost to run:
    `PostureTests` fails offline if the generated client holds an operation the spec does not
    mark `x-client-accessible`, and with `INTEGRATION_ROUTER_KEY` and `_SECRET` checks a
    device token's 403s against a router in `api_key` mode (see the JS README for that router).
-3. **Builds.** `VoiceSession` is a wrapper over Stream Video, and the demo app is views; build
-   them for the simulator. What it shares with the chat is in `Backend` and tested there
+3. **Builds.** The demo app is views; build it for the simulator. The call's protobuf is
+   tested byte for byte against what GetStream/protocol's generated Go writes and reads
+   (`VoiceCallTests`, fixtures made with `proto.Marshal`), and `VoiceLiveTests`, gated on
+   `STREAM_AGENTS_TOKEN_URL`, `STREAM_API_KEY` and `VISION_AGENTS_AGENT`, joins a real agent's
+   call and hears it answer. What voice shares with the chat is in `Backend` and tested there
    (`StreamCredentialsTests`). The chat is core's own, so it is tested like the session: what
    its frames mean on `ChannelState`, and the socket and queries against `ChatServer`, a fake
    Stream Chat on `127.0.0.1` (`ChatTests.swift`), with frames captured from Stream's API
@@ -701,7 +711,7 @@ Three layers, in order of how much they cost to run:
 One test target, `StreamAgentsTests`, covers every product: the voice tests stand on the fake
 router and fixtures the core tests define, and `@testable import StreamAgentsVoice` beside
 `StreamAgentsCore`. Build the `StreamAgentsCore` scheme alone to check that core still compiles
-without Stream Video, and the `StreamAgentsUI` and `StreamAgentsVoice` schemes alone to check
+without WebRTC, and the `StreamAgentsUI` and `StreamAgentsVoice` schemes alone to check
 that neither needs the other; the shared test target would hide a stray import. Build each on
 clean DerivedData: a module another scheme left in the build products imports without error.
 The project shares a scheme for each product.
@@ -733,14 +743,62 @@ write a real one on `127.0.0.1:0` rather than a `URLProtocol` subclass — `URLP
 test a genuine WebSocket upgrade. Do not spend tests re-testing the generated client's
 forwarding; it is machine-produced.
 
+## Calls
+
+`VoiceCall` is a Stream Video participant that only speaks and listens, after the Rust SDK
+(`stream-video-rust`, `src/rtc`) and JavaScript's `StreamSfuClient`. Everything is in
+`Sources/StreamAgentsVoice/Call`:
+
+- `CallCoordinator`: `POST video.stream-io-api.com/video/call/{type}/{id}/join` with the user's
+  token (`Authorization`, `stream-auth-type: jwt`), `create: true` and the location the CDN
+  names (`X-Amz-Cf-Pop` of `hint.stream-io-video.com`, `auto` after two seconds), answering the
+  SFU's addresses, its token and the ICE servers. No coordinator socket. Stream's code 40 is
+  asked again once with a fresh token.
+- `SFUSocket` (an `actor`): the SFU's socket, binary protobuf both ways. The join request is its
+  first frame, since the SFU refuses a socket that says anything else first, so health checks
+  start one interval (5 s) after it opens; 15 s with nothing read is a lost connection.
+  `normalClosure`, after a `LeaveCallRequest`, tells the SFU this device left; a socket that
+  stopped answering closes with 4001 and one a rejoin replaced with 4002, as Stream's other SDKs
+  close them (URLSession sends a code `CloseCode` does not name as it is: checked against a
+  loopback server on 2026-12-17), and the rejoin names the session it replaces.
+- `SignalClient`: the SFU's Twirp service (`SetPublisher`, `SendAnswer`, `IceTrickle`,
+  `UpdateSubscriptions`, `UpdateMuteStates`, `IceRestart`), protobuf over HTTP with the SFU's
+  token. An answer's own `error` (field 4, `IceRestart`'s field 1) is `.reported`.
+- `Proto.swift` and `SFUMessages.swift`: protobuf written by hand for the dozen messages a call
+  uses, with GetStream/protocol's field numbers, rather than SwiftProtobuf. A field it does not
+  know is skipped, and an event it has no use for is `.other`. `ClientDetails` reports
+  `SDK_TYPE_UNSPECIFIED`, as the Rust SDK does: the SFU picks codecs and features by the type
+  and version of a Stream Video SDK, and this is none of them.
+- `PeerConnection`: a publisher and a subscriber connection per SFU connection (unified plan,
+  max bundle). WebRTC's callbacks become values (`SessionDescription`, `ICECandidate`) where
+  they happen, and its delegate (`PeerObserver`) only yields into the call's one stream of
+  `CallSignal`s, which one main-actor pump reads in order. The SFU's candidates wait for the
+  remote description, and this device's for the SFU to take the description they belong to.
+- `CallMedia`: one `RTCPeerConnectionFactory` for the process, on the platform's audio device
+  module with WebRTC's processing, whose capture output `microphoneTap` reads.
+- The join: open the socket, send `JoinRequest` with throwaway offers that tell the SFU the
+  device's codecs, wait for `JoinResponse`, publish the microphone (`SetPublisher` with the
+  audio publish option's codec), and ask for everybody's audio (`UpdateSubscriptions`: the SFU
+  forwards audio only once asked), again whenever who publishes it changes. The SFU's offer is
+  answered on the subscriber connection.
+- A lost socket, a failed connection, an `error` with a reconnect strategy or `goAway` (which
+  moves to another SFU, `migrating_from`) joins again from the coordinator on a new connection,
+  a rejoin naming the session it replaces, after `Reconnection`'s waits and `Recovery`'s
+  network and app state, as a session's socket is reopened. A 4xx (not 429) or a
+  `.configuration` refusal ends the call, and so do `callEnded` and a `disconnect` strategy;
+  `VoiceSession.call` goes nil with the reason in `failure`.
+
 ## Audio and permissions, for `VoiceSession`
 
 - **One owner of `AVAudioSession`.** A WebRTC SDK and the app both setting category, mode or
   active state gives dropped Bluetooth, wrong routing and activation failures. Use Stream's
   supported hooks; do not set audio policy at initialisation, and do not "save the category at
   startup and restore it later" — something else may have legitimately changed it in between.
-- Remote audio plays through the audio session once joined. There is no view to add for it;
-  `enableSpeakerPhone()` is what makes it hands-free instead of the earpiece.
+- WebRTC owns `AVAudioSession`: `CallMedia` sets `RTCAudioSessionConfiguration`'s WebRTC
+  configuration (play and record, voice chat, `.defaultToSpeaker`) before a call, and the
+  platform's audio device module activates and lets go of the session as the call plays and
+  records. Remote audio plays once joined, with no view to add for it, out of the speaker
+  rather than the earpiece unless headphones or Bluetooth are connected.
 - `NSMicrophoneUsageDescription` is the **host app's**, and a package cannot supply it. Missing
   it terminates the app — not a recoverable permission denial. Check authorisation before
   joining, and distinguish not-determined, denied, restricted and granted.
@@ -757,8 +815,8 @@ frames or bodies by default. Never put a token in a query string.
 Reject it if it:
 
 - mutates conversation state off the main actor, or hops per frame;
-- exposes a generated type publicly, or a Stream type outside `use(_: StreamVideo)` and
-  `VoiceSession.call` (StreamCore's `User`, `RawJSON`, `UserToken` and `UserTokenProvider` aside);
+- exposes a generated type publicly, or a Stream SDK's type (StreamCore's `User`, `RawJSON`,
+  `UserToken` and `UserTokenProvider` aside, and `StreamWebRTCAudioOnly`'s on `VoiceCall`);
 - makes core depend on `stream-chat-swift` again, or teaches its chat client what the views do
   not read (sending, reactions, reads, offline storage);
 - runs a tool that has an `approval` before `decide` allows it;
@@ -770,7 +828,10 @@ Reject it if it:
 - wraps `CancellationError`, or reports an HTTP status as a transport failure;
 - hand-edits generated code, or adds a client method for an `x-server-side-only` operation;
 - adds a view to core, or a second package beside it;
-- imports `StreamVideo` or `StreamWebRTC` into `StreamAgentsCore` or `StreamAgentsUI` rather
-  than `StreamAgentsVoice`, or makes voice and the UI depend on each other;
-- makes any target depend on `stream-video-swift` other than under the `Voice` trait;
+- imports `StreamWebRTCAudioOnly` into `StreamAgentsCore` or `StreamAgentsUI` rather than
+  `StreamAgentsVoice`, or makes voice and the UI depend on each other;
+- makes any target depend on `StreamWebRTCAudioOnly` other than under the `Voice` trait, or on
+  `stream-video-swift` or SwiftProtobuf at all;
+- uses anything of WebRTC the audio-only build leaves out (video, data channels, frame
+  encryption, legacy stats, the factory initializers with codec factories);
 - asserts that a method was called.

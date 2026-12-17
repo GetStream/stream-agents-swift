@@ -46,7 +46,7 @@ public final class AgentSessionState: ObservableObject {
     /// The session, once it is open.
     @Published public fileprivate(set) var session: AgentSession?
     /// The conversation's voice once `StreamAgentsVoice` made it, and how `close()` leaves its
-    /// call. The call itself is Stream Video's, which only that product links.
+    /// call. The call itself is that product's, which only it links WebRTC for.
     package var voiceSlot: (voice: AnyObject, close: @MainActor () async -> Void)?
 
     /// What answers the actions: the session, or for a preview, a script.

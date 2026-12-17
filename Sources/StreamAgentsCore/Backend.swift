@@ -51,12 +51,13 @@ public struct Backend: Sendable {
     /// Stream's hosted router in the nearest healthy region.
     public static let defaultURL = URL(string: "https://accelerate.gcp.stream-io-api.com")!
 
-    /// The release this is: the repository's `v` tag a Swift app depends on. A literal, set by
+    /// The release this is: the repository's `X.Y.Z` tag a Swift app depends on. A literal, set by
     /// each release, since SwiftPM gives a package no way to read its own version.
-    static let version = "0.8.0"
+    package static let version = "0.9.2"
 
     /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
-    static let client = "stream-agents-swift-v\(version)"
+    /// Stream Video's coordinator and SFU are told the same.
+    package static let client = "stream-agents-swift-v\(version)"
 
     /// Stream's hosted router held to one region, such as us-east4: requests to it are served
     /// there and nowhere else, even when that region is full or down.
@@ -174,8 +175,8 @@ public struct Backend: Sendable {
         }
     }
 
-    /// Forgets the user, which is what signing out is, and disconnects the Stream Chat connection
-    /// and Video client built for them. The Video client the app gave with `use` stays connected.
+    /// Forgets the user, which is what signing out is, disconnects the Stream Chat connection
+    /// built for them, and leaves their calls.
     ///
     /// Every session opened as them is detached, as `AgentSession.detach()` detaches it: its socket
     /// would go on carrying their conversation and running their tools here. The router keeps each
@@ -295,6 +296,13 @@ public struct Backend: Sendable {
         guard customerID.isEmpty, !apiKey.isEmpty else { return false }
         guard let user = identity.user else { return true }
         return guests.store(of: user.id) != nil
+    }
+
+    /// Lets go of the Stream token `refused`, sent for `user`, so the next request asks for
+    /// another. Nothing is let go once `user` is no longer the one set, whose token it is not, and
+    /// false says the request is not to be sent again.
+    package func expire(streamToken refused: String, sentFor user: String) -> Bool {
+        identity.expire(refused, sentFor: user)
     }
 
     /// Drops the token a request carrying `refused` was refused for, so the next request asks

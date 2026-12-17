@@ -1,0 +1,771 @@
+import Foundation
+import StreamAgentsCore
+import StreamWebRTCAudioOnly
+
+/// The Stream call a voice session is on, as this device is on it: its microphone published to
+/// the call's SFU and everybody else's audio played.
+///
+/// Audio only, and only what a call with an agent needs: no video, no screen sharing, no
+/// recording, no call state beyond who is publishing audio. It joins as the user `setUser` named,
+/// through Stream Video's coordinator, which says which SFU to join, then over that SFU's socket
+/// and signal service, as Stream's own Video SDKs do. A call that loses its SFU, or is told to
+/// move off it, joins again on its own.
+@MainActor
+public final class VoiceCall {
+    /// The call's type, `agent` for an agent session's own call.
+    public let callType: String
+    /// The call's id, which an agent session's call shares with the session.
+    public let callId: String
+    /// `type:id`, which is how Stream names a call.
+    public var cId: String { "\(callType):\(callId)" }
+
+    /// Whether the SFU hears this device talking.
+    @Published private(set) var isSpeaking = false
+    /// The audio of somebody else on the call, which is the agent on an agent's call: the first
+    /// track the SFU forwards. It changes when the SFU forwards another, as after a rejoin, so
+    /// add an `RTCAudioRenderer` to whichever one is current to hear it as it plays.
+    @Published public private(set) var remoteAudio: RTCAudioTrack?
+
+    /// Told once when the call ends without `leave()`: with nil when it ended for everybody, as
+    /// when the agent ended it, and with why otherwise, such as every rejoin being refused.
+    var onEnd: (@MainActor (AgentsError?) -> Void)?
+
+    private let backend: Backend
+    private let reconnection: Reconnection
+    /// The same for every join of this call, so Stream counts one device however often it rejoins.
+    private let unifiedSessionID = UUID().uuidString
+    private var location: String?
+    /// The SFU connection the call is on, while it is on one.
+    private var link: Link?
+    /// The connection a rejoin replaces, kept open until the new one published, so WebRTC is not
+    /// left with no audio stream between the two, which stops its audio until the next one
+    /// starts. Nothing it says is read any more.
+    private var replaced: Link?
+    /// This device's microphone, made once and published on every SFU connection.
+    private var microphone: RTCAudioTrack?
+    private var isMuted = false
+    /// Left or ended, which is for good.
+    private var isOver = false
+    /// Whether the first join went through, after which a lost connection is joined again.
+    private var isJoined = false
+    /// How Stream ended the call, once it did (`end`): with a failure, or for everybody (nil).
+    private var endedWith: AgentsError??
+    /// The connection an attempt to join is making, the first join's or a rejoin's, which leaving
+    /// closes at once rather than after its next answer.
+    private var connecting: Link?
+    /// Why the connection an attempt is making went before the attempt finished, which fails it:
+    /// a rejoin then tries again with another.
+    private var lostWhileConnecting: String?
+    /// SFU refusals of a rejoin in a row. Each attempt asks the coordinator again, which can name
+    /// another SFU and mints a new token, so one refusal is tried again, but not for good.
+    private var sfuRefusals = 0
+    private var rejoining: Task<Void, Never>?
+    private var recovery: Recovery?
+    private var retries: (any RetryStrategy)?
+    /// How many times this call joined an SFU, which the SFU's socket is told.
+    private var attempts: UInt32 = 0
+    private var linkedAt: TimeInterval = 0
+
+    init(type: String, id: String, backend: Backend, reconnection: Reconnection = Reconnection()) {
+        callType = type
+        callId = id
+        self.backend = backend
+        self.reconnection = reconnection
+    }
+
+    /// Whether the person allows the microphone, asked the first time. The live tests answer it
+    /// themselves: iOS gives their runner no identity to ask for, and refuses it.
+    static var microphoneAccess: @MainActor () async -> Bool = { await CallMedia.microphoneAllowed() }
+
+    /// Joins the call, creating it if the agent has not yet, publishes the microphone, and
+    /// plays everybody else's audio. Throws what refused it, a microphone the person did not
+    /// allow included; a call that throws is left.
+    func join() async throws {
+        do {
+            guard await Self.microphoneAccess() else { throw AgentsError.transport(MicrophoneNotAllowed()) }
+            try await connect(migratingFrom: nil, reconnect: nil)
+        } catch {
+            await leave()
+            // Stream ended the call while it was being joined, which the join then stopped on:
+            // that, not the stop, is what failed it.
+            if let ended = endedWith {
+                throw ended ?? Self.callEnded
+            }
+            switch error {
+            case JoinEnd.ended:
+                throw Self.callEnded
+            case JoinEnd.refused(let failure):
+                throw failure
+            default:
+                throw error
+            }
+        }
+        isJoined = true
+        recovery = Recovery(network: reconnection.network(), app: reconnection.app()) { [weak self] reason, inBackground in
+            // A call keeps the app running in the background, and its audio with it.
+            guard !inBackground else { return }
+            self?.rejoin(because: reason)
+        }
+    }
+
+    /// Turns the microphone off or on here, before anything is waited for, and tells the SFU,
+    /// which tells everybody else (`announceMuted`). Never fails: the microphone is what mutes,
+    /// and the SFU is told until it takes it.
+    func setMuted(_ muted: Bool) async {
+        isMuted = muted
+        microphone?.isEnabled = !muted
+        applyTap()
+        guard let link else { return }
+        announceMuted(on: link)
+    }
+
+    /// Tells the SFU whether the microphone is muted, until it takes what `isMuted` says. One
+    /// request at a time, always of the newest state. It matters both ways: an SFU that still
+    /// takes the microphone for muted forwards it to nobody, so the agent would not hear the
+    /// person. A connection that takes none of `subscriptionTries` is joined again, and the next
+    /// publishes the state with the track.
+    private func announceMuted(on link: Link) {
+        guard link.muting == nil, link.announcedMuted != isMuted else { return }
+        link.muting = Task { [weak self] in
+            var failures = 0
+            while !Task.isCancelled {
+                guard let self, self.link === link, link.announcedMuted != self.isMuted else { break }
+                let muted = self.isMuted
+                let publishes = link.publishes
+                do {
+                    try await link.signal.send(.updateMuteStates(sessionID: link.sessionID, audioMuted: muted))
+                    // A SetPublisher answered meanwhile carried the state it was sent with, which
+                    // the SFU may have taken after this one: told again, unless that is the state.
+                    if link.publishes == publishes {
+                        link.announcedMuted = muted
+                    }
+                    failures = 0
+                } catch is CancellationError {
+                    break
+                } catch {
+                    failures += 1
+                    guard failures < Self.subscriptionTries else {
+                        link.muting = nil
+                        guard self.link === link else { return }
+                        return self.rejoin(because: "the SFU did not take the microphone's state: \(error)")
+                    }
+                    try? await Task.sleep(nanoseconds: UInt64(failures) * 500_000_000)
+                }
+            }
+            link.muting = nil
+        }
+    }
+
+    /// Reads every 10 ms of this device's microphone, after WebRTC's processing, while it is on,
+    /// and must leave the audio as it was. Held here until it is replaced or set to nil. One tap
+    /// at a time: `VoiceState` sets its own while it meters the call.
+    public var microphoneTap: (any RTCAudioCustomProcessingDelegate)? {
+        didSet {
+            guard oldValue !== microphoneTap else { return }
+            CallMedia.shared.untap(oldValue)
+            applyTap()
+        }
+    }
+
+    /// Puts `microphoneTap` on the microphone while the call is on and not muted, and takes it
+    /// off otherwise. A tap another call put on is left alone.
+    private func applyTap() {
+        if isMuted || isOver {
+            CallMedia.shared.untap(microphoneTap)
+        } else if let microphoneTap {
+            CallMedia.shared.tapMicrophone(microphoneTap)
+        }
+    }
+
+    /// Leaves the call: the audio stops at once, the SFU is told, so everybody else sees this
+    /// device go, and the connections are closed. A join under way stops too. Leaving twice is
+    /// harmless.
+    func leave() async {
+        guard !isOver else { return }
+        isOver = true
+        rejoining?.cancel()
+        rejoining = nil
+        recovery?.stop()
+        recovery = nil
+        CallMedia.shared.untap(microphoneTap)
+        microphone?.isEnabled = false
+        isSpeaking = false
+        remoteAudio = nil
+        replaced?.close(.normalClosure)
+        replaced = nil
+        connecting?.close(.normalClosure)
+        connecting = nil
+        guard let link else { return }
+        self.link = nil
+        await link.leave(reason: "left the call")
+    }
+
+    /// Leaves the call from where nothing can wait for it, as a `deinit`.
+    nonisolated func hangUp() {
+        Task { @MainActor in await self.leave() }
+    }
+
+    // MARK: Joining
+
+    /// Asks the coordinator for an SFU, joins it, publishes the microphone and subscribes to
+    /// everybody's audio. The connection becomes the call's once the SFU took the join.
+    private func connect(migratingFrom: String?, reconnect: ReconnectDetails?) async throws {
+        lostWhileConnecting = nil
+        if location == nil {
+            location = await CallCoordinator.location(using: backend.urlSession)
+        }
+        try checkCurrent()
+        let credentials: CallCredentials
+        do {
+            credentials = try await CallCoordinator(backend: backend).join(
+                type: callType, id: callId, location: location ?? "auto", migratingFrom: migratingFrom)
+        } catch AgentsError.http(let failure) where failure.isRefusal && failure.status != 408 {
+            // Stream would not have this user on the call, which no other attempt changes.
+            throw JoinEnd.refused(AgentsError.http(failure))
+        }
+        try checkCurrent()
+
+        let media = CallMedia.shared
+        media.prepareAudioSession()
+        let (stream, signals) = AsyncStream.makeStream(of: CallSignal.self, bufferingPolicy: .unbounded)
+        let link = try Link(credentials: credentials, factory: media.factory, urlSession: backend.urlSession, signals: signals)
+        connecting = link
+        // Closed on the way out unless it became the call's and published: as replaced when a
+        // rejoin tries again with another, as left otherwise.
+        var kept = false
+        defer {
+            if connecting === link { connecting = nil }
+            if !kept {
+                if self.link === link { self.link = nil }
+                link.close(isJoined && !isOver ? .rejoining : .normalClosure)
+            }
+        }
+
+        attempts += 1
+        guard var socket = URLComponents(url: credentials.webSocketURL, resolvingAgainstBaseURL: false) else {
+            throw AgentsError.unreadable("the SFU's socket has no address")
+        }
+        let query = [
+            URLQueryItem(name: "attempt", value: String(attempts - 1)),
+            URLQueryItem(name: "user_id", value: credentials.userID),
+            URLQueryItem(name: "api_key", value: credentials.apiKey),
+            URLQueryItem(name: "user_session_id", value: link.sessionID),
+            URLQueryItem(name: "cid", value: cId),
+        ]
+        socket.queryItems = (socket.queryItems ?? []) + query
+        guard let url = socket.url else { throw AgentsError.unreadable("the SFU's socket has no address") }
+        let request = JoinRequest(
+            token: credentials.token, sessionID: link.sessionID, unifiedSessionID: unifiedSessionID,
+            subscriberSDP: try await Self.genericOffer(.recvOnly, factory: media.factory),
+            publisherSDP: try await Self.genericOffer(.sendOnly, factory: media.factory),
+            clientDetails: .current, reconnectDetails: reconnect)
+        try checkCurrent()
+        try await link.socket.open(url, signals: signals)
+        // Left or cancelled while the socket opened: nothing is sent on it.
+        try checkCurrent()
+        let timeout = Task {
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if !Task.isCancelled { signals.yield(.joinTimedOut) }
+        }
+        defer { timeout.cancel() }
+        try await link.socket.send(.join(request))
+        let response = try await Self.joined(stream)
+        try checkCurrent()
+
+        link.participants = Dictionary(
+            response.participants.filter { $0.sessionID != link.sessionID }.map { ($0.sessionID, $0) },
+            uniquingKeysWith: { _, new in new })
+        link.publishOptions = response.publishOptions
+        self.link = link
+        linkedAt = ProcessInfo.processInfo.systemUptime
+        link.pump = pump(stream, for: link)
+        try await publish(on: link)
+        try checkCurrent()
+        kept = true
+        updateSubscriptions(on: link)
+    }
+
+    /// Throws once the call was left, or the task joining it cancelled.
+    private func checkCurrent() throws {
+        try Task.checkCancellation()
+        if isOver { throw CancellationError() }
+        if let reason = lostWhileConnecting { throw AgentsError.socketClosed(code: 0, reason: reason) }
+    }
+
+    /// Waits for the SFU to take the join, or to refuse it. A call that ended, or an SFU that
+    /// says not to come back, ends joining for good (`JoinEnd`); any other refusal can be tried
+    /// again.
+    static func joined(_ stream: AsyncStream<CallSignal>) async throws -> JoinResponse {
+        for await signal in stream {
+            switch signal {
+            case .event(.joinResponse(let response)):
+                return response
+            case .event(.error(let failure, let strategy)):
+                let reported = AgentsError.reported(code: String(failure.code), context: "sfu", message: failure.message)
+                throw strategy == .disconnect ? JoinEnd.refused(reported) : reported
+            case .event(.callEnded):
+                throw JoinEnd.ended
+            case .socketClosed(let reason):
+                throw AgentsError.socketClosed(code: 0, reason: reason)
+            case .joinTimedOut:
+                throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in 10 seconds")
+            default:
+                continue
+            }
+        }
+        throw CancellationError()
+    }
+
+    /// An offer for one audio track in `direction`, from a connection made only for it, which
+    /// tells the SFU which codecs and extensions this device has before its own connections offer.
+    private static func genericOffer(_ direction: RTCRtpTransceiverDirection, factory: RTCPeerConnectionFactory)
+        async throws -> String
+    {
+        let (_, nowhere) = AsyncStream.makeStream(of: CallSignal.self)
+        let peer = try PeerConnection(.publisher, factory: factory, iceServers: [], signals: nowhere)
+        defer { peer.close() }
+        let setup = RTCRtpTransceiverInit()
+        setup.direction = direction
+        peer.connection.addTransceiver(of: .audio, init: setup)
+        return try await peer.offer().sdp
+    }
+
+    // MARK: Publishing
+
+    private func publish(on link: Link) async throws {
+        // A user the call does not let send audio is given no option for it.
+        guard let option = link.publishOptions.first(where: { $0.trackType == .audio }) else { return }
+        let track = microphone ?? makeMicrophone()
+        track.isEnabled = !isMuted
+        let setup = RTCRtpTransceiverInit()
+        setup.direction = .sendOnly
+        setup.streamIds = ["\(link.sessionID):audio"]
+        guard let transceiver = link.publisher.connection.addTransceiver(with: track, init: setup) else {
+            throw AgentsError.configuration("WebRTC could not publish the microphone")
+        }
+        link.published = (transceiver, option)
+        try await negotiatePublisher(on: link, iceRestart: false)
+        applyTap()
+    }
+
+    private func makeMicrophone() -> RTCAudioTrack {
+        let factory = CallMedia.shared.factory
+        let source = factory.audioSource(with: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil))
+        let track = factory.audioTrack(with: source, trackId: UUID().uuidString)
+        microphone = track
+        return track
+    }
+
+    /// Offers what the publisher connection sends, and sets the SFU's answer.
+    private func negotiatePublisher(on link: Link, iceRestart: Bool) async throws {
+        let offer = try await link.publisher.offer(iceRestart: iceRestart)
+        try await link.publisher.setLocal(offer)
+        var tracks: [TrackInfo] = []
+        let muted = isMuted
+        if let (transceiver, option) = link.published, let microphone {
+            tracks.append(
+                TrackInfo(
+                    trackID: microphone.trackId, trackType: .audio, mid: transceiver.mid, muted: muted,
+                    codec: option.codec, publishOptionID: option.id))
+        }
+        let answer = try await link.signal.setPublisher(sdp: offer.sdp, sessionID: link.sessionID, tracks: tracks)
+        guard self.link === link else { throw CancellationError() }
+        // Muted or not with the track; a change meanwhile is told after it.
+        link.publishes += 1
+        link.announcedMuted = muted
+        announceMuted(on: link)
+        try await link.publisher.setRemote(SessionDescription(type: .answer, sdp: answer))
+        link.negotiated(.publisher)
+    }
+
+    // MARK: Subscribing
+
+    /// Asks the SFU for the audio of everybody publishing it. Audio is forwarded only once asked
+    /// for, and the whole list is sent each time. One request at a time, always of the newest
+    /// list, so an older one never lands after a newer one. One that fails is sent again after a
+    /// wait, since in a call with one agent nothing else would ask again, and a connection that
+    /// takes none of `subscriptionTries` is joined again.
+    private func updateSubscriptions(on link: Link) {
+        link.wanted = Self.audio(of: link.participants.values)
+        guard link.subscribing == nil, link.wanted != link.subscribed else { return }
+        link.subscribing = Task { [weak self] in
+            var failures = 0
+            while !Task.isCancelled, link.wanted != link.subscribed {
+                let wanted = link.wanted
+                do {
+                    try await link.signal.send(.updateSubscriptions(sessionID: link.sessionID, tracks: wanted))
+                    link.subscribed = wanted
+                    failures = 0
+                } catch is CancellationError {
+                    break
+                } catch {
+                    failures += 1
+                    guard failures < Self.subscriptionTries else {
+                        link.subscribing = nil
+                        guard let self, self.link === link else { return }
+                        return self.rejoin(because: "the SFU did not take the call's subscriptions: \(error)")
+                    }
+                    try? await Task.sleep(nanoseconds: UInt64(failures) * 500_000_000)
+                }
+            }
+            link.subscribing = nil
+        }
+    }
+
+    static let subscriptionTries = 4
+
+    /// The audio of everybody in `participants` publishing it, in a stable order, so a list that
+    /// did not change is not sent again.
+    nonisolated static func audio(of participants: some Sequence<Participant>) -> [TrackSubscription] {
+        participants
+            .filter { $0.publishedTracks.contains(.audio) }
+            .map { TrackSubscription(userID: $0.userID, sessionID: $0.sessionID, trackType: .audio) }
+            .sorted { $0.sessionID < $1.sessionID }
+    }
+
+    /// Answers the SFU's offer of what it forwards.
+    private func answer(_ offer: SubscriberOffer, on link: Link) async throws {
+        try await link.subscriber.setRemote(SessionDescription(type: .offer, sdp: offer.sdp))
+        let answer = try await link.subscriber.answer()
+        try await link.subscriber.setLocal(answer)
+        guard self.link === link else { return }
+        try await link.signal.send(
+            .sendAnswer(
+                peerType: .subscriber, sdp: answer.sdp, sessionID: link.sessionID, negotiationID: offer.negotiationID))
+        link.negotiated(.subscriber)
+        // A transceiver the answer made inactive says nothing of it on its own.
+        pickRemoteAudio(on: link)
+    }
+
+    /// The first track the SFU forwards and still sends, as `remoteAudio`.
+    private func pickRemoteAudio(on link: Link) {
+        let track = link.subscriber.remoteAudioTracks.first
+        if remoteAudio !== track {
+            remoteAudio = track
+        }
+    }
+
+    // MARK: The pump
+
+    /// Reads one SFU connection's signals in order until the connection is replaced or closed.
+    private func pump(_ stream: AsyncStream<CallSignal>, for link: Link) -> Task<Void, Never> {
+        Task { [weak self] in
+            for await signal in stream {
+                guard let self, self.link === link else { return }
+                await self.handle(signal, on: link)
+            }
+        }
+    }
+
+    private func handle(_ signal: CallSignal, on link: Link) async {
+        switch signal {
+        case .event(let event):
+            await handle(event, on: link)
+        case .socketClosed(let reason):
+            rejoin(because: reason)
+        case .candidate(let peer, let candidate):
+            link.trickle(candidate, from: peer)
+        case .connectionState(let peer, let state):
+            if state == .failed {
+                rejoin(because: "the \(peer == .publisher ? "publisher" : "subscriber") connection failed")
+            }
+        case .tracksChanged:
+            pickRemoteAudio(on: link)
+        case .joinTimedOut:
+            break
+        }
+    }
+
+    private func handle(_ event: SFUEvent, on link: Link) async {
+        switch event {
+        case .subscriberOffer(let offer):
+            do {
+                try await answer(offer, on: link)
+            } catch is CancellationError {
+            } catch {
+                rejoin(because: "the SFU's offer could not be answered: \(error)")
+            }
+        case .iceTrickle(let trickle):
+            guard let candidate = try? ICECandidate(json: trickle.candidate) else { return }
+            await (trickle.peerType == .publisher ? link.publisher : link.subscriber).add(candidate)
+        case .participantJoined(let participant), .participantUpdated(let participant):
+            guard participant.sessionID != link.sessionID else { return }
+            link.participants[participant.sessionID] = participant
+            updateSubscriptions(on: link)
+        case .participantLeft(let participant):
+            link.participants[participant.sessionID] = nil
+            updateSubscriptions(on: link)
+        case .trackPublished(let change), .trackUnpublished(let change):
+            guard change.sessionID != link.sessionID else { return }
+            if let participant = change.participant {
+                link.participants[change.sessionID] = participant
+            } else if var participant = link.participants[change.sessionID] {
+                participant.publishedTracks.removeAll { $0 == change.type }
+                if case .trackPublished = event {
+                    participant.publishedTracks.append(change.type)
+                }
+                link.participants[change.sessionID] = participant
+            }
+            updateSubscriptions(on: link)
+        case .audioLevels(let levels):
+            if let mine = levels.first(where: { $0.sessionID == link.sessionID }), mine.isSpeaking != isSpeaking {
+                isSpeaking = mine.isSpeaking
+            }
+        case .error(let failure, let strategy):
+            switch strategy {
+            case .disconnect:
+                await end(AgentsError.reported(code: String(failure.code), context: "sfu", message: failure.message))
+            case .fast, .rejoin, .migrate:
+                rejoin(because: failure.message, migratingFrom: strategy == .migrate ? link.credentials.edgeName : nil)
+            case .unspecified:
+                break
+            }
+        case .goAway:
+            rejoin(because: "the SFU is going away", migratingFrom: link.credentials.edgeName)
+        case .iceRestart(let peer):
+            do {
+                if peer == .publisher {
+                    try await negotiatePublisher(on: link, iceRestart: true)
+                } else {
+                    try await link.signal.send(.iceRestart(sessionID: link.sessionID, peerType: .subscriber))
+                }
+            } catch is CancellationError {
+            } catch {
+                rejoin(because: "ICE could not be restarted: \(error)")
+            }
+        case .callEnded:
+            await end(nil)
+        case .joinResponse, .healthCheck, .other:
+            break
+        }
+    }
+
+    // MARK: Rejoining and ending
+
+    /// Joins the call again on a new SFU connection, after StreamCore's waits, until one takes,
+    /// the call is left, or a join is refused for good. The connection it replaces stops being
+    /// read at once, and is closed as replaced rather than left once the new one published.
+    /// The new join names it, so the SFU drops it.
+    func rejoin(because reason: String, migratingFrom: String? = nil) {
+        guard !isOver else { return }
+        guard isJoined, rejoining == nil else {
+            // An attempt is still joining, the first or a rejoin's: the connection it is making
+            // went, so that attempt fails, and a rejoin tries again with another.
+            if connecting != nil {
+                lostWhileConnecting = reason
+            }
+            return
+        }
+        guard let old = link else { return }
+        link = nil
+        isSpeaking = false
+        old.stopReading()
+        replaced?.close(.rejoining)
+        replaced = old
+        if retries == nil {
+            retries = reconnection.retries()
+        }
+        // A connection that went soon after it was made counts as a failure, waited for before
+        // the first attempt too, so an SFU that takes the join and drops it is not asked again at
+        // once, for good. One that stayed starts the waits over.
+        let shortLived = ProcessInfo.processInfo.systemUptime - linkedAt < reconnection.steadyAfter
+        if !shortLived {
+            retries?.resetConsecutiveFailures()
+        }
+        let previous = ReconnectDetails(
+            strategy: migratingFrom == nil ? .rejoin : .migrate, subscriptions: old.subscribed, attempt: 0,
+            fromSFU: migratingFrom ?? "", previousSessionID: old.sessionID, reason: reason)
+        let recovery = recovery
+        rejoining = Task { [weak self] in
+            var details = previous
+            var first = true
+            while !Task.isCancelled {
+                if !first || shortLived {
+                    await recovery?.pause(self?.retries?.getDelayAfterTheFailure() ?? 0)
+                }
+                first = false
+                while !Task.isCancelled, recovery?.isOffline == true {
+                    await recovery?.pause(nil)
+                }
+                guard let self, !self.isOver, !Task.isCancelled else { return }
+                details.attempt += 1
+                do {
+                    try await self.connect(migratingFrom: migratingFrom, reconnect: details)
+                    self.rejoining = nil
+                    self.sfuRefusals = 0
+                    self.replaced?.close(.rejoining)
+                    self.replaced = nil
+                    return
+                } catch is CancellationError {
+                    return
+                } catch JoinEnd.ended {
+                    self.rejoining = nil
+                    return await self.end(nil)
+                } catch JoinEnd.refused(let failure) {
+                    self.rejoining = nil
+                    return await self.end(failure)
+                } catch AgentsError.http(let failure) where failure.isRefusal && failure.status != 408 {
+                    // The SFU's: its socket, or its signal service. The coordinator's are final,
+                    // and a timeout is no refusal.
+                    self.sfuRefusals += 1
+                    guard self.sfuRefusals >= Self.sfuRefusalsAllowed else { continue }
+                    self.rejoining = nil
+                    return await self.end(AgentsError.http(failure))
+                } catch AgentsError.configuration(let problem) {
+                    self.rejoining = nil
+                    return await self.end(AgentsError.configuration(problem))
+                } catch {
+                    continue
+                }
+            }
+        }
+    }
+
+    static let sfuRefusalsAllowed = 3
+
+    /// The call ended for everybody, as when the agent ended it, said as a join's failure.
+    static let callEnded = AgentsError.reported(code: "call_ended", context: "sfu", message: "The call has ended.")
+
+    /// Ends the call from this side as the SFU or the coordinator ended it, and says so.
+    private func end(_ failure: AgentsError?) async {
+        guard !isOver else { return }
+        endedWith = .some(failure)
+        let onEnd = onEnd
+        await leave()
+        onEnd?(failure)
+    }
+}
+
+/// What ends joining a call for good: no other attempt is made, and the call ends with it.
+enum JoinEnd: Error {
+    /// The call ended for everybody, as when the agent ended it.
+    case ended
+    /// Stream said not to come back: the coordinator refused the join, or the SFU said to
+    /// disconnect.
+    case refused(AgentsError)
+}
+
+/// The person did not allow the microphone, which a call needs. A voice session's `failure` is
+/// `.transport` with this inside.
+struct MicrophoneNotAllowed: LocalizedError {
+    var errorDescription: String? {
+        "Microphone access is off. Allow it in Settings to talk to the agent."
+    }
+}
+
+/// One SFU connection: its socket, its signal service, and the two peer connections, which a
+/// rejoin replaces together.
+@MainActor
+private final class Link {
+    let credentials: CallCredentials
+    let signal: SignalClient
+    let socket: SFUSocket
+    let publisher: PeerConnection
+    let subscriber: PeerConnection
+    /// This device on the call, for as long as this connection lasts.
+    let sessionID = UUID().uuidString
+    let signals: AsyncStream<CallSignal>.Continuation
+    /// Everybody else on the call, by session.
+    var participants: [String: Participant] = [:]
+    /// The audio to ask the SFU for, and what it took.
+    var wanted: [TrackSubscription] = []
+    var subscribed: [TrackSubscription] = []
+    /// The request asking for `wanted`, while one is on its way.
+    var subscribing: Task<Void, Never>?
+    /// The microphone's state the SFU took, and the request telling it, while one is on its way.
+    var announcedMuted: Bool?
+    var muting: Task<Void, Never>?
+    /// SetPublisher answers, each of which says the microphone's state with its track.
+    var publishes = 0
+    var publishOptions: [PublishOption] = []
+    var published: (RTCRtpTransceiver, PublishOption)?
+    var pump: Task<Void, Never>?
+    /// The candidates of each connection gathered before the SFU took its description, which it
+    /// would not know what to do with.
+    private var held: [PeerType: [ICECandidate]] = [:]
+    private var ready: Set<PeerType> = []
+
+    init(
+        credentials: CallCredentials, factory: RTCPeerConnectionFactory, urlSession: URLSession,
+        signals: AsyncStream<CallSignal>.Continuation
+    ) throws {
+        self.credentials = credentials
+        self.signals = signals
+        signal = SignalClient(credentials: credentials, apiKey: credentials.apiKey, session: urlSession)
+        socket = SFUSocket(urlSession: urlSession)
+        publisher = try PeerConnection(.publisher, factory: factory, iceServers: credentials.iceServers, signals: signals)
+        subscriber = try PeerConnection(.subscriber, factory: factory, iceServers: credentials.iceServers, signals: signals)
+    }
+
+    /// Sends a candidate this device gathered, or holds it until the SFU has the description.
+    func trickle(_ candidate: ICECandidate, from peer: PeerType) {
+        guard ready.contains(peer) else {
+            held[peer, default: []].append(candidate)
+            return
+        }
+        let signal = signal
+        let trickle = ICETrickle(peerType: peer, candidate: candidate.json, sessionID: sessionID)
+        Task { try? await signal.send(.iceTrickle(trickle)) }
+    }
+
+    /// The SFU took `peer`'s description: what was held for it goes.
+    func negotiated(_ peer: PeerType) {
+        ready.insert(peer)
+        for candidate in held.removeValue(forKey: peer) ?? [] {
+            trickle(candidate, from: peer)
+        }
+    }
+
+    /// Stops reading what this connection says, and asking for audio on it, leaving its
+    /// connections and socket open.
+    func stopReading() {
+        pump?.cancel()
+        pump = nil
+        subscribing?.cancel()
+        subscribing = nil
+        muting?.cancel()
+        muting = nil
+        signals.finish()
+    }
+
+    /// Leaves the call on this connection: the audio and reading stop at once, then the SFU is
+    /// told, which is waited for `within` seconds at most, so a network gone does not hold
+    /// leaving up, and the socket closes.
+    func leave(reason: String, within seconds: TimeInterval = 2) async {
+        stopReading()
+        publisher.close()
+        subscriber.close()
+        await socket.leave(sessionID: sessionID, reason: reason, within: seconds)
+    }
+
+    func close(_ code: URLSessionWebSocketTask.CloseCode) {
+        stopReading()
+        publisher.close()
+        subscriber.close()
+        let socket = socket
+        Task { await socket.close(code) }
+    }
+}
+
+extension ClientDetails {
+    /// This SDK and this device.
+    static var current: ClientDetails {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        #if arch(arm64)
+            let architecture = "arm64"
+        #elseif arch(x86_64)
+            let architecture = "x86_64"
+        #else
+            let architecture = ""
+        #endif
+        var system = utsname()
+        uname(&system)
+        let machine = withUnsafeBytes(of: &system.machine) { bytes in
+            String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
+        }
+        return ClientDetails(
+            version: Backend.version, osVersion: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
+            architecture: architecture,
+            deviceModel: ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine)
+    }
+}

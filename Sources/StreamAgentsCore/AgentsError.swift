@@ -1,16 +1,16 @@
 import Foundation
 import StreamCore
 
-/// What went wrong talking to the router, or, for a voice session, to Stream Video or the
-/// device's microphone and camera.
+/// What went wrong talking to the router, or, for a voice session, to Stream's call servers or
+/// the device's microphone.
 ///
 /// Cancellation is never one of these. A cancelled task throws `CancellationError`, which is
 /// left alone so that a view that goes away mid-request is not reported as a failure.
 public enum AgentsError: Error, Sendable {
     /// The router, or something in front of it, answered with a failure.
     case http(HTTPFailure)
-    /// The request never got an answer. On a voice session it is also whatever Stream Video or
-    /// the microphone and camera failed with, such as a microphone the person did not allow,
+    /// The request never got an answer. On a voice session it is also what the call's
+    /// connection or the microphone failed with, such as a microphone the person did not allow,
     /// which the error inside says.
     case transport(any Error)
     /// The socket ended before the session did.

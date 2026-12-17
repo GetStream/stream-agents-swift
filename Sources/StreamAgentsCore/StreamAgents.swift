@@ -166,8 +166,8 @@ public struct StreamAgents: Sendable {
         backend.setUser(guest)
     }
 
-    /// Forgets the user, which is what signing out is, and disconnects the Stream Chat connection
-    /// and Video client built for them. The Video client the app gave with `use` stays connected.
+    /// Forgets the user, which is what signing out is, disconnects the Stream Chat connection
+    /// built for them, and leaves their calls.
     /// Every session
     /// opened as them is detached, and left running on the router for them to attach to again.
     public func clearUser() {

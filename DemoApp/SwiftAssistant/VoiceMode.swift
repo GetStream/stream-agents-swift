@@ -1,8 +1,6 @@
 import Combine
 import StreamAgentsUI
-import StreamVideo
-import StreamVideoSwiftUI
-import StreamWebRTC
+import StreamWebRTCAudioOnly
 import SwiftUI
 import StreamAgentsCore
 import StreamAgentsVoice
@@ -13,9 +11,6 @@ import StreamAgentsVoice
 /// said so far, and what is said on the call is written into the same channel: the chat shows
 /// it once voice mode is closed. The call is followed on the chat's session too, whose socket
 /// runs this phone's tools and carries the person's answers to the ones that ask first.
-///
-/// The camera button shows Juno what the phone is pointing at: the call's session answers its
-/// vision skill's requests to look with what the camera showed, and the preview is that view.
 ///
 /// What Juno shows while it talks, such as a restaurant's tables, appears under the glow as the
 /// call's session streams it: the router keeps the UI out of what is spoken, and tapping it asks
@@ -57,10 +52,6 @@ struct VoiceMode: View {
                 .accessibilityLabel("Back to chat")
             }
             .padding(.horizontal)
-
-            if let call = voice?.call, voice?.isCameraEnabled == true {
-                CameraPreview(state: call.state)
-            }
 
             AgentPresence(current: current, isStarting: voice == nil && failure == nil)
 
@@ -210,43 +201,13 @@ private struct VoiceUI: View {
     }
 }
 
-/// What the camera shows, which is what Juno sees when it looks.
-private struct CameraPreview: View {
-    @ObservedObject var state: CallState
-
-    var body: some View {
-        GeometryReader { proxy in
-            if let track = state.localParticipant?.track {
-                VideoRendererView(id: "juno-camera", size: proxy.size) { $0.add(track: track) }
-            }
-        }
-        .background(.secondary.opacity(0.15))
-        .clipShape(.rect(cornerRadius: 20))
-        .frame(height: 260)
-        .padding(.horizontal)
-        .accessibilityLabel("What Juno sees")
-    }
-}
-
-/// The camera, mute, and back to the chat.
+/// Mute, and back to the chat.
 private struct CallControls: View {
     @ObservedObject var voice: VoiceSession
     let onHangUp: () -> Void
 
     var body: some View {
         HStack(spacing: 24) {
-            Button {
-                Task { await voice.setCameraEnabled(!voice.isCameraEnabled) }
-            } label: {
-                Image(systemName: voice.isCameraEnabled ? "video.fill" : "video.slash.fill")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-            }
-            .buttonStyle(.bordered)
-            .clipShape(.circle)
-            .disabled(voice.call == nil)
-            .accessibilityLabel(voice.isCameraEnabled ? "Stop showing Juno" : "Show Juno the camera")
-
             Button {
                 Task { await voice.setMuted(!voice.isMuted) }
             } label: {
@@ -327,18 +288,17 @@ private struct AgentPresence: View {
         }
         .task(id: voice?.call?.cId) {
             guard let call = voice?.call else { return }
-            // The microphone is metered as the call's audio filter, which reads each frame
+            // The microphone is metered as the call's microphone tap, which reads each frame
             // after WebRTC's processing and leaves it as it was.
-            call.setAudioFilter(personMeter.filter)
+            call.microphoneTap = personMeter.tap
             // The agent is the call's other participant. Its track can change when the call
-            // resubscribes, so the meter follows whichever one is current.
+            // joins again, so the meter follows whichever one is current.
             var metered: RTCAudioTrack?
             defer {
                 metered?.remove(agentMeter.renderer)
-                call.setAudioFilter(nil)
+                call.microphoneTap = nil
             }
-            for await participants in call.state.$remoteParticipants.values {
-                let track = participants.first(where: \.hasAudio)?.audioTrack
+            for await track in call.$remoteAudio.values {
                 guard track !== metered else { continue }
                 metered?.remove(agentMeter.renderer)
                 track?.add(agentMeter.renderer)

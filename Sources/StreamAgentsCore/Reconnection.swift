@@ -4,20 +4,23 @@ import StreamCore
 
 /// How `AgentSession` keeps a text session's socket: StreamCore's waits between attempts to open
 /// it again, the ones Stream Chat and Video wait, and the network and app state that drop it or
-/// cut a wait short. Tests shorten the waits and stand in for the network and the app.
-struct Reconnection: Sendable {
+/// cut a wait short. Tests shorten the waits and stand in for the network and the app. Voice
+/// rejoins a call after the same waits.
+package struct Reconnection: Sendable {
     /// The waits between attempts, one strategy for the session: its failures are counted across
     /// reconnects, and started over once a socket stayed open `steadyAfter`.
-    var retries: @Sendable () -> any RetryStrategy = { DefaultRetryStrategy() }
+    package var retries: @Sendable () -> any RetryStrategy = { DefaultRetryStrategy() }
     /// How long a socket stays open to count as having worked, so the next reconnect after it
     /// starts at once: one healthcheck interval. A socket the router closed sooner is one more
     /// failure, and the wait before the next attempt grows.
-    var steadyAfter: TimeInterval = 10
-    var network: @Sendable () -> any InternetConnectionMonitor = { InternetConnection.Monitor() }
-    var app: @Sendable () -> any BackgroundTaskScheduler = { IOSBackgroundTaskScheduler() }
+    package var steadyAfter: TimeInterval = 10
+    package var network: @Sendable () -> any InternetConnectionMonitor = { InternetConnection.Monitor() }
+    package var app: @Sendable () -> any BackgroundTaskScheduler = { IOSBackgroundTaskScheduler() }
     /// How long after it was asked a question the router interrupted is still asked again: one
     /// asked longer ago, such as before the phone was put away, is no longer waited on.
     var askAgainWithin: TimeInterval = 5 * 60
+
+    package init() {}
 }
 
 /// Watches what decides whether a text session's socket can carry anything, for as long as the
@@ -32,11 +35,11 @@ struct Reconnection: Sendable {
 ///   when the app comes back.
 /// - Either coming back: a wait between attempts to reconnect is cut short.
 @MainActor
-final class Recovery {
+package final class Recovery {
     /// Whether the network is gone: the monitor's reading changed to none, and has not changed
     /// back. A first reading of none is not believed, as when a router on this device can still
     /// be reached, and neither is not knowing yet.
-    private(set) var isOffline = false
+    package private(set) var isOffline = false
     /// Whether the app is in the background: from when it went until it is active again.
     private(set) var isAway = false
     /// Whether iOS gave the app time in the background that has not run out.
@@ -53,7 +56,7 @@ final class Recovery {
 
     /// `lost` is told why the socket can carry nothing more, and whether it is for the app being
     /// in the background, which a session on a call outlasts.
-    init(
+    package init(
         network: any InternetConnectionMonitor, app: any BackgroundTaskScheduler,
         lost: @escaping @MainActor (_ reason: String, _ inBackground: Bool) -> Void
     ) {
@@ -73,7 +76,7 @@ final class Recovery {
 
     /// Waits `delay`, or until woken by the network or the app coming back, or cancelled. Nil
     /// waits until woken.
-    func pause(_ delay: TimeInterval?) async {
+    package func pause(_ delay: TimeInterval?) async {
         if let delay, delay <= 0 { return }
         let nanoseconds = UInt64((delay ?? 24 * 60 * 60) * 1_000_000_000)
         let nap = Task<Void, Never> { _ = try? await Task.sleep(nanoseconds: nanoseconds) }
@@ -86,7 +89,7 @@ final class Recovery {
 
     /// Stops watching, lets the monitor go, and ends a background task still running: one left
     /// running past its time gets the app killed.
-    func stop() {
+    package func stop() {
         watching?.cancel()
         watching = nil
         internet = nil

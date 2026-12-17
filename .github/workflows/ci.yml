@@ -47,12 +47,13 @@ jobs:
       - name: generate.py tests
         run: uv run --no-project --with pytest --with pyyaml pytest -c /dev/null --rootdir=Scripts --confcutdir=Scripts Scripts/test_generate.py
 
-      # Stream Video is StreamAgentsVoice's dependency only under the package's Voice trait, so an
-      # app that takes every other product resolves without fetching it, its WebRTC binary or
-      # SwiftProtobuf. A dependency on it outside the trait would make every app fetch them
-      # again. The app reaches the package through a link named as the repository is, since a
-      # package depended on by path is named after its directory.
-      - name: An app without voice fetches no Stream Video
+      # stream-video-swift-webrtc, whose StreamWebRTCAudioOnly voice calls with, is
+      # StreamAgentsVoice's dependency only under the package's Voice trait, so an app that takes
+      # every other product resolves without fetching it. A dependency on it outside the trait
+      # would make every app fetch it. Stream Video and SwiftProtobuf are no dependency at
+      # all any more. The app reaches the package through a link named as the repository is,
+      # since a package depended on by path is named after its directory.
+      - name: An app without voice fetches no WebRTC
         run: |
           app="$RUNNER_TEMP/no-voice"
           mkdir -p "$app/Sources/App"
@@ -78,16 +79,16 @@ jobs:
           swift package --package-path "$app" resolve
           grep -q '"stream-core-swift"' "$app/Package.resolved"
           if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf)"' "$app/Package.resolved"; then
-            echo "An app without StreamAgentsVoice fetched Stream Video:"
+            echo "An app without StreamAgentsVoice fetched WebRTC or Stream Video:"
             grep '"identity"' "$app/Package.resolved"
             exit 1
           fi
 
-      # Every build resolves into one checkout directory, so the Stream SDKs and WebRTC are
-      # fetched once a run. StreamAgents.xcodeproj's tests and demo app take the versions its
+      # Every build resolves into one checkout directory, so Stream Core and WebRTC are fetched
+      # once a run. StreamAgents.xcodeproj's tests and demo app take the versions its
       # Package.resolved pins and share a DerivedData. The SwiftPM check takes the versions
-      # Package.swift allows and compiles into its own: a module built from one StreamWebRTC's
-      # headers fails the build that has the other's.
+      # Package.swift allows and compiles into its own: a module built from one WebRTC's headers
+      # fails the build that has the other's.
       - uses: actions/cache/restore@v4
         id: packages
         with:

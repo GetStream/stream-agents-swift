@@ -33,8 +33,8 @@ Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, 
     </td>
     <td align="center" width="33%">
       <img src="docs/images/voice.png" alt="Real-time VoiceView with Metal VoiceGlow visualization, live captions, and call controls" width="260" /><br />
-      <strong>Real-Time Voice & Vision</strong><br />
-      <sub>Metal-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions, tool activity & camera vision</sub>
+      <strong>Real-Time Voice</strong><br />
+      <sub>Metal-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions & tool activity</sub>
     </td>
   </tr>
 </table>
@@ -89,13 +89,13 @@ iOS 15 or later (iOS only), Swift 6.1 and Xcode 26 or later.
 
 ## Modules
 
-Add only the products your app needs. An app that only chats never downloads, compiles or links Stream Video and WebRTC: they come with the package's `Voice` trait, which only `StreamAgentsVoice` needs.
+Add only the products your app needs. An app that only chats never downloads, compiles or links WebRTC: it comes with the package's `Voice` trait, which only `StreamAgentsVoice` needs.
 
 | Module | What it provides | Depends on |
 | --- | --- | --- |
 | `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice and camera over Stream Video: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamVideo` |
+| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
@@ -122,7 +122,7 @@ targets: [
 ]
 ```
 
-Stream Video comes with the `Voice` trait, so you don't add it yourself. Without the trait, `StreamAgentsVoice` fails to build and says so. Reading a conversation needs no Stream Chat SDK: `StreamAgentsCore` connects to Stream Chat itself.
+WebRTC comes with the `Voice` trait, so you don't add it yourself. Without the trait, `StreamAgentsVoice` fails to build and says so. Neither needs a Stream SDK: `StreamAgentsCore` connects to Stream Chat itself, and `StreamAgentsVoice` joins Stream Video calls itself, audio only.
 
 Add the `Info.plist` usage descriptions for what your app uses:
 
@@ -165,7 +165,7 @@ func ask() async throws {
 }
 ```
 
-The same user and token sign in to Stream Chat and Stream Video. If your app already has a `StreamVideo`, hand it over with `agents.use(streamVideo)`.
+The same user and token sign in to Stream Chat and Stream Video.
 
 ### 2. Show a chat screen
 
@@ -227,7 +227,7 @@ private struct MicButton: AgentSessionComponentFactory {
 }
 ```
 
-For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`. To let an agent with the `vision` skill see through the back camera, join with `await voice.join(camera: true)` or call `await voice.setCameraEnabled(true)` later.
+For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`.
 
 ### 4. Run tools on the phone
 

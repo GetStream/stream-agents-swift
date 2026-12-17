@@ -133,9 +133,13 @@ tools:
 # not connected, its call waits on a sign-in shown on its step in the chat, and carries on once
 # they have. Google's MCP server reads, searches and drafts; sending is send_email, a tool on
 # the phone that asks first and goes through the router's proxy for this same connection.
-# Linear's tools are the ones that read.
+# Linear's tools are the ones that read. Since the agent reads private mail, the router asks the
+# person before any tool that could carry it out: a draft, and a Linear read, whose query could
+# hold what the mail said.
 connectors:
   - name: gmail
     tools: [search_threads, get_thread, get_message, list_labels, list_drafts, create_draft]
+    require_approval: [create_draft]
   - name: linear
     tools: [list_*, get_*, search_*]
+    require_approval: [list_*, get_*, search_*]
