@@ -25,10 +25,10 @@
 		85489D5302F1364EAEC67135 /* StreamAgentsCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE8F2FC746780561F2F9FC37 /* StreamAgentsCore.framework */; };
 		95DE7B0A7F19CDA0C92C8919 /* StreamAgentsVoice.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */; };
 		97FFEA1B037D46E760523013 /* StreamAgentsVoice.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		991DB724B3196990B3F54423 /* StreamVideo in Frameworks */ = {isa = PBXBuildFile; productRef = DC18F05DA7F3ECF12D043897 /* StreamVideo */; };
+		991DB724B3196990B3F54423 /* StreamWebRTCAudioOnly in Frameworks */ = {isa = PBXBuildFile; productRef = DC18F05DA7F3ECF12D043897 /* StreamWebRTCAudioOnly */; };
+		D2DC9E63F9C9871EF3EBB2B5 /* StreamWebRTCAudioOnly in Frameworks */ = {isa = PBXBuildFile; productRef = 660BAE13C0385F2274F3DB29 /* StreamWebRTCAudioOnly */; };
 		CA4BEA895BB6CE430273541E /* StreamAgentsA2UI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CD89FB33DADFA8BFCA817289 /* StreamAgentsVoice.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */; };
-		D2DC9E63F9C9871EF3EBB2B5 /* StreamVideoSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 660BAE13C0385F2274F3DB29 /* StreamVideoSwiftUI */; };
 		D45037A682E2DE5D3EEAFC71 /* StreamAgentsA2UI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C7708EE4805108149A29FA3 /* StreamAgentsA2UI.framework */; };
 		D7EDA9047145FCE19844595D /* StreamAgentsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CDB4ED92F29BB29EC12874B0 /* StreamAgentsUI.framework */; };
 		DE08BCFA90DD1CBAB1DD4586 /* StreamAgentsOpenUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D0CF45E7CC5663DBE2D9A1CA /* StreamAgentsOpenUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -308,7 +308,7 @@
 				2B73351CAB3D03309AFCD825 /* StreamAgentsUI.framework in Frameworks */,
 				D45037A682E2DE5D3EEAFC71 /* StreamAgentsA2UI.framework in Frameworks */,
 				26396FD8402F1230C7567D64 /* StreamAgentsOpenUI.framework in Frameworks */,
-				D2DC9E63F9C9871EF3EBB2B5 /* StreamVideoSwiftUI in Frameworks */,
+				D2DC9E63F9C9871EF3EBB2B5 /* StreamWebRTCAudioOnly in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -326,7 +326,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4F76BB885048A5CE4732A91F /* StreamAgentsCore.framework in Frameworks */,
-				991DB724B3196990B3F54423 /* StreamVideo in Frameworks */,
+				991DB724B3196990B3F54423 /* StreamWebRTCAudioOnly in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -505,7 +505,7 @@
 			);
 			name = SwiftAssistant;
 			packageProductDependencies = (
-				660BAE13C0385F2274F3DB29 /* StreamVideoSwiftUI */,
+				660BAE13C0385F2274F3DB29 /* StreamWebRTCAudioOnly */,
 			);
 			productName = SwiftAssistant;
 			productReference = 79DACEE94240941D25894CEF /* SwiftAssistant.app */;
@@ -529,7 +529,7 @@
 			);
 			name = StreamAgentsVoice;
 			packageProductDependencies = (
-				DC18F05DA7F3ECF12D043897 /* StreamVideo */,
+				DC18F05DA7F3ECF12D043897 /* StreamWebRTCAudioOnly */,
 			);
 			productName = StreamAgentsVoice;
 			productReference = 4030F48E4FA45DE822B472AD /* StreamAgentsVoice.framework */;
@@ -623,7 +623,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */,
-				47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */,
+				47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift-webrtc" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F3A6B1E78F896718625FF06 /* Products */;
@@ -1372,12 +1372,12 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */ = {
+		47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift-webrtc" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/GetStream/stream-video-swift";
+			repositoryURL = "https://github.com/GetStream/stream-video-swift-webrtc.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.54.0;
+				minimumVersion = 156.0.8;
 			};
 		};
 		A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */ = {
@@ -1396,15 +1396,15 @@
 			package = A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */;
 			productName = StreamCoreUI;
 		};
-		660BAE13C0385F2274F3DB29 /* StreamVideoSwiftUI */ = {
+		660BAE13C0385F2274F3DB29 /* StreamWebRTCAudioOnly */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */;
-			productName = StreamVideoSwiftUI;
+			package = 47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift-webrtc" */;
+			productName = StreamWebRTCAudioOnly;
 		};
-		DC18F05DA7F3ECF12D043897 /* StreamVideo */ = {
+		DC18F05DA7F3ECF12D043897 /* StreamWebRTCAudioOnly */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift" */;
-			productName = StreamVideo;
+			package = 47579AA200129745E046EA35 /* XCRemoteSwiftPackageReference "stream-video-swift-webrtc" */;
+			productName = StreamWebRTCAudioOnly;
 		};
 /* End XCSwiftPackageProductDependency section */
 

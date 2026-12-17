@@ -9,13 +9,14 @@ let package = Package(
     defaultLocalization: "en",
     // iOS 15 is the floor. The session state is an ObservableObject rather than @Observable,
     // which would have made it iOS 17, and nothing else here or in the Stream SDKs needs more.
-    // iOS only, because Stream Video is.
+    // iOS only, because StreamWebRTCAudioOnly, the WebRTC voice joins calls with, is.
     platforms: [.iOS(.v15)],
     // Products of one package. `StreamAgentsCore` is every app's: the conversation comes off the
     // session socket, a text session's channel is read from Stream Chat over a connection of its
     // own as the user `setUser` named, and `AIAppearance` styles the views of the others. `StreamAgentsVoice` is for an app that
-    // talks to an agent too: `VoiceSession` joins the agent's call on Stream Video, so only an
-    // app that takes it links Stream Video, and the views that show a voice agent are there too.
+    // talks to an agent too: `VoiceSession` joins the agent's call with a client of its own over
+    // StreamWebRTCAudioOnly, so only an app that takes it links WebRTC, and the views that
+    // show a voice agent are there too.
     // `StreamAgentsUI` is the views, which show an `AgentSessionState`, and `StreamAgentsA2UI`
     // and `StreamAgentsOpenUI` show the UI an agent writes in those formats.
     products: [
@@ -25,20 +26,25 @@ let package = Package(
         .library(name: "StreamAgentsA2UI", targets: ["StreamAgentsA2UI"]),
         .library(name: "StreamAgentsOpenUI", targets: ["StreamAgentsOpenUI"]),
     ],
-    // `Voice` is off by default, so an app that only writes never fetches Stream Video, its
-    // StreamWebRTC binary or SwiftProtobuf (about 200 MB), not only never links them. An app that
-    // takes `StreamAgentsVoice` turns it on: `traits: ["Voice"]` where it adds this package, or
-    // Voice in the Traits column of an Xcode project's package dependencies.
+    // `Voice` is off by default, so an app that only writes never fetches or links WebRTC.
+    // An app that takes `StreamAgentsVoice` turns it on: `traits: ["Voice"]` where it adds this
+    // package, or Voice in the Traits column of an Xcode project's package dependencies.
     traits: [
-        .trait(name: "Voice", description: "StreamAgentsVoice, and the Stream Video it joins calls with."),
+        .trait(name: "Voice", description: "StreamAgentsVoice, and the audio-only WebRTC it joins calls with."),
     ],
     // StreamCore is what Chat and Video stand on: the generated client runs on its runtime, as
     // theirs does, and `User`, `RawJSON` and `UserToken` are its own. `AIAppearance` and the views
     // stand on its StreamCoreUI. Stream Chat is not a dependency: core reads a conversation's
-    // channel with a client of its own (`ChatConnection`).
+    // channel with a client of its own (`ChatConnection`), and voice joins a call with one of its
+    // own too, so neither Stream Chat nor Stream Video is a dependency.
+    //
+    // StreamWebRTCAudioOnly is the audio-only WebRTC that stream-video-swift-webrtc releases
+    // beside its StreamWebRTC, from 156.0.8: Opus only, with no video, data channels or frame
+    // encryption, and 4.2 MB on a device rather than 13 MB. Its classes have StreamWebRTC's names,
+    // so an app cannot link both.
     dependencies: [
         .package(url: "https://github.com/GetStream/stream-core-swift.git", from: "0.18.0"),
-        .package(url: "https://github.com/GetStream/stream-video-swift", from: "1.54.0"),
+        .package(url: "https://github.com/GetStream/stream-video-swift-webrtc.git", from: "156.0.8"),
     ],
     targets: [
         .target(
@@ -53,7 +59,7 @@ let package = Package(
             name: "StreamAgentsVoice",
             dependencies: [
                 "StreamAgentsCore",
-                .product(name: "StreamVideo", package: "stream-video-swift", condition: .when(traits: ["Voice"])),
+                .product(name: "StreamWebRTCAudioOnly", package: "stream-video-swift-webrtc", condition: .when(traits: ["Voice"])),
             ]
         ),
         .target(

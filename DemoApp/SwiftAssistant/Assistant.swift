@@ -33,7 +33,7 @@ enum Assistant {
 
     static let agents: StreamAgents = {
         let agents = StreamAgents(apiKey: streamAPIKey)
-        // StreamCore's token provider: the same closure would connect `StreamVideo`.
+        // StreamCore's token provider, the one Stream's own SDKs take.
         agents.setUser(user) { completion in
             Task {
                 do {

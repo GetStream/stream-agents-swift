@@ -1,6 +1,5 @@
 import AVFoundation
-import StreamVideo
-import StreamWebRTC
+import StreamWebRTCAudioOnly
 import os
 
 /// How loud one side of the call is, measured from its audio as it flows.
@@ -8,9 +7,9 @@ import os
 /// The call's own audio levels arrive a few times a second, too coarse to move with the words.
 /// This hears every 10 ms of audio instead, so the glow swells on each syllable and settles in
 /// each pause. The agent is heard through `renderer`, added to its track; this device's
-/// microphone through `filter`, set on the call as its audio filter, which reads the audio
-/// after WebRTC's processing and passes it on unchanged. Both are called on WebRTC's audio
-/// threads; the view reads on the main thread.
+/// microphone through `tap`, set as the call's microphone tap, which reads the audio after
+/// WebRTC's processing and passes it on unchanged. Both are called on WebRTC's audio threads;
+/// the view reads on the main thread.
 final class VoiceMeter: Sendable {
     private struct Window {
         var sumOfSquares: Float = 0
@@ -27,7 +26,7 @@ final class VoiceMeter: Sendable {
     /// Hears a track as it plays, for the agent.
     let renderer: TrackRenderer
     /// Hears this device's microphone, for the person.
-    let filter: MicrophoneFilter
+    let tap: MicrophoneTap
 
     private let window: OSAllocatedUnfairLock<Window>
     private let onset: TimeInterval
@@ -43,7 +42,7 @@ final class VoiceMeter: Sendable {
         self.window = window
         self.onset = onset
         renderer = TrackRenderer(measure: measure)
-        filter = MicrophoneFilter(measure: measure)
+        tap = MicrophoneTap(measure: measure)
     }
 
     /// The voice's level since the last reading, from 0 to 1, or nil when it is not talking.
@@ -106,19 +105,22 @@ final class VoiceMeter: Sendable {
 
     /// This device's microphone, after WebRTC's processing. Its samples are WebRTC's, scaled to
     /// 16-bit range, and pass through unchanged.
-    struct MicrophoneFilter: AudioFilter {
-        let id = "io.getstream.visionagents.SwiftAssistant.VoiceMeter"
+    final class MicrophoneTap: NSObject, RTCAudioCustomProcessingDelegate, Sendable {
         private let measure: @Sendable (Float, Int) -> Void
 
         fileprivate init(measure: @escaping @Sendable (Float, Int) -> Void) {
             self.measure = measure
         }
 
-        func applyEffect(to audioBuffer: inout RTCAudioBuffer) {
+        func audioProcessingInitialize(sampleRate sampleRateHz: Int, channels: Int) {}
+
+        func audioProcessingProcess(audioBuffer: RTCAudioBuffer) {
             let frames = Int(audioBuffer.frames)
             let channel = audioBuffer.rawBuffer(forChannel: 0)
             measure(sumOfSquares(frames) { channel[$0] / 32768 }, frames)
         }
+
+        func audioProcessingRelease() {}
     }
 }
 

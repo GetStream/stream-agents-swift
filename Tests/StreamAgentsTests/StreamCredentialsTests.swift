@@ -19,7 +19,7 @@ import os
         #expect(refreshed.token == "token-2")
     }
 
-    /// `setUser` takes StreamCore's token provider, so the closure an app hands `StreamVideo`
+    /// `setUser` takes StreamCore's token provider, so the closure an app hands Stream's own SDKs
     /// works here too: asked once for requests made together, and again once its token is
     /// refused.
     @Test func aTokenProviderIsAskedOnceAndAgainOnceItsTokenIsRefused() async throws {

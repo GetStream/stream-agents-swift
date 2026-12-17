@@ -136,10 +136,25 @@ extension HTTPFailure {
             requestID: requestID)
     }
 
+    /// What one of Stream's own APIs, Chat's or Video's, failed a request with: its body as
+    /// `init(streamChat:status:requestID:)` reads it, or, when that is not what came, as any other
+    /// failure's.
+    package init(stream response: HTTPURLResponse, body: Data) {
+        let body = body.prefix(maximumFailureBody)
+        let fields = (try? JSONDecoder().decode([String: RawJSON].self, from: body)) ?? [:]
+        guard fields["message"] != nil else {
+            self.init(response, body: body)
+            return
+        }
+        self.init(
+            streamChat: fields, status: response.statusCode,
+            requestID: response.value(forHTTPHeaderField: "X-Request-Id") ?? "")
+    }
+
     /// Stream's code for a token that has expired, which a fresh one gets past.
-    static let expiredToken = "40"
+    package static let expiredToken = "40"
 
     /// Whether asking again cannot help: a 4xx other than a rate limit. An expired token is one,
     /// unless it is renewed.
-    var isRefusal: Bool { (400..<500).contains(status) && status != 429 }
+    package var isRefusal: Bool { (400..<500).contains(status) && status != 429 }
 }

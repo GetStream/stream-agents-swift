@@ -237,13 +237,7 @@ final class ChatConnection {
             if (200..<300).contains(response.statusCode) {
                 return data
             }
-            let fields = (try? JSONDecoder().decode([String: RawJSON].self, from: data.prefix(maximumFailureBody))) ?? [:]
-            let failure =
-                fields["message"] != nil
-                ? HTTPFailure(
-                    streamChat: fields, status: response.statusCode,
-                    requestID: response.value(forHTTPHeaderField: "X-Request-Id") ?? "")
-                : HTTPFailure(response, body: data.prefix(maximumFailureBody))
+            let failure = HTTPFailure(stream: response, body: data)
             refused(failure, sent)
             guard failure.code == HTTPFailure.expiredToken, !renewed else { throw AgentsError.http(failure) }
             renewed = true

@@ -244,18 +244,25 @@ extension SessionSocket {
     /// as the 1012 the router closes with on its way down, it reports as 1005, no code, with the
     /// whole close payload as the reason, and a payload starts with its code.
     static func closing(_ task: URLSessionWebSocketTask) -> (code: Int, reason: String) {
-        let payload = [UInt8](task.closeReason ?? Data())
-        if task.closeCode == .noStatusReceived, payload.count >= 2 {
+        task.closing
+    }
+}
+
+extension URLSessionWebSocketTask {
+    /// The code and reason the far end closed this with, read as `SessionSocket.closing` says.
+    package var closing: (code: Int, reason: String) {
+        let payload = [UInt8](closeReason ?? Data())
+        if closeCode == .noStatusReceived, payload.count >= 2 {
             return (Int(payload[0]) << 8 | Int(payload[1]), String(decoding: payload.dropFirst(2), as: UTF8.self))
         }
-        return (task.closeCode.rawValue, String(decoding: payload, as: UTF8.self))
+        return (closeCode.rawValue, String(decoding: payload, as: UTF8.self))
     }
 }
 
 /// Tells whoever opened a socket when its upgrade was answered: taken, or the task ended first.
-/// The task's own delegate, so it works whatever session the app hands over. The router's socket
-/// and Stream Chat's both wait on it.
-final class Upgrade: NSObject, URLSessionWebSocketDelegate, Sendable {
+/// The task's own delegate, so it works whatever session the app hands over. The router's socket,
+/// Stream Chat's and the SFU's all wait on it.
+package final class Upgrade: NSObject, URLSessionWebSocketDelegate, Sendable {
     private struct State {
         var opened: Bool?
         var waiting: CheckedContinuation<Bool, Never>?
@@ -263,8 +270,10 @@ final class Upgrade: NSObject, URLSessionWebSocketDelegate, Sendable {
 
     private let state = AllocatedUnfairLock(State())
 
+    package override init() {}
+
     /// Whether the upgrade was taken, once it was answered.
-    func answered() async -> Bool {
+    package func answered() async -> Bool {
         await withCheckedContinuation { continuation in
             let opened = state.withLock { state -> Bool? in
                 if state.opened == nil { state.waiting = continuation }
@@ -274,13 +283,13 @@ final class Upgrade: NSObject, URLSessionWebSocketDelegate, Sendable {
         }
     }
 
-    func urlSession(
+    package func urlSession(
         _ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?
     ) {
         answer(true)
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+    package func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         answer(false)
     }
 
