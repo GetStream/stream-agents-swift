@@ -51,9 +51,9 @@ public struct Backend: Sendable {
     /// Stream's hosted router in the nearest healthy region.
     public static let defaultURL = URL(string: "https://accelerate.gcp.stream-io-api.com")!
 
-    /// The release this is: the repository's `v` tag a Swift app depends on. A literal, set by
+    /// The release this is: the repository's `X.Y.Z` tag a Swift app depends on. A literal, set by
     /// each release, since SwiftPM gives a package no way to read its own version.
-    package static let version = "0.8.0"
+    package static let version = "0.9.1"
 
     /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
     /// Stream Video's coordinator and SFU are told the same.
