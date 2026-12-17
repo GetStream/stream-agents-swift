@@ -48,6 +48,8 @@ public final class VoiceCall {
     private var isOver = false
     /// Whether the first join went through, after which a lost connection is joined again.
     private var isJoined = false
+    /// How Stream ended the call, once it did (`end`): with a failure, or for everybody (nil).
+    private var endedWith: AgentsError??
     /// The connection an attempt to join is making, the first join's or a rejoin's, which leaving
     /// closes at once rather than after its next answer.
     private var connecting: Link?
@@ -84,9 +86,14 @@ public final class VoiceCall {
             try await connect(migratingFrom: nil, reconnect: nil)
         } catch {
             await leave()
+            // Stream ended the call while it was being joined, which the join then stopped on:
+            // that, not the stop, is what failed it.
+            if let ended = endedWith {
+                throw ended ?? Self.callEnded
+            }
             switch error {
             case JoinEnd.ended:
-                throw AgentsError.reported(code: "call_ended", context: "sfu", message: "The call has ended.")
+                throw Self.callEnded
             case JoinEnd.refused(let failure):
                 throw failure
             default:
@@ -124,9 +131,14 @@ public final class VoiceCall {
             while !Task.isCancelled {
                 guard let self, self.link === link, link.announcedMuted != self.isMuted else { break }
                 let muted = self.isMuted
+                let publishes = link.publishes
                 do {
                     try await link.signal.send(.updateMuteStates(sessionID: link.sessionID, audioMuted: muted))
-                    link.announcedMuted = muted
+                    // A SetPublisher answered meanwhile carried the state it was sent with, which
+                    // the SFU may have taken after this one: told again, unless that is the state.
+                    if link.publishes == publishes {
+                        link.announcedMuted = muted
+                    }
                     failures = 0
                 } catch is CancellationError {
                     break
@@ -134,6 +146,7 @@ public final class VoiceCall {
                     failures += 1
                     guard failures < Self.subscriptionTries else {
                         link.muting = nil
+                        guard self.link === link else { return }
                         return self.rejoin(because: "the SFU did not take the microphone's state: \(error)")
                     }
                     try? await Task.sleep(nanoseconds: UInt64(failures) * 500_000_000)
@@ -358,6 +371,7 @@ public final class VoiceCall {
         let answer = try await link.signal.setPublisher(sdp: offer.sdp, sessionID: link.sessionID, tracks: tracks)
         guard self.link === link else { throw CancellationError() }
         // Muted or not with the track; a change meanwhile is told after it.
+        link.publishes += 1
         link.announcedMuted = muted
         announceMuted(on: link)
         try await link.publisher.setRemote(SessionDescription(type: .answer, sdp: answer))
@@ -609,9 +623,13 @@ public final class VoiceCall {
 
     static let sfuRefusalsAllowed = 3
 
+    /// The call ended for everybody, as when the agent ended it, said as a join's failure.
+    static let callEnded = AgentsError.reported(code: "call_ended", context: "sfu", message: "The call has ended.")
+
     /// Ends the call from this side as the SFU or the coordinator ended it, and says so.
     private func end(_ failure: AgentsError?) async {
         guard !isOver else { return }
+        endedWith = .some(failure)
         let onEnd = onEnd
         await leave()
         onEnd?(failure)
@@ -657,6 +675,8 @@ private final class Link {
     /// The microphone's state the SFU took, and the request telling it, while one is on its way.
     var announcedMuted: Bool?
     var muting: Task<Void, Never>?
+    /// SetPublisher answers, each of which says the microphone's state with its track.
+    var publishes = 0
     var publishOptions: [PublishOption] = []
     var published: (RTCRtpTransceiver, PublishOption)?
     var pump: Task<Void, Never>?

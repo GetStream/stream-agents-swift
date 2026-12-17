@@ -53,7 +53,7 @@ public struct Backend: Sendable {
 
     /// The release this is: the repository's `X.Y.Z` tag a Swift app depends on. A literal, set by
     /// each release, since SwiftPM gives a package no way to read its own version.
-    package static let version = "0.9.1"
+    package static let version = "0.9.2"
 
     /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
     /// Stream Video's coordinator and SFU are told the same.
