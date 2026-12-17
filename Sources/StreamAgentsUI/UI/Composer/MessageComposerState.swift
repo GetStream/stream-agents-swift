@@ -10,7 +10,14 @@ import StreamCore
 @MainActor
 public class MessageComposerState: ObservableObject {
     @Published public var text = ""
+    /// Whether the menu of where attachments come from is open, as the "+" opens it. It grows
+    /// out of the "+" and folds back into it as this changes.
+    @Published public var attachmentMenuShown = false
+    /// Whether the photo sheet is shown, as the attachment menu's Photos shows it.
     @Published public var sheetShown = false
+    // Whether the camera or the file picker is shown, as the attachment menu shows them.
+    @Published var cameraShown = false
+    @Published var filesShown = false
     @Published public var attachments: [URL] = [] {
         didSet {
             if attachments.isEmpty {
@@ -28,6 +35,8 @@ public class MessageComposerState: ObservableObject {
     /// Whether the agent is answering. While it is, the composer shows a stop button in place
     /// of the send button.
     @Published public var isGenerating: Bool
+    /// The options a message can be asked with, such as a higher reasoning effort, which the
+    /// attachment menu offers under its sources.
     @Published public var chatOptions: [ChatOption]
 
     public init(

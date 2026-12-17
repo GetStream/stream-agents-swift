@@ -21,8 +21,16 @@ import SwiftUI
 /// MessageComposer(state: state, composerState: composer, viewFactory: MyComposerFactory())
 /// ```
 ///
-/// - Note: Before iOS 16 the text field is a single line, the attachment sheet opens at full
-///   height, and the sheet has no button that browses the whole photo library.
+/// ## Attachment menu
+///
+/// The `+` opens a menu that stands above the field. To float the composer over the bottom of a
+/// screen, use ``SwiftUI/View/floatingComposer(content:)``, which draws the menu over the whole
+/// screen, rather than a `safeAreaBar` of your own: from iOS 26 a bar takes touches only within
+/// its own bounds, so the menu's rows above it would take none.
+///
+/// - Note: Before iOS 17 the photos picked in the photo sheet join the composer only if the person
+///   taps Add, rather than however the sheet closes. Before iOS 16 the text field is a single
+///   line, and the photo sheet opens at full height.
 @available(iOS 15.0, macOS 12.0, *)
 public struct MessageComposer<Factory: MessageComposerFactory>: View {
     private let viewFactory: Factory

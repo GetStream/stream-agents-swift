@@ -30,9 +30,6 @@ struct ChatScreen: View {
     /// The brand Settings chose, applied to the agent's UI.
     @AppStorage(Brand.storageKey) private var brand = Brand.stream
 
-    /// The composer option that asks with a higher reasoning effort.
-    private static let thinkHarder = "think_harder"
-
     private static let starters = [
         SuggestionCard(
             id: "calendar",
@@ -81,7 +78,7 @@ struct ChatScreen: View {
         let chat = AgentChat(sessionID: sessionID, isIncognito: isIncognito)
         _chat = State(initialValue: chat)
         _state = StateObject(wrappedValue: chat.state)
-        _composer = StateObject(wrappedValue: Self.composer())
+        _composer = StateObject(wrappedValue: MessageComposerState())
     }
 
     var body: some View {
@@ -214,23 +211,6 @@ struct ChatScreen: View {
     private var canRetry: Bool {
         if case .error(_, _, false) = state.status { return false }
         return true
-    }
-
-    /// The composer, whose options sheet has Think harder, which asks with a higher
-    /// `reasoning_effort`. An option's own action is what selects it: the list only runs it.
-    private static func composer() -> MessageComposerState {
-        let state = MessageComposerState()
-        state.chatOptions = [
-            ChatOption(
-                id: thinkHarder, title: "Think harder",
-                description: "More time to reason before answering", icon: "brain",
-                shortTitle: "Think", reasoningEffort: "high"
-            ) { [weak state] in
-                state?.selectedChatOption = state?.chatOptions.first { $0.id == thinkHarder }
-                state?.sheetShown = false
-            }
-        ]
-        return state
     }
 
     /// Switches to voice mode on this conversation, starting a session for a new one.

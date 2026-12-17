@@ -35,8 +35,6 @@
 	<string>So Juno can answer questions about where you are.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>So you can talk to Juno.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>So you can show Juno a photo.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>So Juno can add reminders for you.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

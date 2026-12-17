@@ -7,7 +7,7 @@ import Foundation
 /// Configuration passed to ``MessageComposerFactory/makeLeadingComposerView(options:)``.
 @available(iOS 15.0, macOS 12.0, *)
 public final class MessageComposerLeadingViewOptions {
-    /// Called when the user taps the leading button to open the attachment picker.
+    /// Called when the user taps the leading button to open the attachment menu.
     public let onTap: () -> Void
 
     public init(onTap: @escaping () -> Void) {

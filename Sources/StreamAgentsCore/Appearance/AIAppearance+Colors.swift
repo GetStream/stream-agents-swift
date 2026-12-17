@@ -34,15 +34,9 @@ extension AIAppearance {
 
         // MARK: - Attachment Picker
 
-        public lazy var attachmentPickerButtonBackground: UIColor = colors.backgroundCoreSurfaceDefault
         public lazy var attachmentPickerTileBackground: UIColor = colors.backgroundCoreSurfaceSubtle
-        public lazy var attachmentPickerTileIcon: UIColor = colors.textPrimary
         public lazy var attachmentPickerTileFailureIcon: UIColor = colors.textSecondary
         public lazy var attachmentPickerOptionTitle: UIColor = colors.textPrimary
-        public lazy var attachmentPickerOptionDescription: UIColor = colors.textSecondary
-        public lazy var attachmentBadgeSelectedBackground: UIColor = colors.accentPrimary
-        /// The badge's icon, its ring, and the outline of an unselected badge.
-        public lazy var attachmentBadgeForeground: UIColor = colors.textOnAccent
 
         // MARK: - Suggestions
 
@@ -99,7 +93,6 @@ extension AIAppearance {
         public lazy var toolApprovalMessage: UIColor = colors.textSecondary
         /// The card the question is on, raised over the conversation.
         public lazy var toolApprovalBackground: UIColor = colors.backgroundCoreElevation1
-        public lazy var toolApprovalBorder: UIColor = colors.borderCoreDefault
         /// The tint of the buttons that allow or decline the call.
         public lazy var toolApprovalAccent: UIColor = colors.accentPrimary
         /// The note when an answer could not be sent.

@@ -26,7 +26,8 @@ extension AIAppearance {
         // MARK: - Attachment Picker
 
         public var attachmentPickerCamera = Image(systemName: "camera")
-        public var attachmentSelected = Image(systemName: "checkmark")
+        public var attachmentPickerPhotos = Image(systemName: "photo")
+        public var attachmentPickerFiles = Image(systemName: "folder")
         public var attachmentFailed = Image(systemName: "exclamationmark.triangle")
 
         // MARK: - Message
