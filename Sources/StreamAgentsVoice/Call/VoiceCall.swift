@@ -102,14 +102,45 @@ public final class VoiceCall {
     }
 
     /// Turns the microphone off or on here, before anything is waited for, and tells the SFU,
-    /// which tells everybody else. Telling it is best effort: the microphone is what mutes, and
-    /// the next connection publishes the state again.
+    /// which tells everybody else (`announceMuted`). Never fails: the microphone is what mutes,
+    /// and the SFU is told until it takes it.
     func setMuted(_ muted: Bool) async {
         isMuted = muted
         microphone?.isEnabled = !muted
         applyTap()
         guard let link else { return }
-        try? await link.signal.send(.updateMuteStates(sessionID: link.sessionID, audioMuted: muted))
+        announceMuted(on: link)
+    }
+
+    /// Tells the SFU whether the microphone is muted, until it takes what `isMuted` says. One
+    /// request at a time, always of the newest state. It matters both ways: an SFU that still
+    /// takes the microphone for muted forwards it to nobody, so the agent would not hear the
+    /// person. A connection that takes none of `subscriptionTries` is joined again, and the next
+    /// publishes the state with the track.
+    private func announceMuted(on link: Link) {
+        guard link.muting == nil, link.announcedMuted != isMuted else { return }
+        link.muting = Task { [weak self] in
+            var failures = 0
+            while !Task.isCancelled {
+                guard let self, self.link === link, link.announcedMuted != self.isMuted else { break }
+                let muted = self.isMuted
+                do {
+                    try await link.signal.send(.updateMuteStates(sessionID: link.sessionID, audioMuted: muted))
+                    link.announcedMuted = muted
+                    failures = 0
+                } catch is CancellationError {
+                    break
+                } catch {
+                    failures += 1
+                    guard failures < Self.subscriptionTries else {
+                        link.muting = nil
+                        return self.rejoin(because: "the SFU did not take the microphone's state: \(error)")
+                    }
+                    try? await Task.sleep(nanoseconds: UInt64(failures) * 500_000_000)
+                }
+            }
+            link.muting = nil
+        }
     }
 
     /// Reads every 10 ms of this device's microphone, after WebRTC's processing, while it is on,
@@ -317,14 +348,18 @@ public final class VoiceCall {
         let offer = try await link.publisher.offer(iceRestart: iceRestart)
         try await link.publisher.setLocal(offer)
         var tracks: [TrackInfo] = []
+        let muted = isMuted
         if let (transceiver, option) = link.published, let microphone {
             tracks.append(
                 TrackInfo(
-                    trackID: microphone.trackId, trackType: .audio, mid: transceiver.mid, muted: isMuted,
+                    trackID: microphone.trackId, trackType: .audio, mid: transceiver.mid, muted: muted,
                     codec: option.codec, publishOptionID: option.id))
         }
         let answer = try await link.signal.setPublisher(sdp: offer.sdp, sessionID: link.sessionID, tracks: tracks)
         guard self.link === link else { throw CancellationError() }
+        // Muted or not with the track; a change meanwhile is told after it.
+        link.announcedMuted = muted
+        announceMuted(on: link)
         try await link.publisher.setRemote(SessionDescription(type: .answer, sdp: answer))
         link.negotiated(.publisher)
     }
@@ -555,8 +590,9 @@ public final class VoiceCall {
                 } catch JoinEnd.refused(let failure) {
                     self.rejoining = nil
                     return await self.end(failure)
-                } catch AgentsError.http(let failure) where failure.isRefusal {
-                    // The SFU's: its socket, or its signal service. The coordinator's are final.
+                } catch AgentsError.http(let failure) where failure.isRefusal && failure.status != 408 {
+                    // The SFU's: its socket, or its signal service. The coordinator's are final,
+                    // and a timeout is no refusal.
                     self.sfuRefusals += 1
                     guard self.sfuRefusals >= Self.sfuRefusalsAllowed else { continue }
                     self.rejoining = nil
@@ -618,6 +654,9 @@ private final class Link {
     var subscribed: [TrackSubscription] = []
     /// The request asking for `wanted`, while one is on its way.
     var subscribing: Task<Void, Never>?
+    /// The microphone's state the SFU took, and the request telling it, while one is on its way.
+    var announcedMuted: Bool?
+    var muting: Task<Void, Never>?
     var publishOptions: [PublishOption] = []
     var published: (RTCRtpTransceiver, PublishOption)?
     var pump: Task<Void, Never>?
@@ -664,6 +703,8 @@ private final class Link {
         pump = nil
         subscribing?.cancel()
         subscribing = nil
+        muting?.cancel()
+        muting = nil
         signals.finish()
     }
 
