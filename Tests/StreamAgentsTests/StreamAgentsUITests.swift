@@ -268,6 +268,67 @@ import Testing
 
         #expect(!composer.isTextFieldFocused)
     }
+
+    @Test func accessibilityIdentifiersAndMarkdownStyleDefaultsAndModifiers() {
+        let empty = AgentAccessibilityIdentifiers()
+        #expect(empty.composerInput == nil)
+        #expect(empty.sendButton == nil)
+        #expect(empty.stopButton == nil)
+        #expect(empty.userMessage == nil)
+        #expect(empty.assistantMessage == nil)
+
+        let configured = AgentAccessibilityIdentifiers(
+            composerInput: "chatInput",
+            sendButton: "sendButton",
+            stopButton: "stopButton",
+            userMessage: "userMessage",
+            assistantMessage: "assistantMessage"
+        )
+        #expect(configured.composerInput == "chatInput")
+        #expect(configured.sendButton == "sendButton")
+        #expect(configured.assistantMessage == "assistantMessage")
+
+        let defaultStyle = AIMarkdownStyle()
+        #expect(defaultStyle.textColor == nil)
+        #expect(defaultStyle.linkColor == nil)
+        #expect(!defaultStyle.underlineLinks)
+        #expect(defaultStyle.inlineCodeBackground == nil)
+
+        let customStyle = AIMarkdownStyle(
+            textColor: .primary,
+            linkColor: .blue,
+            underlineLinks: true,
+            inlineCodeColor: .primary,
+            inlineCodeBackground: Color.gray.opacity(0.15),
+            fontSize: 14.5,
+            inlineCodeFontSize: 12.5,
+            blockSpacing: 10,
+            lineSpacing: 4
+        )
+        #expect(customStyle.underlineLinks)
+        #expect(customStyle.fontSize == 14.5)
+        #expect(customStyle.inlineCodeFontSize == 12.5)
+
+        // Compile-time check for the new view modifiers and StreamingMessageView(style:).
+        func checkModifiers(state: AgentSessionState) {
+            _ = AgentSessionView(state: state)
+                .agentAccessibilityIdentifiers(
+                    composerInput: "chatInput",
+                    sendButton: "sendButton",
+                    assistantMessage: "assistantMessage"
+                )
+                .aiMarkdownStyle(customStyle)
+                .aiMessageListLazy(false)
+            _ = AgentSessionView(state: state)
+                .agentAccessibilityIdentifiers(configured)
+            _ = StreamingMessageView(
+                content: "Check `ORD-1001` at [Kitebase](https://kitebase.example).",
+                isGenerating: false,
+                style: customStyle
+            )
+        }
+        _ = checkModifiers
+    }
 }
 
 @MainActor

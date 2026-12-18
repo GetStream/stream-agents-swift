@@ -11,6 +11,7 @@ public struct StreamingMessageView: View {
     var isGenerating: Bool
     
     private let letterInterval: TimeInterval
+    private let style: AIMarkdownStyle?
     
     @State private var displayedText: String
     @State private var characterQueue: [Character] = []
@@ -22,6 +23,7 @@ public struct StreamingMessageView: View {
 
     @Environment(\.aiThinkingTurn) private var turn
     @Environment(\.aiMarkdownImageLoading) private var imageLoading
+    @Environment(\.aiMarkdownStyle) private var envStyle
     @Injected(\.aiAppearance.tokens.layout) private var layout
     
     private static let supportedChartLanguages = ["json", "chart", "chartjs", "echarts", "highcharts", "vega-lite", "vegalite"]
@@ -29,11 +31,13 @@ public struct StreamingMessageView: View {
     public init(
         content: String,
         isGenerating: Bool,
-        letterInterval: TimeInterval = 0.005
+        letterInterval: TimeInterval = 0.005,
+        style: AIMarkdownStyle? = nil
     ) {
         self.content = content
         self.isGenerating = isGenerating
         self.letterInterval = letterInterval
+        self.style = style
         // A finished reply shows its text from its first layout: a row that starts out empty has
         // no height, so a list makes many more rows than fit, and they grow as they scroll in.
         _displayedText = State(initialValue: isGenerating ? "" : content)
@@ -41,7 +45,8 @@ public struct StreamingMessageView: View {
     }
     
     public var body: some View {
-        let spacing = layout.spacingSm
+        let effectiveStyle = style ?? envStyle
+        let spacing = effectiveStyle?.blockSpacing ?? layout.spacingSm
         Markdown(MarkdownContent(displayedText).loadingImages(imageLoading))
             // The basic theme is a web page's: headings up to twice the text's size, and an em or
             // more between blocks. A reply's blocks are 12 pt apart, its headings no bigger than
@@ -75,6 +80,7 @@ public struct StreamingMessageView: View {
                     TableBlockView(configuration: cfg)
                 }
             }
+            .modifier(StreamingMarkdownStyleModifier(style: effectiveStyle))
             .onAppear {
                 isFinished = !isGenerating
                 if !isGenerating {
@@ -223,5 +229,64 @@ public struct StreamingMessageView: View {
         guard let language = configuration.language, supportedChartLanguages.contains(language.lowercased()),
               let data = configuration.content.data(using: .utf8) else { return nil }
         return try? ChartSpecParser.parse(data)
+    }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+private struct StreamingMarkdownStyleModifier: ViewModifier {
+    let style: AIMarkdownStyle?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let style {
+            content
+                .markdownTextStyle {
+                    if let textColor = style.textColor {
+                        ForegroundColor(textColor)
+                    }
+                    if let fontSize = style.fontSize {
+                        FontSize(fontSize)
+                    }
+                }
+                .markdownTextStyle(\.link) {
+                    if let linkColor = style.linkColor {
+                        ForegroundColor(linkColor)
+                    }
+                    if style.underlineLinks {
+                        UnderlineStyle(.single)
+                    }
+                }
+                .markdownTextStyle(\.code) {
+                    FontFamilyVariant(.monospaced)
+                    if let inlineCodeFontSize = style.inlineCodeFontSize {
+                        FontSize(inlineCodeFontSize)
+                    } else {
+                        FontSize(.em(0.94))
+                    }
+                    if let inlineCodeColor = style.inlineCodeColor {
+                        ForegroundColor(inlineCodeColor)
+                    }
+                    if let inlineCodeBackground = style.inlineCodeBackground {
+                        BackgroundColor(inlineCodeBackground)
+                    }
+                }
+                .modifier(OptionalLineSpacingModifier(lineSpacing: style.lineSpacing))
+        } else {
+            content
+        }
+    }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+private struct OptionalLineSpacingModifier: ViewModifier {
+    let lineSpacing: CGFloat?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let lineSpacing {
+            content.lineSpacing(lineSpacing)
+        } else {
+            content
+        }
     }
 }

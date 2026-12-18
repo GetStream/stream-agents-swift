@@ -33,6 +33,7 @@ public struct MessageList<
     @StateObject private var ratings = AIRatings()
 
     @Environment(\.showToolCalls) private var envShowToolCalls
+    @Environment(\.aiMessageListLazy) private var isLazy
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     public init(
@@ -132,6 +133,7 @@ public struct MessageList<
 
     // The turns, the latest at least as tall as the list, after a spinner while older messages
     // can still load.
+    @ViewBuilder
     private func turnStack(
         _ turns: [AIMessageTurn],
         isThinking: Bool,
@@ -139,7 +141,7 @@ public struct MessageList<
         effectiveShowToolCalls: Bool,
         height: CGFloat
     ) -> some View {
-        LazyVStack(spacing: layout.spacingXs) {
+        let rows = Group {
             if let loadOlderMessages {
                 OlderMessagesLoadingView(firstTurnID: turns.first?.id, load: loadOlderMessages)
             }
@@ -177,8 +179,45 @@ public struct MessageList<
                 }
             }
         }
-        .padding(.horizontal, layout.spacingMd)
-        .padding(.bottom, layout.spacingMd)
+
+        if isLazy {
+            LazyVStack(spacing: layout.spacingXs) {
+                rows
+            }
+            .padding(.horizontal, layout.spacingMd)
+            .padding(.bottom, layout.spacingMd)
+        } else {
+            VStack(spacing: layout.spacingXs) {
+                rows
+            }
+            .padding(.horizontal, layout.spacingMd)
+            .padding(.bottom, layout.spacingMd)
+        }
+    }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+private struct AIMessageListLazyKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+public extension EnvironmentValues {
+    /// Whether ``MessageList`` lays out turns in a `LazyVStack` (`true`, default) or an eager
+    /// `VStack` (`false`).
+    var aiMessageListLazy: Bool {
+        get { self[AIMessageListLazyKey.self] }
+        set { self[AIMessageListLazyKey.self] = newValue }
+    }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+public extension View {
+    /// Controls whether ``MessageList`` renders turns inside a `LazyVStack` (`true`, the default)
+    /// or a regular `VStack` (`false`). Set to `false` when UI tests (such as XCUITest) need
+    /// scrolled-off replies to remain in the accessibility tree.
+    func aiMessageListLazy(_ isLazy: Bool) -> some View {
+        environment(\.aiMessageListLazy, isLazy)
     }
 }
 
