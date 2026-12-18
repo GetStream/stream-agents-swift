@@ -60,6 +60,10 @@ extension AIAppearance {
 
         /// A message the person sent.
         public lazy var userMessage: Font = fonts.body
+        /// The body text of an assistant reply, or nil to use Markdown's default body scale.
+        public lazy var assistantMessage: Font? = nil
+        /// Inline code spans (`` `code` ``) in an assistant reply, or nil for monospaced `0.94em`.
+        public lazy var inlineCode: Font? = nil
         /// The icons of the buttons under a reply, such as copy and regenerate.
         public lazy var messageAction: Font = fonts.subheadline
         /// The arrow of the button that scrolls to the end of the conversation.

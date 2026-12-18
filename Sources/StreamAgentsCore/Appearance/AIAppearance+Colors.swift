@@ -108,6 +108,8 @@ extension AIAppearance {
         public lazy var assistantMessageText: UIColor = colors.textPrimary
         /// The links in a reply.
         public lazy var assistantMessageLink: UIColor = colors.textLink
+        /// The background fill behind inline code spans (`` `code` ``) in a reply, or nil for no fill.
+        public lazy var inlineCodeBackground: UIColor? = nil
         /// The borders of the tables in a reply.
         public lazy var assistantMessageTableBorder: UIColor = colors.borderCoreDefault
         /// The buttons under a reply, such as copy and regenerate.

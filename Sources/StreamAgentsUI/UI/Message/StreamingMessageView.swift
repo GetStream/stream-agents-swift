@@ -22,6 +22,8 @@ public struct StreamingMessageView: View {
 
     @Environment(\.aiThinkingTurn) private var turn
     @Environment(\.aiMarkdownImageLoading) private var imageLoading
+    @Injected(\.aiAppearance.colors) private var colors
+    @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.tokens.layout) private var layout
     
     private static let supportedChartLanguages = ["json", "chart", "chartjs", "echarts", "highcharts", "vega-lite", "vegalite"]
@@ -75,6 +77,7 @@ public struct StreamingMessageView: View {
                     TableBlockView(configuration: cfg)
                 }
             }
+            .modifier(StreamingAppearanceModifier(colors: colors, fonts: fonts))
             .onAppear {
                 isFinished = !isGenerating
                 if !isGenerating {
@@ -223,5 +226,33 @@ public struct StreamingMessageView: View {
         guard let language = configuration.language, supportedChartLanguages.contains(language.lowercased()),
               let data = configuration.content.data(using: .utf8) else { return nil }
         return try? ChartSpecParser.parse(data)
+    }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+private struct StreamingAppearanceModifier: ViewModifier {
+    let colors: AIAppearance.Colors
+    let fonts: AIAppearance.Fonts
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(Color(colors.assistantMessageText))
+            .tint(Color(colors.assistantMessageLink))
+            .markdownTextStyle {
+                if let bodyFont = fonts.assistantMessage {
+                    FontFamily(.font(bodyFont))
+                }
+            }
+            .markdownTextStyle(\.code) {
+                if let codeFont = fonts.inlineCode {
+                    FontFamily(.font(codeFont))
+                } else {
+                    FontFamilyVariant(.monospaced)
+                    FontSize(.em(0.94))
+                }
+                if let bg = colors.inlineCodeBackground {
+                    BackgroundColor(Color(bg))
+                }
+            }
     }
 }

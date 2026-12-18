@@ -268,6 +268,22 @@ import Testing
 
         #expect(!composer.isTextFieldFocused)
     }
+
+    @Test func markdownAppearanceTokensDefaultToNilAndCanBeCustomized() {
+        let appearance = AIAppearance()
+        #expect(appearance.colors.inlineCodeBackground == nil)
+        #expect(appearance.fonts.assistantMessage == nil)
+        #expect(appearance.fonts.inlineCode == nil)
+        appearance.colors.inlineCodeBackground = .secondarySystemBackground
+        appearance.fonts.assistantMessage = .system(size: 14.5)
+        appearance.fonts.inlineCode = .system(size: 12.5, design: .monospaced)
+        #expect(appearance.colors.inlineCodeBackground == .secondarySystemBackground)
+
+        _ = StreamingMessageView(
+            content: "Check `ORD-1001` at [Kitebase](https://kitebase.example).",
+            isGenerating: false
+        )
+    }
 }
 
 @MainActor
