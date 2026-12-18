@@ -49,7 +49,6 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     @ObservedObject var composerState: MessageComposerState
     @ObservedObject var speechHandler: SpeechHandler
 
-    @Environment(\.agentAccessibilityIdentifiers) private var accessibilityIdentifiers
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
@@ -248,7 +247,6 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
         .textFieldStyle(.plain)
         .font(fonts.composerInput)
         .focused($isFocused)
-        .optionalAccessibilityIdentifier(accessibilityIdentifiers.composerInput)
     }
 
     private var placeholder: Text {
@@ -273,7 +271,6 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                     .contentShape(Circle())
             }
             .accessibilityLabel(L10n.Composer.stopGenerating)
-            .optionalAccessibilityIdentifier(accessibilityIdentifiers.stopButton)
         } else if canSend || isDictating {
             Button {
                 send()
@@ -289,7 +286,6 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                     .contentShape(Circle())
             }
             .accessibilityLabel(L10n.Composer.send)
-            .optionalAccessibilityIdentifier(accessibilityIdentifiers.sendButton)
         } else {
             factory.makeTrailingComposerView(options: .init())
         }

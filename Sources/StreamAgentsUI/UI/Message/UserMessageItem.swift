@@ -14,7 +14,6 @@ public struct UserMessageItem<Factory: AgentSessionComponentFactory>: View {
     var text: String
     var attachments: [MessageAttachment]
 
-    @Environment(\.agentAccessibilityIdentifiers) private var accessibilityIdentifiers
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var icons
@@ -62,7 +61,6 @@ public struct UserMessageItem<Factory: AgentSessionComponentFactory>: View {
                             }
                         }
                     }
-                    .optionalAccessibilityIdentifier(accessibilityIdentifiers.userMessage)
             }
         }
         .padding(.leading, layout.spacing3xl)

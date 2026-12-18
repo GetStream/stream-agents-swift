@@ -21,7 +21,6 @@ public struct AssistantMessageItem<Factory: AgentSessionComponentFactory>: View 
     @State private var writing: Bool
 
     @Environment(\.showToolCalls) private var envShowToolCalls
-    @Environment(\.agentAccessibilityIdentifiers) private var accessibilityIdentifiers
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
@@ -77,7 +76,6 @@ public struct AssistantMessageItem<Factory: AgentSessionComponentFactory>: View 
                 StreamingMessageView(content: options.text, isGenerating: writing)
                     .foregroundStyle(Color(colors.assistantMessageText))
                     .tint(Color(colors.assistantMessageLink))
-                    .combinedAccessibilityIdentifier(accessibilityIdentifiers.assistantMessage)
             }
 
             if !sources.isEmpty {

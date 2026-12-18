@@ -269,25 +269,7 @@ import Testing
         #expect(!composer.isTextFieldFocused)
     }
 
-    @Test func accessibilityIdentifiersAndMarkdownAppearanceTokens() {
-        let empty = AgentAccessibilityIdentifiers()
-        #expect(empty.composerInput == nil)
-        #expect(empty.sendButton == nil)
-        #expect(empty.stopButton == nil)
-        #expect(empty.userMessage == nil)
-        #expect(empty.assistantMessage == nil)
-
-        let configured = AgentAccessibilityIdentifiers(
-            composerInput: "chatInput",
-            sendButton: "sendButton",
-            stopButton: "stopButton",
-            userMessage: "userMessage",
-            assistantMessage: "assistantMessage"
-        )
-        #expect(configured.composerInput == "chatInput")
-        #expect(configured.sendButton == "sendButton")
-        #expect(configured.assistantMessage == "assistantMessage")
-
+    @Test func markdownAppearanceTokensDefaultToNilAndCanBeCustomized() {
         let appearance = AIAppearance()
         #expect(appearance.colors.inlineCodeBackground == nil)
         #expect(appearance.fonts.assistantMessage == nil)
@@ -297,22 +279,10 @@ import Testing
         appearance.fonts.inlineCode = .system(size: 12.5, design: .monospaced)
         #expect(appearance.colors.inlineCodeBackground == .secondarySystemBackground)
 
-        // Compile-time check for the accessibility-identifier modifiers.
-        func checkModifiers(state: AgentSessionState) {
-            _ = AgentSessionView(state: state)
-                .agentAccessibilityIdentifiers(
-                    composerInput: "chatInput",
-                    sendButton: "sendButton",
-                    assistantMessage: "assistantMessage"
-                )
-            _ = AgentSessionView(state: state)
-                .agentAccessibilityIdentifiers(configured)
-            _ = StreamingMessageView(
-                content: "Check `ORD-1001` at [Kitebase](https://kitebase.example).",
-                isGenerating: false
-            )
-        }
-        _ = checkModifiers
+        _ = StreamingMessageView(
+            content: "Check `ORD-1001` at [Kitebase](https://kitebase.example).",
+            isGenerating: false
+        )
     }
 }
 
