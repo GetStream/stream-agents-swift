@@ -269,7 +269,7 @@ import Testing
         #expect(!composer.isTextFieldFocused)
     }
 
-    @Test func accessibilityIdentifiersAndMarkdownStyleDefaultsAndModifiers() {
+    @Test func accessibilityIdentifiersAndMarkdownAppearanceTokens() {
         let empty = AgentAccessibilityIdentifiers()
         #expect(empty.composerInput == nil)
         #expect(empty.sendButton == nil)
@@ -288,28 +288,16 @@ import Testing
         #expect(configured.sendButton == "sendButton")
         #expect(configured.assistantMessage == "assistantMessage")
 
-        let defaultStyle = AIMarkdownStyle()
-        #expect(defaultStyle.textColor == nil)
-        #expect(defaultStyle.linkColor == nil)
-        #expect(!defaultStyle.underlineLinks)
-        #expect(defaultStyle.inlineCodeBackground == nil)
+        let appearance = AIAppearance()
+        #expect(appearance.colors.inlineCodeBackground == nil)
+        #expect(appearance.fonts.assistantMessage == nil)
+        #expect(appearance.fonts.inlineCode == nil)
+        appearance.colors.inlineCodeBackground = .secondarySystemBackground
+        appearance.fonts.assistantMessage = .system(size: 14.5)
+        appearance.fonts.inlineCode = .system(size: 12.5, design: .monospaced)
+        #expect(appearance.colors.inlineCodeBackground == .secondarySystemBackground)
 
-        let customStyle = AIMarkdownStyle(
-            textColor: .primary,
-            linkColor: .blue,
-            underlineLinks: true,
-            inlineCodeColor: .primary,
-            inlineCodeBackground: Color.gray.opacity(0.15),
-            fontSize: 14.5,
-            inlineCodeFontSize: 12.5,
-            blockSpacing: 10,
-            lineSpacing: 4
-        )
-        #expect(customStyle.underlineLinks)
-        #expect(customStyle.fontSize == 14.5)
-        #expect(customStyle.inlineCodeFontSize == 12.5)
-
-        // Compile-time check for the new view modifiers and StreamingMessageView(style:).
+        // Compile-time check for the accessibility-identifier modifiers.
         func checkModifiers(state: AgentSessionState) {
             _ = AgentSessionView(state: state)
                 .agentAccessibilityIdentifiers(
@@ -317,14 +305,11 @@ import Testing
                     sendButton: "sendButton",
                     assistantMessage: "assistantMessage"
                 )
-                .aiMarkdownStyle(customStyle)
-                .aiMessageListLazy(false)
             _ = AgentSessionView(state: state)
                 .agentAccessibilityIdentifiers(configured)
             _ = StreamingMessageView(
                 content: "Check `ORD-1001` at [Kitebase](https://kitebase.example).",
-                isGenerating: false,
-                style: customStyle
+                isGenerating: false
             )
         }
         _ = checkModifiers
