@@ -119,6 +119,61 @@ public struct AgentTool: Sendable {
         ) { ToolOutput(text: try await run($0)) }
     }
 
+    // The handlers run off the main actor, and decode the arguments there, so the arguments'
+    // type has to say its conformance can go there too. Swift 6.1, the package's oldest, has no
+    // SendableMetatype, and does not ask for it.
+    #if compiler(>=6.2)
+    /// A tool whose arguments are decoded into a type of yours, answering with pictures as well
+    /// as words. Arguments that do not decode fail the call, and the model is told why.
+    ///
+    /// The arguments are decoded where the tool runs, off the main actor, so their type's
+    /// `Decodable` conformance can't be isolated to it. In a module whose types are on the main
+    /// actor by default, as a new Xcode 26 app's are, mark the type `nonisolated`.
+    public init<Arguments: Decodable & SendableMetatype>(
+        name: String,
+        description: String,
+        parameters: RawJSON? = nil,
+        executor: Executor? = nil,
+        displayTitle: String? = nil,
+        approval: Approval? = nil,
+        timeout: TimeInterval? = nil,
+        run: @escaping @Sendable (Arguments) async throws -> ToolOutput
+    ) {
+        self.init(
+            name: name, description: description, parameters: parameters, executor: executor,
+            displayTitle: displayTitle, approval: approval, timeout: timeout,
+            run: { (arguments: [String: RawJSON]) in try await run(Self.decode(JSONEncoder().encode(arguments))) })
+        runWritten = { try await run(Self.decode(Data($0.utf8))) }
+    }
+
+    /// A tool whose arguments are decoded into a type of yours, answering in words. Arguments
+    /// that do not decode fail the call, and the model is told why.
+    ///
+    ///     struct WeatherLookup: Decodable { let location: String }
+    ///
+    ///     AgentTool(name: "weather_lookup", description: "Look up the weather",
+    ///               parameters: .strings(["location": "a city"], required: ["location"])) {
+    ///         (args: WeatherLookup) in try await weather.today(args.location)
+    ///     }
+    ///
+    /// As with the tool above, mark `WeatherLookup` `nonisolated` in a module whose types are on
+    /// the main actor by default.
+    public init<Arguments: Decodable & SendableMetatype>(
+        name: String,
+        description: String,
+        parameters: RawJSON? = nil,
+        executor: Executor? = nil,
+        displayTitle: String? = nil,
+        approval: Approval? = nil,
+        timeout: TimeInterval? = nil,
+        run: @escaping @Sendable (Arguments) async throws -> String
+    ) {
+        self.init(
+            name: name, description: description, parameters: parameters, executor: executor,
+            displayTitle: displayTitle, approval: approval, timeout: timeout,
+            run: { (arguments: Arguments) in ToolOutput(text: try await run(arguments)) })
+    }
+    #else
     /// A tool whose arguments are decoded into a type of yours, answering with pictures as well
     /// as words. Arguments that do not decode fail the call, and the model is told why.
     public init<Arguments: Decodable>(
@@ -162,6 +217,7 @@ public struct AgentTool: Sendable {
             displayTitle: displayTitle, approval: approval, timeout: timeout,
             run: { (arguments: Arguments) in ToolOutput(text: try await run(arguments)) })
     }
+    #endif
 
     /// How deep a typed tool's arguments may nest. Decoding a type that holds itself, such as
     /// `RawJSON`, recurses once a level, on a thread whose stack holds a few hundred.

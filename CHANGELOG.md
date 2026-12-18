@@ -14,6 +14,7 @@
 - `AIAppearance.colors.composerAttachmentButtonBackground` is removed, since the attachment button no longer has a fill.
 - From iOS 26 the composer's field is glass, so `AIAppearance.colors.composerBackground` and `composerBorder` apply only before iOS 26.
 - `AIAppearance.colors.attachmentPickerButtonBackground`, `attachmentPickerTileIcon`, `attachmentBadgeSelectedBackground`, `attachmentBadgeForeground`, `attachmentPickerOptionDescription` and `toolApprovalBorder`, `AIAppearance.fonts.attachmentBadgeIcon` and `chatOptionDescription`, and `AIAppearance.images.attachmentSelected` are removed. Nothing read them: the photo sheet is the system picker, the attachment menu shows a chat option's title only, and the tool approval card has no outline.
+- A typed tool's arguments type (`AgentTool(name:description:...) { (args: WeatherLookup) in ... }`) must be `SendableMetatype` with Swift 6.2 and later, since the SDK decodes the arguments where the tool runs, off the main actor. A plain struct is. In a module whose types are on the main actor by default, as a new Xcode 26 app's are, the build now fails with "main actor-isolated conformance of 'WeatherLookup' to 'Decodable' cannot satisfy conformance requirement for a 'Sendable' type parameter": mark the type `nonisolated` (`nonisolated struct WeatherLookup: Decodable { ... }`). Swift 6.2 and later warned about this inside the SDK.
 
 ## Other Changes
 
