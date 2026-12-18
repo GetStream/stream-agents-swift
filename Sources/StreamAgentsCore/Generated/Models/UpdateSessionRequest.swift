@@ -10,6 +10,7 @@ struct UpdateSessionRequestThinking: RawRepresentable, Encodable, Hashable, Send
 
     static let high = UpdateSessionRequestThinking(rawValue: "high")
     static let low = UpdateSessionRequestThinking(rawValue: "low")
+    static let max = UpdateSessionRequestThinking(rawValue: "max")
     static let medium = UpdateSessionRequestThinking(rawValue: "medium")
     static let minimal = UpdateSessionRequestThinking(rawValue: "minimal")
     static let none = UpdateSessionRequestThinking(rawValue: "none")
@@ -27,17 +28,19 @@ struct UpdateSessionRequestVerbosity: RawRepresentable, Encodable, Hashable, Sen
     static let medium = UpdateSessionRequestVerbosity(rawValue: "medium")
 }
 
-/// What to change about one session. A field left out is left as it is. Title, description, custom and pinned can change on a session that ended, and are all an end user's device may change; everything else needs the session running and a server-side caller.
+/// The fields to change in a session. If you do not set a field, its stored value does not change.
 final class UpdateSessionRequest: Sendable, Encodable {
-    /// Replaces the caller's labels whole. An empty object clears them.
+    /// Your own data about the session. It replaces all stored data. With an empty object, the session has no custom data.
     let custom: [String: RawJSON]?
     let description: String?
-    /// The conversation model, a provider/model or a capability shortcut.
+    /// The LLM, as provider/model or a capability shortcut.
     let llm: String?
+    /// Maximum duration of a voice call on this session in seconds, measured from when voice started. 0 means unlimited and cancels any active duration timer. Server-side only: a device sending it is refused with a 403.
+    let maxDurationSeconds: Int?
     let maxOutputTokens: Int?
-    /// true pins the session and false unpins it. Pinning one that is already pinned keeps the time it was first pinned. A pin changes nothing else about the session, its place in a last_message_at sort included.
+    /// The pin state of the session: true pins it, and false unpins it. A second pin does not change the time of the first pin. A pin does not change the place of the session in a last_message_at sort. An incognito session cannot be pinned.
     let pinned: Bool?
-    /// A speech-to-speech target, which makes the session native. Empty makes it a cascade again.
+    /// The speech-to-speech model. If you set it, the session is native and uses no stt, llm or tts, even if the agent config sets them. With an empty string, the session uses stt, llm and tts again.
     let sts: String?
     let stt: String?
     let temperature: Double?
@@ -45,13 +48,14 @@ final class UpdateSessionRequest: Sendable, Encodable {
     let title: String?
     let tts: String?
     let verbosity: UpdateSessionRequestVerbosity?
-    /// The voice to speak in: a provider's own voice id, or one of your voices by id or by the name you gave it. Prefix it with custom: to mean only the latter: without the prefix a name that is not one of yours is passed through to the provider's library, and with it a name that is not one of yours is refused. A native session (sts) takes the vendor's own voice name instead, such as marin at OpenAI. Empty returns to the provider's default.
+    /// The voice of the agent: the voice ID of a provider, or the ID or name of one of your own voices. Add the prefix "custom:" to use only your own voices. A speech-to-speech session uses the voice name of the vendor, for example marin at OpenAI. With an empty string, the session uses the default voice of the provider.
     let voice: String?
 
-    init(custom: [String: RawJSON]? = nil, description: String? = nil, llm: String? = nil, maxOutputTokens: Int? = nil, pinned: Bool? = nil, sts: String? = nil, stt: String? = nil, temperature: Double? = nil, thinking: UpdateSessionRequestThinking? = nil, title: String? = nil, tts: String? = nil, verbosity: UpdateSessionRequestVerbosity? = nil, voice: String? = nil) {
+    init(custom: [String: RawJSON]? = nil, description: String? = nil, llm: String? = nil, maxDurationSeconds: Int? = nil, maxOutputTokens: Int? = nil, pinned: Bool? = nil, sts: String? = nil, stt: String? = nil, temperature: Double? = nil, thinking: UpdateSessionRequestThinking? = nil, title: String? = nil, tts: String? = nil, verbosity: UpdateSessionRequestVerbosity? = nil, voice: String? = nil) {
         self.custom = custom
         self.description = description
         self.llm = llm
+        self.maxDurationSeconds = maxDurationSeconds
         self.maxOutputTokens = maxOutputTokens
         self.pinned = pinned
         self.sts = sts
@@ -69,6 +73,7 @@ final class UpdateSessionRequest: Sendable, Encodable {
         try container.encodeIfPresent(custom, forKey: .custom)
         try container.encodeIfPresent(description, forKey: .description)
         try container.encodeIfPresent(llm, forKey: .llm)
+        try container.encodeIfPresent(maxDurationSeconds, forKey: .maxDurationSeconds)
         try container.encodeIfPresent(maxOutputTokens, forKey: .maxOutputTokens)
         try container.encodeIfPresent(pinned, forKey: .pinned)
         try container.encodeIfPresent(sts, forKey: .sts)

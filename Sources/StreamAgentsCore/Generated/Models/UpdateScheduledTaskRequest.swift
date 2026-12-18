@@ -2,14 +2,14 @@ import Foundation
 import StreamCore
 
 final class UpdateScheduledTaskRequest: Sendable, Encodable {
-    /// Replaces where an occurrence is delivered, in order. An empty list is the conversation alone.
+    /// The new channels for each occurrence, in order. With an empty list, the router delivers only to the conversation. You cannot set it on a task that was made in a message thread.
     let deliverTo: [String]?
-    /// What the agent is told when the task comes due. Server-side only: a device sending it is refused.
+    /// The instructions that the agent gets when the task is due. They must not be empty or contain only spaces. Only a server-side caller can set it.
     let instructions: String?
     let next: ScheduledTaskNext?
     let quietHours: ScheduledTaskQuietHours?
     let schedule: ScheduledTaskSchedule?
-    /// A short name the user will recognise.
+    /// A short name of the task for the user. It must not be empty or contain only spaces.
     let title: String?
 
     init(deliverTo: [String]? = nil, instructions: String? = nil, next: ScheduledTaskNext? = nil, quietHours: ScheduledTaskQuietHours? = nil, schedule: ScheduledTaskSchedule? = nil, title: String? = nil) {

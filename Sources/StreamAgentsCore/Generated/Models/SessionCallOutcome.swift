@@ -1,19 +1,13 @@
 import Foundation
 import StreamCore
 
-/// How the call the router placed for a session ended.
+/// How the call that the router placed for a session ended.
 final class SessionCallOutcome: Sendable, Decodable {
-    /// When the person picked up: their phone joined the call.
+    /// The time when the person answered and their phone joined the call.
     let answeredAt: Date?
-    /// How long they talked, from answered_at to when their phone left, rounded to the nearest second. Absent until it has.
+    /// The duration of the conversation from answered_at until the phone of the person leaves, in seconds. The router rounds it to the nearest second. It is absent until the phone leaves.
     let durationSeconds: Int?
-    /// How a placed call ended.
-    /// completed: the person answered and the call ended.
-    /// busy: the line was busy or the person declined.
-    /// no_answer: it rang and nobody answered.
-    /// failed: the vendor could not place it, for a bad number or a carrier fault.
-    /// canceled: the vendor says the call was hung up before an answer.
-    /// unknown: the vendor reports nothing about how it ended, and the phone never joined.
+    /// How a placed call ended. With completed, the person answered and the call ended. With busy, the line was busy or the person declined. With no_answer, the phone rang and nobody answered. With failed, the vendor could not place the call, for example because of an incorrect number or a carrier fault. With canceled, the call ended before an answer. With unknown, the vendor gave no outcome, and the phone did not join.
     let outcome: CallOutcome?
 
     init(answeredAt: Date? = nil, durationSeconds: Int? = nil, outcome: CallOutcome? = nil) {

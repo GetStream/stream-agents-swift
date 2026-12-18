@@ -1,7 +1,7 @@
 import Foundation
 import StreamCore
 
-/// Whether the agent is still in the call.
+/// Whether the session still runs.
 struct SessionState: RawRepresentable, Decodable, Hashable, Sendable {
     let rawValue: String
 

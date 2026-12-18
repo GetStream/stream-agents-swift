@@ -20,9 +20,9 @@ struct AgentResponseItemKind: RawRepresentable, Decodable, Hashable, Sendable {
 final class AgentResponseItem: Sendable, Decodable {
     let at: Date
     let kind: AgentResponseItemKind
-    /// The position within the response, assigned by the writer rather than by the database, so items keep the order they happened in.
+    /// The position of the item in the response.
     let ordinal: Int
-    /// Whatever the kind carries that text cannot: a tool's arguments, a guardrail's reason, the id that ties a call to its result. A tool item whose output a tool output retention took out has redacted: true, no arguments and no text, and error: redacted in place of an error's wording.
+    /// The data of the item that the text field cannot contain, for example the arguments of a tool, the reason of a guardrail, or the ID that connects a tool call to its result.
     let payload: [String: RawJSON]?
     let responseId: String
     let sessionId: String?

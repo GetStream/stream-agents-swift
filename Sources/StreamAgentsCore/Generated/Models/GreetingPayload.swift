@@ -1,11 +1,11 @@
 import Foundation
 import StreamCore
 
-/// What the agent says as it joins, before anyone speaks.
+/// The first words of the agent when it joins, before a person speaks.
 final class GreetingPayload: Sendable, Encodable {
-    /// exact says the text word for word. variation has the model say its own variation of it on every call, so callers do not hear the same opening each time. A speech-to-speech model cannot say exact words, so it always says its own rendering of the text.
+    /// How the agent says the greeting. With exact, the agent says the text word for word. With variation, the model says a variation of the text on each call. A speech-to-speech model always says a variation.
     let mode: GreetingMode?
-    /// What the agent says on joining. Empty means the agent waits to be spoken to.
+    /// The first words of the agent when it joins. If it is empty, the agent waits for a person to speak.
     let text: String
 
     init(mode: GreetingMode? = nil, text: String) {

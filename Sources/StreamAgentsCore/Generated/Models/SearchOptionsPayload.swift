@@ -1,28 +1,29 @@
 import Foundation
 import StreamCore
 
-/// How this config finds out today's answers.
+/// The options of a web search.
 final class SearchOptionsPayload: Sendable, Encodable {
-    /// The kind of source to prefer - news, papers, company, github - for the providers that classify their index.
+    /// The category of the sources to prefer, for example news, papers, company or github. The router uses only a model that supports it.
     let category: String?
-    /// What to return alongside each hit.
+    /// The content to return with each result. The router uses only a model that supports it.
     let contents: [String]?
-    /// How much work a search is worth. instant answers from the index in a few hundred milliseconds; deep crawls and reasons over what it finds and can take tens of seconds. Providers offer different ladders, so each one maps these four onto its own.
+    /// The depth of a search. If you do not set target, the router uses depth to select the capability shortcut. With instant or fast, the shortcut is search-fast. With standard or deep, the shortcut is multilingual-high-accuracy.
     let depth: SearchDepth?
+    /// Domains to exclude from the results. The router uses only a model that supports domains.
     let excludeDomains: [String]?
-    /// Only answer from these domains.
+    /// Domains for the results. The results come only from these domains. The router uses only a model that supports domains.
     let includeDomains: [String]?
-    /// Country or region to answer from, for queries whose answer depends on where.
+    /// The country of the search, as a two-letter country code. The router uses only a model that supports it.
     let location: String?
-    /// How stale a cached page may be. Zero forces a live crawl, which is slower and costs more.
+    /// Maximum age of a result since it was published, in hours. The value 0 sets no age limit. The router uses only a model that supports it.
     let maxAgeHours: Int?
-    /// A JSON schema the answer must fit, for the providers that can be asked to structure what they found.
+    /// A JSON schema for the answer. The router uses only a model that supports it.
     let outputSchema: [String: RawJSON]?
-    /// A priority list of where to try, in the order given, which wins over target and depth when it holds anything. Each entry is a provider name, a provider/model or a capability shortcut, expanded where it stands. A search that fails is asked of the next entry that will have it.
+    /// Models to try, in order. Each item is a provider name, a provider/model name or a shortcut. If the list is not empty, the router ignores target and depth. If a search fails, the router tries the next model.
     let providers: [String]?
-    /// How many hits to return.
+    /// Maximum number of results.
     let results: Int?
-    /// A provider/model or a capability shortcut.
+    /// A provider/model name or a shortcut. If you do not set it, depth selects the shortcut.
     let target: String?
 
     init(category: String? = nil, contents: [String]? = nil, depth: SearchDepth? = nil, excludeDomains: [String]? = nil, includeDomains: [String]? = nil, location: String? = nil, maxAgeHours: Int? = nil, outputSchema: [String: RawJSON]? = nil, providers: [String]? = nil, results: Int? = nil, target: String? = nil) {

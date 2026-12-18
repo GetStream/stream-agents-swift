@@ -23,13 +23,13 @@ final class AgentResponse: Sendable, Decodable {
     let errorCode: String?
     let finishedAt: Date?
     let id: String
-    /// The response this one was answered after, absent for a session's first.
+    /// The ID of the previous response. It is absent for the first response of a session, and in the createResponse answer if you do not set replaces.
     let parentResponseId: String?
     let rewoundTo: RewoundTo?
-    /// What the person asked, which is the first item of every response.
+    /// The question of the response.
     let said: String?
     let sessionId: String
-    /// cancelled is a turn the caller interrupted, which is a different thing from one that failed: nothing went wrong, and what had already been said still counts. refused is a turn the prompt injection screen refused: a rewind or a fork carries what it asked forward as withheld.
+    /// The status of the turn. With cancelled, the caller interrupted the turn. The text that the agent said before the interruption still counts. With refused, the prompt injection screen refused the question.
     let status: AgentResponseStatus
 
     init(branch: ResponseBranch? = nil, createdAt: Date, error: String? = nil, errorCode: String? = nil, finishedAt: Date? = nil, id: String, parentResponseId: String? = nil, rewoundTo: RewoundTo? = nil, said: String? = nil, sessionId: String, status: AgentResponseStatus) {

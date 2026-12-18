@@ -2,11 +2,11 @@ import Foundation
 import StreamCore
 
 final class SearchRequest: Sendable, Encodable {
-    /// A stored router config to take the options from. Anything named here as well overrides that one field of it.
+    /// The ID or the name of a router config. The search uses the search options of the config. A field that you set in options replaces the same field of the config.
     let configId: String?
-    /// How this config finds out today's answers.
+    /// The options of a web search.
     let options: SearchOptionsPayload?
-    /// The question, in the caller's own words.
+    /// The search query.
     let query: String
     let tags: [String: String]?
 

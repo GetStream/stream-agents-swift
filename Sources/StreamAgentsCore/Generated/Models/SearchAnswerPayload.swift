@@ -2,11 +2,11 @@ import Foundation
 import StreamCore
 
 final class SearchAnswerPayload: Sendable, Decodable {
-    /// The provider's own summary, where it offers one. It is what a voice agent wants: a sentence to say rather than a page to read.
+    /// A short answer from the provider. Only some providers give it.
     let answer: String?
     let model: String
     let provider: String
-    /// The sources behind it, most relevant first.
+    /// The sources, the most relevant first.
     let results: [SearchResult]
 
     init(answer: String? = nil, model: String, provider: String, results: [SearchResult]) {

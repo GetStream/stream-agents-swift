@@ -1,9 +1,9 @@
 import Foundation
 import StreamCore
 
-/// A full-text match, Stream's $q.
+/// A full-text match, as with $q in Stream.
 final class TextMatch: Sendable, Encodable {
-    /// Quoted phrases and bare words both work, and punctuation is taken rather than refused.
+    /// The words to find. You can use quoted phrases, words and punctuation.
     let q: String
 
     init(q: String) {

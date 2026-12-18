@@ -1,11 +1,11 @@
 import Foundation
 import StreamCore
 
-/// An existing Stream call for the agent to join, by its type and id.
+/// An existing Stream call, by its type and ID.
 final class SessionCall: Sendable, Encodable {
-    /// The call id.
+    /// The ID of the call.
     let id: String
-    /// The call type, such as default.
+    /// The call type, for example default.
     let type: String
 
     init(id: String, type: String) {

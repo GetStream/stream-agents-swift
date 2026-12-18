@@ -1,9 +1,9 @@
 import Foundation
 import StreamCore
 
-/// Tools to give a running session's caller.
+/// Tools to add to the caller of a running session.
 final class AddSessionToolsRequest: Sendable, Encodable {
-    /// The tools, each declared as it is when a session is created, and each named as no tool the caller already has.
+    /// The tools, in the same format as in createSession. The caller must not already have a tool with the same name.
     let tools: [SessionTool]?
 
     init(tools: [SessionTool]? = nil) {
