@@ -2,7 +2,7 @@ import Foundation
 import StreamCore
 
 final class RewindSessionRequest: Sendable, Encodable {
-    /// The response to carry on from. It is kept; everything after it is not.
+    /// The ID of the response to go back to. The router does not change this response. The later responses are marked rewound.
     let responseId: String
 
     init(responseId: String) {

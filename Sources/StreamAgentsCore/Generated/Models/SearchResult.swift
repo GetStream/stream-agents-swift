@@ -2,9 +2,9 @@ import Foundation
 import StreamCore
 
 final class SearchResult: Sendable, Decodable {
-    /// How relevant the provider judged it.
+    /// The relevance score from the provider.
     let score: Double?
-    /// The relevant extract, which is what a model reads.
+    /// The relevant text from the source.
     let text: String?
     let title: String?
     let url: String

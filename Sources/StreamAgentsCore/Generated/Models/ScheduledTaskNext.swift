@@ -2,9 +2,9 @@ import Foundation
 import StreamCore
 
 final class ScheduledTaskNext: Sendable, Encodable {
-    /// How long from now instead, an ISO 8601 duration: PT15M.
+    /// The time from now to the next occurrence, as an ISO 8601 duration, such as "PT15M".
     let `in`: String?
-    /// The next occurrence as the user's clock reads it, in the task's zone.
+    /// The local date and time of the next occurrence, in the timezone of the task. Set exactly one of at and in.
     let at: String?
 
     init(`in`: String? = nil, at: String? = nil) {

@@ -2,9 +2,9 @@ import Foundation
 import StreamCore
 
 final class SessionVideo: Sendable, Codable {
-    /// Number of recent frames captured for a visual task. Default one.
+    /// The number of recent frames for a visual task. Defaults to 1.
     let maxFrames: Int?
-    /// Track or processor source. Omitted requires one unambiguous available source.
+    /// The track or processor that gives the video. By default, the session uses the only available source. If there are several sources, you must set it.
     let source: String?
 
     init(maxFrames: Int? = nil, source: String? = nil) {

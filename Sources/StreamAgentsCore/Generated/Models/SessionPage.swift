@@ -4,7 +4,7 @@ import StreamCore
 final class SessionPage: Sendable, Decodable {
     let hasMore: Bool
     let items: [SessionPayload]
-    /// Pass as `cursor` for the next page. Absent on the last one.
+    /// The cursor of the next page. Set it as `cursor`. It is absent on the last page.
     let nextCursor: String?
 
     init(hasMore: Bool, items: [SessionPayload], nextCursor: String? = nil) {

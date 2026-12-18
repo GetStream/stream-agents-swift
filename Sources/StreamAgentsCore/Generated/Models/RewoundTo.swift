@@ -2,9 +2,9 @@ import Foundation
 import StreamCore
 
 final class RewoundTo: Sendable, Decodable {
-    /// The message itself is hidden too.
+    /// If true, the message itself is hidden too.
     let inclusive: Bool
-    /// The message the channel was rewound to. Every message after it is hidden.
+    /// The ID of the message that the channel was rewound to. All messages after it are hidden.
     let messageId: String
 
     init(inclusive: Bool, messageId: String) {

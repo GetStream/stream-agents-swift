@@ -2,9 +2,9 @@ import Foundation
 import StreamCore
 
 final class VideoSource: Sendable, Encodable {
-    /// How many frames to sample, evenly spaced across the clip. Default 8.
+    /// The maximum number of frames that the router takes from the clip, at equal intervals. Defaults to 8.
     let maxFrames: Int?
-    /// Public HTTPS URL or base64 video data URI, such as data:video/mp4;base64,.... An MP4, MOV, 3GP, MKV or WebM file, at most 50 MB either way. The router fetches a URL itself, and refuses one that resolves to a private or loopback address.
+    /// The clip, as a public HTTP or HTTPS URL or a base64 data URI, for example data:video/mp4;base64,.... The clip must be an MP4, MOV, 3GP, MKV or WebM file of 50 MiB or smaller. The URL must resolve to a public address.
     let url: String
 
     init(maxFrames: Int? = nil, url: String) {

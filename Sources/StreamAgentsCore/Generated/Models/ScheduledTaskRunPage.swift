@@ -4,7 +4,7 @@ import StreamCore
 final class ScheduledTaskRunPage: Sendable, Decodable {
     let hasMore: Bool
     let items: [ScheduledTaskRunPayload]
-    /// Pass as cursor for the next page. Absent on the last one.
+    /// The value of cursor for the next page. It is absent on the last page.
     let nextCursor: String?
 
     init(hasMore: Bool, items: [ScheduledTaskRunPayload], nextCursor: String? = nil) {

@@ -2,84 +2,85 @@ import Foundation
 import StreamCore
 
 final class SessionPayload: Sendable, Decodable {
-    /// The name the agent was addressed as. Recorded on the session as well as the config id, so renaming a config does not rewrite what older sessions were opened against.
+    /// The name of the agent config that the session started from. It does not change when the config gets a new name.
     let agent: String?
     let agentId: String
-    /// The call the agent is on while voice is started: the session's id unless a call was named. Empty while the conversation is held in writing.
+    /// The ID of the call while voice runs. It is the session ID, unless the request set call. It is empty while the conversation is in text.
     let callId: String
-    /// How the call the router placed for a session ended.
+    /// How the call that the router placed for a session ended.
     let callOutcome: SessionCallOutcome?
     let callType: String
-    /// When the session ended. Absent while it is still running.
+    /// The time when the session ended. It is absent while the session runs.
     let closedAt: Date?
-    /// The agent config the session ran under, empty for one that spelled itself out.
+    /// The ID of the agent config of the session. It is absent for a session with no config.
     let configId: String?
-    /// Older history was omitted from the model context.
+    /// If true, the model context does not contain the older history.
     let contextTruncated: Bool?
-    /// The Stream Chat channel the conversation is kept in, typed and spoken. Absent for an incognito session.
+    /// The Stream Chat channel of the conversation, for text and speech. It is empty for an incognito session.
     let conversationId: String?
     let createdAt: Date
     let custom: [String: RawJSON]?
     let description: String?
-    /// Whose doing a session's end was: none, the agent or the app ended it; caller, the person on the call; router, the router itself; vendor, a model vendor; carrier, the phone carrier; customer_config, the app's configuration or its own key; customer_credit, the organization's credit or spend limits.
+    /// The party that caused the end of a session. With none, the agent or the app ended it. With caller, the person on the call caused the end. With router, the router caused the end. With vendor, a model vendor caused the end. With carrier, the phone carrier caused the end. With customer_config, the configuration or the key of the app caused the end. With customer_credit, the credit or the spend limits of the organization caused the end.
     let endFault: SessionEndFault?
-    /// Why the session ended, with whose fault it was and the stage it came at: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
+    /// The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); alone, only the agent was connected to the call for too long (fault caller, stage conversation); max_duration, the voice session reached its maximum duration (fault none, stage conversation); idle, the voice session was idle for too long (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
     let endReason: SessionEndReason?
-    /// How far a session had got when it ended: ringing, before a person was on the line of a phone call; conversation, once the session was open.
+    /// The stage of a session when it ended. With ringing, no person was on the line of the phone call yet. With conversation, the session was open.
     let endStage: SessionEndStage?
-    /// The session this one continued from, empty for one opened fresh.
+    /// The ID of the session that this session continues from. It is absent for a new session.
     let forkedFrom: String?
     let id: String
-    /// Nothing about this session was recorded. It is reported so a caller can see that what they asked for is what they got, but it is never read back from storage: an incognito session has no row to read it from.
+    /// If true, the router records nothing about the session.
     let incognito: Bool?
-    /// What the agent was told, the session's own or its config's. Read by a backend only: a device is never given it.
+    /// The instructions of the agent: the instructions of the session or of its config. Only a server-side caller gets it.
     let instructions: String?
-    /// When the agent last answered. This is what a most-recently-used ordering of conversations reads, since a session renamed long after it ended has not become more recent.
+    /// The time of the last answer of the agent. Use it to sort conversations by recent use.
     let lastResponseAt: Date?
-    /// The provider and model answering, once routing has picked one.
+    /// The provider and model of the LLM, after routing selects one.
     let llm: String?
-    /// How the user took part: text for a conversation held in writing, voice for a call, and video once the agent has seen the user's video. It only moves up, from text or voice to video.
+    /// The maximum duration of a voice call on this session in seconds, or 0 for unlimited. It is absent on a text-only session when neither the session nor its agent config set one.
+    let maxDurationSeconds: Int?
+    /// How the user takes part in the session. With text, the conversation is in text. With voice, it is on a call. With video, the agent receives video of the user. The value only goes from text or voice to video.
     let modality: SessionModality
-    /// How the session hears and speaks: a transcriber, a conversation model and a voice; one speech-to-speech model; or in writing.
+    /// How the session hears and speaks. With cascade, it uses a transcriber, an LLM and a voice. With native, it uses one speech-to-speech model. With text, the conversation is in text.
     let mode: SessionMode?
-    /// What to change about the models for one session, over whatever its agent config decided.
-    /// It is one object rather than a dozen fields at the top level because it is one idea: everything here overrides the config, and a caller reading a session back wants to see what they changed in one place rather than diffed against a config they would have to fetch. Only the safe knobs are here. Instructions and tools are not, because a caller able to rewrite those could make a session impersonate a different agent. A backend sets one session's instructions with the instructions of CreateSessionRequest instead, which a device may not send.
+    /// Model settings of one session. They replace the settings of the agent config.
     let modelOverwrites: ModelOverwritesPayload?
-    /// When the session was pinned. Absent for one that is not pinned.
+    /// The time when the session was pinned. It is absent if the session is not pinned.
     let pinnedAt: Date?
     let projectId: String?
-    /// The shard the session is kept in, which answers for its logs. Set on a listed session of a deployment with shards.
+    /// The shard that stores the session and its logs. It is present on a listed session of a deployment with shards.
     let region: String?
-    /// Why the review scored the conversation as it did. Read by a backend only.
+    /// The reasons for the review score. Only a server-side caller gets it.
     let reviewNotes: String?
-    /// How well the agent handled the conversation, from 1 to 5, written a few seconds after it ended. Read by a backend only.
+    /// The review score of the conversation, from 1 to 5. The router writes it a few seconds after the conversation ends. Only a server-side caller gets it.
     let reviewScore: Int?
-    /// Whether the agent is still in the call.
+    /// Whether the session still runs.
     let state: SessionState
-    /// The provider and model holding a native conversation, once routing has picked one.
+    /// The provider and model of a speech-to-speech conversation, after routing selects one.
     let sts: String?
-    /// The provider and model transcribing, once somebody has been heard.
+    /// The provider and model of the transcriber, after the agent first hears a person.
     let stt: String?
-    /// The provider and model delegated work runs on.
+    /// The provider and model of the subagent.
     let subagent: String?
-    /// What a model made of the conversation, written a few seconds after it ended. A session nobody spoke in has none. Read by a backend only.
+    /// A summary of the conversation from a model. The router writes it a few seconds after the conversation ends. A session with no speech has no summary. Only a server-side caller gets it.
     let summary: String?
-    /// The team the session's usage is counted under: the team the caller's token was signed for, else the one the session was opened with, else its agent config's tags: team. Absent for a session counted under none.
+    /// The team that the usage of the session counts against. It is the team of the token. If the token has no team, it is the team of the request. If the request has no team, it is the team tag of the agent config. It is absent if the session counts against no team.
     let team: String?
-    /// The conversation is held in writing rather than on a call.
+    /// If true, the conversation is in text, with no call.
     let text: Bool?
     let title: String?
-    /// The provider and model speaking.
+    /// The provider and model of the speech.
     let tts: String?
-    /// What the call spent, summed over every request it made. Counted once the call is over, so it is absent while one is still running. Requests that failed are included: a model that read the prompt and then fell over is still billed for it.
+    /// The usage of all requests of a call, failed requests included. It is absent while the call runs.
     let usage: CallUsage?
-    /// The name the agent joined the call as. It is not the owner of the session.
+    /// The user ID that the agent used to join the call. This user does not own the session.
     let userId: String
     let video: SessionVideo?
-    /// The voice speaking, in the provider's own terms. It is the provider's default when the session asked for none.
+    /// The voice ID of the provider. If the session set no voice, it is the default voice of the provider.
     let voice: String?
 
-    init(agent: String? = nil, agentId: String, callId: String, callOutcome: SessionCallOutcome? = nil, callType: String, closedAt: Date? = nil, configId: String? = nil, contextTruncated: Bool? = nil, conversationId: String? = nil, createdAt: Date, custom: [String: RawJSON]? = nil, description: String? = nil, endFault: SessionEndFault? = nil, endReason: SessionEndReason? = nil, endStage: SessionEndStage? = nil, forkedFrom: String? = nil, id: String, incognito: Bool? = nil, instructions: String? = nil, lastResponseAt: Date? = nil, llm: String? = nil, modality: SessionModality, mode: SessionMode? = nil, modelOverwrites: ModelOverwritesPayload? = nil, pinnedAt: Date? = nil, projectId: String? = nil, region: String? = nil, reviewNotes: String? = nil, reviewScore: Int? = nil, state: SessionState, sts: String? = nil, stt: String? = nil, subagent: String? = nil, summary: String? = nil, team: String? = nil, text: Bool? = nil, title: String? = nil, tts: String? = nil, usage: CallUsage? = nil, userId: String, video: SessionVideo? = nil, voice: String? = nil) {
+    init(agent: String? = nil, agentId: String, callId: String, callOutcome: SessionCallOutcome? = nil, callType: String, closedAt: Date? = nil, configId: String? = nil, contextTruncated: Bool? = nil, conversationId: String? = nil, createdAt: Date, custom: [String: RawJSON]? = nil, description: String? = nil, endFault: SessionEndFault? = nil, endReason: SessionEndReason? = nil, endStage: SessionEndStage? = nil, forkedFrom: String? = nil, id: String, incognito: Bool? = nil, instructions: String? = nil, lastResponseAt: Date? = nil, llm: String? = nil, maxDurationSeconds: Int? = nil, modality: SessionModality, mode: SessionMode? = nil, modelOverwrites: ModelOverwritesPayload? = nil, pinnedAt: Date? = nil, projectId: String? = nil, region: String? = nil, reviewNotes: String? = nil, reviewScore: Int? = nil, state: SessionState, sts: String? = nil, stt: String? = nil, subagent: String? = nil, summary: String? = nil, team: String? = nil, text: Bool? = nil, title: String? = nil, tts: String? = nil, usage: CallUsage? = nil, userId: String, video: SessionVideo? = nil, voice: String? = nil) {
         self.agent = agent
         self.agentId = agentId
         self.callId = callId
@@ -101,6 +102,7 @@ final class SessionPayload: Sendable, Decodable {
         self.instructions = instructions
         self.lastResponseAt = lastResponseAt
         self.llm = llm
+        self.maxDurationSeconds = maxDurationSeconds
         self.modality = modality
         self.mode = mode
         self.modelOverwrites = modelOverwrites
@@ -147,6 +149,7 @@ final class SessionPayload: Sendable, Decodable {
         self.instructions = try container.decodeIfPresent(String.self, forKey: .instructions)
         self.lastResponseAt = try container.decodeIfPresent(Date.self, forKey: .lastResponseAt)
         self.llm = try container.decodeIfPresent(String.self, forKey: .llm)
+        self.maxDurationSeconds = try container.decodeIfPresent(Int.self, forKey: .maxDurationSeconds)
         self.modality = try container.decode(SessionModality.self, forKey: .modality)
         self.mode = try container.decodeIfPresent(SessionMode.self, forKey: .mode)
         self.modelOverwrites = try container.decodeIfPresent(ModelOverwritesPayload.self, forKey: .modelOverwrites)

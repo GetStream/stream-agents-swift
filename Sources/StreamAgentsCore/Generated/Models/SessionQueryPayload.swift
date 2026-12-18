@@ -2,13 +2,13 @@ import Foundation
 import StreamCore
 
 final class SessionQueryPayload: Sendable, Encodable {
-    /// The next_cursor of the previous page, sent with the same filter and sort. Omitted is the first page.
+    /// The next_cursor of the previous page. The filter and sort must be the same as in the previous request. By default, the response is the first page.
     let cursor: String?
-    /// Which sessions to list. The keys of one object are ANDed. $and and $or each take 1 to 10 filters and nest up to 3 deep; a whole filter holds at most 30 field conditions. An empty filter lists every session the caller may see. Any other key, and any other operator, is refused with a 400 that names it and lists the fields that can be filtered.
+    /// The sessions to list. All keys of one object must match. $and and $or each have 1 to 10 filters and must nest 3 levels or fewer. A filter must have 30 field conditions or fewer. With an empty filter, the list has all sessions that the caller can see.
     let filter: SessionFilterPayload?
-    /// Up to 200. Omitted is 25.
+    /// The maximum number of sessions in a page. Defaults to 25.
     let limit: Int?
-    /// Omitted is last_message_at descending, or relevance for a text search. One of: last_message_at; pinned, then last_message_at, which lists the pinned sessions first; review_score, for a server-side caller; relevance, for a text search and nothing else.
+    /// The order of the sessions. Available sorts: "last_message_at", "pinned", "review_score", "relevance". "pinned" puts the pinned sessions first, then sorts by last_message_at. Only a server-side caller can use "review_score". "relevance" is only for a text search. By default, the sort is last_message_at descending, or relevance for a text search.
     let sort: [SessionSortPayload]?
 
     init(cursor: String? = nil, filter: SessionFilterPayload? = nil, limit: Int? = nil, sort: [SessionSortPayload]? = nil) {

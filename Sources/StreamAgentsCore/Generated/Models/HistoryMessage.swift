@@ -2,11 +2,11 @@ import Foundation
 import StreamCore
 
 final class HistoryMessage: Sendable, Encodable {
-    /// When it was said. The model is shown it beside a person's message, so it can tell an hour ago from just now.
+    /// The time of the message. The model gets it next to the message of a person.
     let createdAt: Date?
-    /// Who said it, when several people share the thread. The model is shown it as a label, never as who is asking now.
+    /// The name of the author, if several people share the thread. The model gets it as a label.
     let name: String?
-    /// user is what a person said, assistant what the agent answered. These are the only turns a resumed conversation hands the model; instructions say anything a system message would.
+    /// The author of the message. With user, a person wrote it. With assistant, the agent wrote it. To give a system message, set instructions.
     let role: HistoryRole
     let text: String
 

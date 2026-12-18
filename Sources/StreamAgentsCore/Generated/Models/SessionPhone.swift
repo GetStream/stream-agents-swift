@@ -1,15 +1,15 @@
 import Foundation
 import StreamCore
 
-/// The number the session acts from, which is what turns transferring on.
+/// The phone number of a session. With it, the agent can transfer the call.
 final class SessionPhone: Sendable, Encodable {
-    /// One of the customer's own numbers, written as +15551234567.
+    /// One of your own phone numbers, in E.164 format, for example +15551234567.
     let number: String
-    /// Who carries an outbound leg.
+    /// The vendor that carries the outbound call.
     let vendor: String?
-    /// The outbound leg, set for a call the agent placed. Without one the agent has no keypad to press at.
+    /// The ID of the outbound call at the vendor, for a call that the agent placed. Without it, the agent cannot press keys.
     let vendorCallId: String?
-    /// What the agent does when an answering machine picks up.
+    /// The action of the agent when an answering machine answers.
     let voicemail: SessionVoicemail?
 
     init(number: String, vendor: String? = nil, vendorCallId: String? = nil, voicemail: SessionVoicemail? = nil) {

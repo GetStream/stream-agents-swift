@@ -15,7 +15,7 @@ struct ImageSourcePayloadDetail: RawRepresentable, Encodable, Hashable, Sendable
 
 final class ImageSourcePayload: Sendable, Encodable {
     let detail: ImageSourcePayloadDetail?
-    /// Absolute HTTP(S) URL or base64 image data URI.
+    /// The image, as an absolute HTTP or HTTPS URL or a base64 data URI. The URL must not contain a user name or a password. A data URI must contain a JPEG, PNG, WebP or GIF image.
     let url: String
 
     init(detail: ImageSourcePayloadDetail? = nil, url: String) {

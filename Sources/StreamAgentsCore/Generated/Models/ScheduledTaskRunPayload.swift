@@ -27,20 +27,20 @@ struct ScheduledTaskRunPayloadTrigger: RawRepresentable, Decodable, Hashable, Se
 
 final class ScheduledTaskRunPayload: Sendable, Decodable {
     let attempts: Int
-    /// Where the follow-up landed: conversation, sms, whatsapp, imessage or phone. Empty until it lands.
+    /// The channel that delivered the occurrence: "conversation", "sms", "whatsapp", "imessage" or "phone". It is empty until the occurrence is delivered.
     let deliveredTo: String
-    /// Why it failed, as a short code, when it did: delivery_failed, timed_out, schedule_unreadable, user_on_call, channel_unreachable, no_reply, reply_failed, no_phone_number, no_agent_number, not_answered, already_called (a call was placed for the occurrence on an earlier attempt, so the user is not rung again; that call may have carried the task out, so the run does not count toward the five failures in a row), outside_window (a WhatsApp thread task whose person last wrote over 24 hours ago, with no template to send), thread_gone (a thread task's thread no longer exists or is not its user's), connection_removed (a thread task's line was removed), tier_limit_reached (the organization's tier limits refuse the call or the text: tried again for a limit of the day or of calls at once, not for a country), not_in_team (in an app that keeps each team's agents to its own users, the user who made the task is no longer in its agent's team, so the agent is not run; not tried again), or, refused for money, account_suspended, insufficient_credits, system_limit_reached, spend_limit_reached or user_limit_reached, none of which is tried again, or spend_check_unavailable (the router could not check what the organization has spent, so the run is tried again); on a missed run, task_paused (a run's time came while its task was paused). The full error is in the router's logs. Null otherwise.
+    /// The error code of a failed or missed run. It is null for other runs. The router logs the full error. Codes of a failed run: "delivery_failed", "timed_out", "schedule_unreadable", "user_on_call", "channel_unreachable", "no_reply", "reply_failed", "no_phone_number", "no_agent_number", "not_answered", "already_called", "outside_window", "thread_gone", "connection_removed", "tier_limit_reached", "not_in_team", and the money codes "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With already_called, the router called the user for this occurrence on an earlier attempt. With outside_window, the person of a WhatsApp thread last wrote more than 24 hours ago, and the router had no template to send. With thread_gone, the message thread of the task does not exist or is not the thread of the user. With connection_removed, the line of the thread was removed. With tier_limit_reached, the tier limits of the organization do not allow the call or the text. With not_in_team, the user who made the task is not in the team of the agent config. The code of a missed run is "task_paused" if the time of the run came while the task was paused.
     let error: String?
     let finishedAt: Date?
     let id: String
-    /// When the occurrence was due, RFC 3339 with the task zone's offset.
+    /// When the occurrence was due, in RFC 3339 with the offset of the timezone of the task. For a manual run, it is the time of the request.
     let scheduledFor: String
     let sessionId: String
     let startedAt: Date?
-    /// running (retries included), delivered, failed, or missed (it fell outside the grace period, its call would have rung more than 15 minutes late, or it came while the task was paused).
+    /// The state of the run. With running, the router tries to deliver the occurrence. With delivered, the router delivered it. With failed, the delivery failed. With missed, the router did not deliver the occurrence because it was too late or the task was paused.
     let state: ScheduledTaskRunPayloadState
     let taskId: String
-    /// schedule when it came due, manual when it was run by hand.
+    /// The start of the run. With schedule, an occurrence came due. With manual, a caller started the run with runScheduledTask.
     let trigger: ScheduledTaskRunPayloadTrigger
 
     init(attempts: Int, deliveredTo: String, error: String? = nil, finishedAt: Date? = nil, id: String, scheduledFor: String, sessionId: String, startedAt: Date? = nil, state: ScheduledTaskRunPayloadState, taskId: String, trigger: ScheduledTaskRunPayloadTrigger) {

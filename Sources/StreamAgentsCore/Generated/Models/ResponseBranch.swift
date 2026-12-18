@@ -13,11 +13,11 @@ struct ResponseBranchOf: RawRepresentable, Decodable, Hashable, Sendable {
 }
 
 final class ResponseBranch: Sendable, Decodable {
-    /// How many there are.
+    /// The number of alternatives.
     let count: Int
-    /// Its place, from 1, oldest first.
+    /// The position of the response among the alternatives, from 1, oldest first.
     let index: Int
-    /// reply counts the answers to one question, a regenerate's; question the questions asked at one point, an edit's.
+    /// The kind of alternatives. With reply, they are the answers to one question, from regenerates. With question, they are the questions at one point of the conversation, from edits.
     let of: ResponseBranchOf
 
     init(count: Int, index: Int, of: ResponseBranchOf) {

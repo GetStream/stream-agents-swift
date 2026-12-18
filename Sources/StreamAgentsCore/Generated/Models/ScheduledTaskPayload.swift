@@ -29,25 +29,25 @@ final class ScheduledTaskPayload: Sendable, Decodable {
     let configId: String
     let consecutiveFailures: Int
     let createdAt: Date
-    /// agent when the model made it in a conversation, api when a backend did.
+    /// The creator of the task. With agent, the model made it in a conversation. With api, a server-side caller made it.
     let createdBy: ScheduledTaskPayloadCreatedBy
     let custom: [String: RawJSON]?
-    /// Where an occurrence is delivered, in order, the first that lands.
+    /// The channels for each occurrence, in order. The router uses the first channel that delivers.
     let deliverTo: [String]
     let id: String
     let instructions: String
-    /// When a run last finished, in UTC. Null when none has.
+    /// When the last run ended, in UTC. It is null if no run ended.
     let lastRunAt: String?
-    /// The next occurrence, RFC 3339 with the offset of the task's own zone. Null when there is none.
+    /// The next occurrence, in RFC 3339 with the offset of the timezone of the task. It is null if the task has no next occurrence.
     let nextRunAt: String?
     let quietHours: ScheduledTaskQuietHours?
     let schedule: ScheduledTaskSchedule
-    /// The conversation the task follows up in. Empty until its first occurrence opens one.
+    /// The ID of the session that the task follows up in. It is empty until the first occurrence opens a session.
     let sessionId: String
-    /// active, paused, completed (a one-shot that ran, or a recurrence past its end), or failed (a one-shot whose occurrence failed, or a recurrence auto-paused after five failed occurrences in a row, a run that failed with already_called not counting; resume clears it).
+    /// The state of the task. With active, the task runs at each occurrence. With paused, no occurrence runs. With completed, the task has no occurrence left. With failed, the final occurrence of the task failed, or 5 occurrences in a row failed. A run with the error already_called does not count as a failure. A resume makes a failed task active.
     let state: ScheduledTaskPayloadState
     let title: String
-    /// Up to the next five occurrences, RFC 3339 with the task zone's offset.
+    /// The next 5 occurrences or fewer, in RFC 3339 with the offset of the timezone of the task.
     let upcoming: [String]
     let updatedAt: Date
     let userId: String
