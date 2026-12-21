@@ -12,6 +12,10 @@ import StreamAgentsVoice
 /// it once voice mode is closed. The call is followed on the chat's session too, whose socket
 /// runs this phone's tools and carries the person's answers to the ones that ask first.
 ///
+/// The camera button shows Juno what the phone is pointing at: the call's session answers its
+/// vision skill's requests to look with what the camera showed, and the preview is that view.
+/// The camera runs on the phone, beside the call, which stays audio only.
+///
 /// What Juno shows while it talks, such as a restaurant's tables, appears under the glow as the
 /// call's session streams it: the router keeps the UI out of what is spoken, and tapping it asks
 /// Juno in the conversation, as in the chat. The tools it calls for its answer show there too,
@@ -53,6 +57,10 @@ struct VoiceMode: View {
             }
             .padding(.horizontal)
 
+            if let voice, voice.isCameraEnabled {
+                CameraPreview(voice: voice)
+            }
+
             AgentPresence(current: current, isStarting: voice == nil && failure == nil)
 
             if let ui, let turn = latestTurnWithUI {
@@ -76,7 +84,9 @@ struct VoiceMode: View {
                     .id(request.id)
                     .padding(.horizontal)
             }
-            if let failure = failure ?? voice?.failure?.localizedDescription {
+            if let failure = failure ?? voice?.failure?.localizedDescription
+                ?? voice?.cameraFailure?.localizedDescription
+            {
                 Text(failure)
                     .font(.caption)
                     .foregroundStyle(.red)
@@ -201,13 +211,39 @@ private struct VoiceUI: View {
     }
 }
 
-/// Mute, and back to the chat.
+/// What the camera shows, which is what Juno sees when it looks.
+private struct CameraPreview: View {
+    let voice: VoiceSession
+
+    var body: some View {
+        VoiceCameraPreview(voice: voice)
+            .background(.secondary.opacity(0.15))
+            .clipShape(.rect(cornerRadius: 20))
+            .frame(height: 260)
+            .padding(.horizontal)
+            .accessibilityLabel("What Juno sees")
+    }
+}
+
+/// The camera, mute, and back to the chat.
 private struct CallControls: View {
     @ObservedObject var voice: VoiceSession
     let onHangUp: () -> Void
 
     var body: some View {
         HStack(spacing: 24) {
+            Button {
+                Task { await voice.setCameraEnabled(!voice.isCameraEnabled) }
+            } label: {
+                Image(systemName: voice.isCameraEnabled ? "video.fill" : "video.slash.fill")
+                    .font(.title2)
+                    .frame(width: 64, height: 64)
+            }
+            .buttonStyle(.bordered)
+            .clipShape(.circle)
+            .disabled(voice.call == nil)
+            .accessibilityLabel(voice.isCameraEnabled ? "Stop showing Juno" : "Show Juno the camera")
+
             Button {
                 Task { await voice.setMuted(!voice.isMuted) }
             } label: {

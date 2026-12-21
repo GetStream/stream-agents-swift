@@ -33,8 +33,8 @@ Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, 
     </td>
     <td align="center" width="33%">
       <img src="docs/images/voice.png" alt="Real-time VoiceView with Metal VoiceGlow visualization, live captions, and call controls" width="260" /><br />
-      <strong>Real-Time Voice</strong><br />
-      <sub>Metal-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions & tool activity</sub>
+      <strong>Real-Time Voice & Vision</strong><br />
+      <sub>Metal-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions, tool activity & camera vision</sub>
     </td>
   </tr>
 </table>
@@ -95,7 +95,7 @@ Add only the products your app needs. An app that only chats never downloads, co
 | --- | --- | --- |
 | `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
+| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
@@ -126,7 +126,7 @@ WebRTC comes with the `Voice` trait, so you don't add it yourself. Without the t
 
 Add the `Info.plist` usage descriptions for what your app uses:
 
-- Voice calls: `NSMicrophoneUsageDescription`. iOS stops the app if it is missing when a call starts.
+- Voice calls: `NSMicrophoneUsageDescription`. iOS stops the app if it is missing when a call starts. Showing the agent the camera on a call: `NSCameraUsageDescription`.
 - Dictation and the camera in the composer: `NSSpeechRecognitionUsageDescription`, `NSCameraUsageDescription`. Photos come from the system photo picker, which needs no permission.
 
 ## Quickstart
@@ -227,7 +227,7 @@ private struct MicButton: AgentSessionComponentFactory {
 }
 ```
 
-For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`.
+For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`. To let an agent with the `vision` skill see through the back camera, join with `await voice.join(camera: true)` or call `await voice.setCameraEnabled(true)` later, and show what it sees with `VoiceCameraPreview(voice: voice)`. The camera runs on the phone, beside the call: the call stays audio only, and the agent gets only the frames its vision skill asks for. A camera that could not start says why in `voice.cameraFailure`.
 
 ### 4. Run tools on the phone
 

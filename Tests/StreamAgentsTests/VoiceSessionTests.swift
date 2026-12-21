@@ -110,6 +110,37 @@ import Testing
 
     /// A device that attached to a voice session and leaves stops following its conversation,
     /// so its socket closes, and leaves the session running for whoever started it.
+    /// The camera goes on only once the call is joined: a join that failed asks for no camera,
+    /// and says why the join failed. Asking would fail here with no `NSCameraUsageDescription`,
+    /// which `cameraFailure` would say.
+    @Test func aJoinThatFailsTurnsNoCameraOn() async throws {
+        let gate = TokenGate()
+        let voice = Self.voice(gate)
+        let joining = Task { await voice.join(camera: true) }
+        try #require(try await eventually { await gate.asked == 1 })
+
+        await gate.fail()
+        await joining.value
+
+        #expect(!voice.isCameraEnabled)
+        #expect(voice.cameraFailure == nil, "\(String(describing: voice.cameraFailure))")
+        #expect(voice.session.cameraFrames == nil)
+        #expect(Self.refusedToken(voice.failure), "\(String(describing: voice.failure))")
+    }
+
+    /// Off a call there is nothing to show the agent through, so the camera stays off and nobody
+    /// is asked for it.
+    @Test func theCameraStaysOffWithNoCall() async {
+        let voice = Self.voice(TokenGate())
+
+        await voice.setCameraEnabled(true)
+
+        #expect(!voice.isCameraEnabled)
+        #expect(voice.cameraFailure == nil, "\(String(describing: voice.cameraFailure))")
+        #expect(voice.session.cameraFrames == nil)
+        #expect(voice.failure == nil)
+    }
+
     @Test func leavingASessionThisDeviceAttachedToClosesItsSocketAndLeavesItRunning() async throws {
         let server = try RouterServer()
         defer { server.listener.cancel() }
