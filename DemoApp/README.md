@@ -45,7 +45,9 @@ go run ./configure
 
 `configure` syncs the directory with the Go SDK, then patches on `visible_tools` and `skills`,
 which `agent.yaml` has no field for: the first shows a step for the phone's own tools on a reply,
-and the second adds `vision`, which looks through the phone's camera on a call. It leaves the
+and the second adds `vision`, which looks through the phone's camera on a call. It also lists
+the app's return URL (`Assistant.returnURL`) in the app policy's `allowed_return_urls`: the router
+refuses a session a phone opens with a `return_url` the policy doesn't list, with a 400. It leaves the
 agent answering in Markdown, until the app's settings choose [interactive UI](#interactive-ui).
 Run it again whenever `agent.yaml` or `instructions.md` changes.
 
