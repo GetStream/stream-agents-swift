@@ -30,7 +30,7 @@ import SwiftUI
 ///
 /// - Note: Before iOS 17 the photos picked in the photo sheet join the composer only if the person
 ///   taps Add, rather than however the sheet closes. Before iOS 16 the text field is a single
-///   line, and the photo sheet opens at full height.
+///   line, and the photo and camera sheets open at full height.
 @available(iOS 15.0, macOS 12.0, *)
 public struct MessageComposer<Factory: MessageComposerFactory>: View {
     private let viewFactory: Factory
