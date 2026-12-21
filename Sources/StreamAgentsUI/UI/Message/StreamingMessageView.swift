@@ -46,19 +46,19 @@ public struct StreamingMessageView: View {
         let spacing = layout.spacingSm
         Markdown(MarkdownContent(displayedText).loadingImages(imageLoading))
             // The basic theme is a web page's: headings up to twice the text's size, and an em or
-            // more between blocks. A reply's blocks are 12 pt apart, its headings no bigger than
-            // its text. The theme styles each heading level on its own.
+            // more between blocks. A reply's blocks are 12 pt apart, its headings 20, 17 and 15 pt
+            // beside its 17 pt text. The theme styles each heading level on its own.
             .markdownBlockStyle(\.paragraph) { configuration in
                 configuration.label
                     .fixedSize(horizontal: false, vertical: true)
                     .markdownMargin(top: 0, bottom: spacing)
             }
-            .markdownBlockStyle(\.heading1) { Self.heading($0, size: 1, spacing: spacing) }
-            .markdownBlockStyle(\.heading2) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
-            .markdownBlockStyle(\.heading3) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
-            .markdownBlockStyle(\.heading4) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
-            .markdownBlockStyle(\.heading5) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
-            .markdownBlockStyle(\.heading6) { Self.heading($0, size: Self.subheadingSize, spacing: spacing) }
+            .markdownBlockStyle(\.heading1) { Self.heading($0, level: 1, spacing: spacing) }
+            .markdownBlockStyle(\.heading2) { Self.heading($0, level: 2, spacing: spacing) }
+            .markdownBlockStyle(\.heading3) { Self.heading($0, level: 3, spacing: spacing) }
+            .markdownBlockStyle(\.heading4) { Self.heading($0, level: 4, spacing: spacing) }
+            .markdownBlockStyle(\.heading5) { Self.heading($0, level: 5, spacing: spacing) }
+            .markdownBlockStyle(\.heading6) { Self.heading($0, level: 6, spacing: spacing) }
             // The text's own bullet an em before the item, rather than a drawn disc 1.5 em before it.
             .markdownBulletedListMarker(BlockStyle { _ in
                 Text("•").relativeFrame(minWidth: .em(1), alignment: .trailing)
@@ -206,17 +206,18 @@ public struct StreamingMessageView: View {
         return Int(min(count, 10000))
     }
 
-    // The headings below the first level: 15 pt beside the text's 17 pt, growing with it.
-    private static let subheadingSize: CGFloat = 15 / 17
+    // The sizes of the heading levels from the first, beside the text's 17 pt: 20, 17 and 15 pt,
+    // growing with it. A level past the last takes the last.
+    private static let headingSizes: [CGFloat] = [20 / 17, 1, 15 / 17]
 
-    // A semibold heading, `size` times the text's size.
+    // A semibold heading of `level`, from 1.
     @MainActor
-    private static func heading(_ configuration: BlockConfiguration, size: CGFloat, spacing: CGFloat) -> some View {
+    private static func heading(_ configuration: BlockConfiguration, level: Int, spacing: CGFloat) -> some View {
         configuration.label
             .markdownMargin(top: 0, bottom: spacing)
             .markdownTextStyle {
                 FontWeight(.semibold)
-                FontSize(.em(size))
+                FontSize(.em(headingSizes[min(level, headingSizes.count) - 1]))
             }
     }
 
