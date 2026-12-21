@@ -108,8 +108,6 @@ import Testing
         #expect(voice.call == nil)
     }
 
-    /// A device that attached to a voice session and leaves stops following its conversation,
-    /// so its socket closes, and leaves the session running for whoever started it.
     /// The camera goes on only once the call is joined: a join that failed asks for no camera,
     /// and says why the join failed. Asking would fail here with no `NSCameraUsageDescription`,
     /// which `cameraFailure` would say.
@@ -141,6 +139,21 @@ import Testing
         #expect(voice.failure == nil)
     }
 
+    /// A voice session let go of with its camera on, while the chat it was handed goes on, takes
+    /// the camera with it: the chat's session stops answering the agent's requests to look.
+    @Test func aVoiceSessionLetGoOfTakesItsCameraOffTheSessionItWasHanded() async throws {
+        var voice: VoiceSession? = Self.voice(TokenGate())
+        let session = try #require(voice?.session)
+        session.cameraFrames = voice?.camera.frames
+        #expect(session.cameraFrames != nil)
+
+        voice = nil
+
+        #expect(try await eventually { session.cameraFrames == nil })
+    }
+
+    /// A device that attached to a voice session and leaves stops following its conversation,
+    /// so its socket closes, and leaves the session running for whoever started it.
     @Test func leavingASessionThisDeviceAttachedToClosesItsSocketAndLeavesItRunning() async throws {
         let server = try RouterServer()
         defer { server.listener.cancel() }

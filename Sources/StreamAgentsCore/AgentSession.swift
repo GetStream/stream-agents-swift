@@ -1018,6 +1018,9 @@ public final class AgentSession: ObservableObject {
         // video worker may own this request; an observer must not resolve it first.
         guard call.run else { return }
         if call.name == CameraFrames.toolName, let cameraFrames {
+            // Answered once, as `run` answers a tool: the router sends a call that still waits
+            // again to a socket that resumes, as when this answer waited for that socket.
+            guard answered.insert(call.id).inserted, !cancelled.contains(call.id), isFollowing else { return }
             return show(cameraFrames, for: call)
         }
         guard let tool = tools[call.name] else { return }

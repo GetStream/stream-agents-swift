@@ -187,7 +187,18 @@ public final class VoiceSession: ObservableObject {
     /// one this device attached to.
     deinit {
         joined.withLock { $0 }?.hangUp()
-        madeCamera.withLock { $0 }?.stop()
+        guard let camera = madeCamera.withLock({ $0 }) else { return }
+        camera.stop()
+        // `session` can outlive this, as a chat moved onto its call does: from now on it leaves
+        // the agent's requests to look unanswered, as with the camera off, for whatever else on
+        // the session can answer them.
+        let session = session
+        let frames = camera.frames
+        Task { @MainActor in
+            if session.cameraFrames === frames {
+                session.cameraFrames = nil
+            }
+        }
     }
 
     /// Joins the call from this device.
