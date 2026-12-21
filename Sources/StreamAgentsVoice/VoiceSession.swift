@@ -24,7 +24,9 @@ extension StreamAgents {
 /// 1. The router starts a session with voice on, which puts the agent on the session's own
 ///    call, `agent:<session id>`.
 /// 2. This device joins that call as the user `setUser` named, over Stream Video's coordinator
-///    and the call's SFU, and audio starts flowing. Audio only: there is no camera.
+///    and the call's SFU, and audio starts flowing. The call is audio only: the camera, once it
+///    is on, runs on this device, and the agent looks through it by asking `session` for what it
+///    showed.
 ///
 /// The transcript comes over the session socket rather than out of the call, so what is said
 /// is readable even before anybody is listening to it. That is `session`, which is the same
@@ -39,7 +41,14 @@ public final class VoiceSession: ObservableObject {
     /// The Stream call this device is on, once it has joined. Nil again once it is left, or once
     /// it ended without being left here, as when the agent ended it.
     @Published public private(set) var call: VoiceCall? {
-        didSet { joined.withLock { $0 = call } }
+        didSet {
+            joined.withLock { $0 = call }
+            // Whichever way the call went, the camera goes with it: nothing looks through a call
+            // this device is no longer on.
+            if call == nil, oldValue != nil {
+                cameraOff()
+            }
+        }
     }
 
     /// `call`, held where `deinit`, which is not on the main actor, can read it.
@@ -48,6 +57,32 @@ public final class VoiceSession: ObservableObject {
     /// Whether this device's microphone is off.
     @Published public private(set) var isMuted = false
 
+    /// Whether this device's camera is on, for the agent to look through.
+    @Published public private(set) var isCameraEnabled = false
+
+    /// Why the camera could not be turned on, or nil: the person did not allow it, the device has
+    /// none, as the simulator does not, or the app's Info.plist has no
+    /// `NSCameraUsageDescription`. The call goes on either way. Nil again once the camera is
+    /// next turned on or off, or the call goes.
+    @Published public private(set) var cameraFailure: AgentsError?
+
+    /// The back camera, and what it showed lately while it is on, made the first time it is
+    /// turned on, so a call that never shows it makes no capture session.
+    var camera: CallCamera {
+        if let made = madeCamera.withLock({ $0 }) {
+            return made
+        }
+        let made = CallCamera(frames: CameraFrames())
+        madeCamera.withLock { $0 = made }
+        return made
+    }
+
+    /// `camera` once it is made, held where `deinit`, which is not on the main actor, can read it.
+    private let madeCamera = AllocatedUnfairLock<CallCamera?>(nil)
+    /// Whether the camera is off, starting or on, which says what a change arriving while
+    /// another waits may do.
+    private var cameraSwitch = CameraSwitch()
+
     /// The call `join()` is joining, until it is `call` or given up on, so a leave meanwhile
     /// stops it at once.
     private var joining: VoiceCall?
@@ -55,7 +90,8 @@ public final class VoiceSession: ObservableObject {
     /// Why joining or muting failed, or why the call ended, or nil. Set rather than thrown because
     /// joining happens in a `task`, where there is nobody to throw to. A call Stream refused is
     /// `.http` with Stream's error, one its SFU refused `.reported` with the context `sfu`, and a
-    /// connection that could not be made `.transport` or `.socketClosed`.
+    /// connection that could not be made `.transport` or `.socketClosed`. The camera's are
+    /// `cameraFailure`.
     @Published public private(set) var failure: AgentsError?
 
     /// Passes the conversation's changes on as this one's.
@@ -151,6 +187,18 @@ public final class VoiceSession: ObservableObject {
     /// one this device attached to.
     deinit {
         joined.withLock { $0 }?.hangUp()
+        guard let camera = madeCamera.withLock({ $0 }) else { return }
+        camera.stop()
+        // `session` can outlive this, as a chat moved onto its call does: from now on it leaves
+        // the agent's requests to look unanswered, as with the camera off, for whatever else on
+        // the session can answer them.
+        let session = session
+        let frames = camera.frames
+        Task { @MainActor in
+            if session.cameraFrames === frames {
+                session.cameraFrames = nil
+            }
+        }
     }
 
     /// Joins the call from this device.
@@ -168,6 +216,19 @@ public final class VoiceSession: ObservableObject {
     /// so in `failure`. Leaving while it is under way wins: whatever it joined is left again. A
     /// join that failed or was cancelled leaves what it joined too, and can be tried again.
     public func join() async {
+        await joinCall()
+    }
+
+    /// Joins the call from this device, as `join()` does, and with `camera` turns the camera on
+    /// once it has joined, as `setCameraEnabled(true)` does.
+    public func join(camera: Bool) async {
+        guard await joinCall(), camera else { return }
+        await setCameraEnabled(true)
+    }
+
+    /// Joins the call, and answers whether this join is what joined it.
+    @discardableResult
+    private func joinCall() async -> Bool {
         guard let generation = phase.join() else {
             if phase.step == .leaving || phase.step == .ended {
                 // Not a silent no-op: a view that left on disappearing and joins again on
@@ -175,7 +236,7 @@ public final class VoiceSession: ObservableObject {
                 failure = AgentsError.configuration(
                     "this voice session has left its call; start or attach a voice session again")
             }
-            return
+            return false
         }
         // The call from when it starts joining. Unless it became `call`, because joining failed,
         // was cancelled or lost to a leave, it is left again rather than kept open with its
@@ -191,7 +252,7 @@ public final class VoiceSession: ObservableObject {
             let calls = try await backend.shared(
                 kind, open: { await VoiceCalls(userID: $0.user.id) }, disconnect: { await $0.leaveAll() })
             try backend.check("video", connectedAs: calls.userID, opening: "call")
-            guard phase.isCurrent(generation) else { return }
+            guard phase.isCurrent(generation) else { return false }
 
             let call = calls.call(type: session.session.callType, id: session.session.callID, backend: backend)
             joining = call
@@ -205,13 +266,15 @@ public final class VoiceSession: ObservableObject {
             }
             try await call.join()
             try Task.checkCancellation()
-            guard phase.joined(generation) else { return }
+            guard phase.joined(generation) else { return false }
             self.call = call
             failure = nil
+            return true
         } catch {
             if phase.failed(generation), let failure = AgentsError(reporting: error) {
                 self.failure = failure
             }
+            return false
         }
     }
 
@@ -222,6 +285,58 @@ public final class VoiceSession: ObservableObject {
         guard let call else { return }
         isMuted = muted
         await call.setMuted(muted)
+    }
+
+    /// Turns this device's camera on or off, while it is on the call. The agent stays on the call
+    /// either way.
+    ///
+    /// The camera is the back lens, since what an agent is shown is whatever the person is
+    /// pointing at. It runs on this device, beside the call, which stays audio only: while it is
+    /// on, the agent can look through it, as its vision skill asks `session` for what the camera
+    /// showed when a question was put, which `session` answers with those frames. Turning it off
+    /// forgets what it showed.
+    ///
+    /// The first time, the person is asked to allow the camera; the app's Info.plist needs
+    /// `NSCameraUsageDescription`. A camera the person did not allow, or a device with none, such
+    /// as the simulator, says so in `cameraFailure`, and the call goes on. An on while the camera
+    /// is starting, as a second tap sends, does nothing; an off wins over a start under way.
+    public func setCameraEnabled(_ enabled: Bool) async {
+        guard enabled else {
+            cameraOff()
+            return
+        }
+        guard call != nil, let turn = cameraSwitch.turnOn() else { return }
+        cameraFailure = nil
+        let camera = camera
+        do {
+            try await CallCamera.access()
+            // Turned off, or the call left, while the person was asked: nothing to turn on.
+            guard cameraSwitch.isCurrent(turn) else { return }
+            try await camera.start()
+            // An off that came while it started stopped it after the start, since the camera
+            // runs them in the order asked: nothing to undo here.
+            guard cameraSwitch.started(turn) else { return }
+            session.cameraFrames = camera.frames
+            isCameraEnabled = true
+        } catch {
+            guard cameraSwitch.failed(turn) else { return }
+            // Nothing started, and no other start is under way to stop with it.
+            camera.stop()
+            cameraFailure = AgentsError(reporting: error)
+        }
+    }
+
+    /// Stops the camera, and stops answering the agent with what it showed. A start under way
+    /// finds it was overtaken.
+    private func cameraOff() {
+        cameraSwitch.turnOff()
+        isCameraEnabled = false
+        cameraFailure = nil
+        guard let camera = madeCamera.withLock({ $0 }) else { return }
+        camera.stop()
+        if session.cameraFrames === camera.frames {
+            session.cameraFrames = nil
+        }
     }
 
     /// Leaves this device's RTC call, and does to `session` what how it came says: one `start`

@@ -45,7 +45,9 @@ go run ./configure
 
 `configure` syncs the directory with the Go SDK, then patches on `visible_tools` and `skills`,
 which `agent.yaml` has no field for: the first shows a step for the phone's own tools on a reply,
-and the second keeps the built-in skills, with no `vision`, since a call is audio only. It leaves the
+and the second adds `vision`, which looks through the phone's camera on a call. It also lists
+the app's return URL (`Assistant.returnURL`) in the app policy's `allowed_return_urls`: the router
+refuses a session a phone opens with a `return_url` the policy doesn't list, with a 400. It leaves the
 agent answering in Markdown, until the app's settings choose [interactive UI](#interactive-ui).
 Run it again whenever `agent.yaml` or `instructions.md` changes.
 
@@ -179,6 +181,11 @@ router takes more, under [Against a local router](#against-a-local-router).
 - **Voice mode** starts voice on the open conversation, so the agent joins its call with the
   chat so far, and everything said on the call lands back in the chat. The call is followed on
   the chat's session too, whose socket runs the tools.
+- **The camera** button in voice mode shows Juno what the phone is pointing at, with a preview
+  of it. Ask "what's this?" and the agent's `vision` skill asks for what the camera showed at
+  that moment (`get_video_frames`), which the call's session answers with the last few frames.
+  The camera runs on the phone, beside the call, which stays audio only. Try it on a phone: the
+  simulator has no camera.
 - **Tools on the phone**: `get_local_context` (date, time, timezone), `get_location` (asks
   first), `list_events` (EventKit), `add_reminder` (asks first), `send_email` (asks first,
   showing who it goes to). Calendar, reminders and location each need the phone's permission

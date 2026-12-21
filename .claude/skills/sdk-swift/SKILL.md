@@ -51,9 +51,29 @@ One package, published from this repository, with these products:
 
 Anything that imports `StreamWebRTCAudioOnly` goes in voice. What voice needs of core that an app must
 not see (`Backend.shared`, `AgentSession.backend`, `Backend.client`, `Reconnection`,
-`Recovery`, `Upgrade`, `HTTPFailure(stream:body:)`) is `package`, not `public`. There is no
-camera: a session leaves an agent's `get_video_frames` unanswered, as one with the camera off
-did. Voice imports `StreamAgentsCore` without re-exporting it, so an app on a call imports both.
+`Recovery`, `Upgrade`, `HTTPFailure(stream:body:)`) is `package`, not `public`. Voice imports
+`StreamAgentsCore` without re-exporting it, so an app on a call imports both.
+
+**The camera never goes over the call.** An agent with the `vision` skill looks by sending a
+`get_video_frames` tool call (`at_ms`, `limit`), which any watcher that does not declare its tools
+runs, and the router takes the answer's JPEG parts as video (`SawVideo`). So the camera is
+AVFoundation's, on the device beside the call (`CallCamera`, voice's: the back lens, an
+`AVCaptureVideoDataOutput`, no audio input and `automaticallyConfiguresApplicationAudioSession`
+off, so WebRTC stays the audio session's one owner), turned upright by how the device is held, and
+sampled twice a second into core's `package` `CameraFrames`, the newest eight. A session answers
+from them (`AgentSession.cameraFrames`, set while `VoiceSession.isCameraEnabled`) with the frames
+at or just before the moment asked about, or says nothing recent enough was shown, as the router's
+own video workers say it; with the camera off it leaves the call unanswered, for a video worker in
+the backend. `VoiceCameraPreview(voice:)` draws that same capture session with its preview layer,
+since a second camera of the app's would compete for the lens. The camera goes off with the call,
+whichever way it goes (`call` going nil). Whether it is off, starting or on is `CameraSwitch`, a
+value tested as `CallPhase` is: an on while a start is under way does nothing, and an off wins over
+it. The capture runs its starts and stops one after another, in the order asked, so an overtaken
+start has nothing to undo, and must not stop the camera, which would stop a start asked since.
+Its failures are `VoiceSession.cameraFailure`, never `failure`, which `VoiceState` reads as why a
+call ended.
+Up to 0.9.1 the camera was Stream Video's, published to the call and sampled through a video
+filter; 0.9.2 and 0.9.3 had none.
 
 - **No views in core.** The views are `StreamAgentsUI`, which shows core's `AgentSessionState`
   as it is: no transport, no message protocol, no mapping between message types; see
@@ -144,7 +164,11 @@ only.
 - Tool handlers are `@Sendable ... async throws`, so their bodies run off the main actor even
   though they are called from it.
 - Do not mark a type `@unchecked Sendable` to silence the compiler. Map a non-`Sendable`
-  generated value into one of ours instead.
+  generated value into one of ours instead. The one exception is `CallCamera.Capture`:
+  `AVCaptureSession` is not `Sendable`, but AVFoundation means it to be driven from a serial
+  queue of the app's, since starting and stopping it block, and checked isolation for that needs
+  iOS 17's queue executors. It is touched only on its queue, one block at a time, except by the
+  preview layer, which AVFoundation lets read it on the main thread.
 - Answering a tool call must not depend on anybody consuming a public event stream. It happens
   inside `AgentSession`.
 - A tool added while the session runs (`add(tools:)`) answers calls before the router says it
@@ -457,7 +481,7 @@ One `AgentsError`, deliberately: it has seven cohesive cases over one service, n
 ground. If it starts collecting unrelated cases, split it per domain (REST, socket, session)
 rather than letting it grow. Every `failure` the SDK publishes is one: `AgentSession.failure`,
 `VoiceSession.failure` (a join the coordinator refused as `.http`, one the SFU refused as
-`.reported` with the context `sfu`) and
+`.reported` with the context `sfu`), `VoiceSession.cameraFailure` and
 `Conversation.failure`, the router's `error` frame as `.reported(code:context:message:)`.
 `AgentsError(reporting:)` is how an error becomes one, and a cancellation becomes none. It is not
 built on StreamCore's `ClientError`, whose `APIError` is Stream Chat and Video's error body, not
@@ -802,8 +826,14 @@ forwarding; it is machine-produced.
 - `NSMicrophoneUsageDescription` is the **host app's**, and a package cannot supply it. Missing
   it terminates the app — not a recoverable permission denial. Check authorisation before
   joining, and distinguish not-determined, denied, restricted and granted.
+- `NSCameraUsageDescription` too, for the camera: `CallCamera.access` refuses with
+  `.configuration` when it is missing, before anything touches the camera, and a camera the person
+  did not allow, or a device with none, is `.transport` in `VoiceSession.cameraFailure` with the call
+  left on. The change is checked again after the person answers, since a leave can come while
+  they are asked.
 - The simulator does not test echo cancellation, Bluetooth routing, receiver versus speaker,
-  interruption by a call, or route changes. Release RTC changes only after device testing.
+  interruption by a call, or route changes, and has no camera. Release RTC and camera changes
+  only after device testing.
 
 ## Logging
 
@@ -822,7 +852,8 @@ Reject it if it:
 - runs a tool that has an `approval` before `decide` allows it;
 - builds a second Stream client for a user who already has one, or disconnects one the app
   handed over;
-- uses `[String: Any]`, or `@unchecked Sendable` to quiet a warning;
+- uses `[String: Any]`, or `@unchecked Sendable` to quiet a warning (`CallCamera.Capture`, written
+  down under [Concurrency](#concurrency), aside);
 - starts more than one receive per connection, or replays `respond`/`tool_result`;
 - treats an unknown frame as fatal, or discards its payload;
 - wraps `CancellationError`, or reports an HTTP status as a transport failure;
@@ -833,5 +864,6 @@ Reject it if it:
 - makes any target depend on `StreamWebRTCAudioOnly` other than under the `Voice` trait, or on
   `stream-video-swift` or SwiftProtobuf at all;
 - uses anything of WebRTC the audio-only build leaves out (video, data channels, frame
-  encryption, legacy stats, the factory initializers with codec factories);
+  encryption, legacy stats, the factory initializers with codec factories), or publishes the
+  camera to the call;
 - asserts that a method was called.

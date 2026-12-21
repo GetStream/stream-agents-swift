@@ -337,6 +337,101 @@ import os
   }
 
   @Test(arguments: [true, false])
+  func aCameraOnACallAnswersTheRequestToLook(recent: Bool) async throws {
+    let server = try ToolEventServer(remoteTool: "get_video_frames")
+    defer { server.listener.cancel() }
+    let url = try #require(try await server.addresses.first(where: { @Sendable _ in true }))
+    let frames = CameraFrames()
+    frames.record(Data([0xff, 0xd8, 0xff]), at: recent ? Date() : Date().addingTimeInterval(-60))
+    let session = AgentSession(
+      backend: Backend(url: url, customerID: "test"),
+      session: Session(
+        .init(
+          agentId: "test", callId: "", callType: "agent", createdAt: Date(), id: "test",
+          modality: .voice, state: .live, text: false, userId: "test")),
+      tools: [])
+    session.cameraFrames = frames
+    await session.start()
+    do {
+      let data = try #require(try await server.commands.first(where: { @Sendable _ in true }))
+      let command = try JSONDecoder().decode([String: RawJSON].self, from: data)
+      #expect(command["tool_call_id"]?.stringValue == "remote")
+      if recent {
+        let parts = try #require(command["output"]?.arrayValue)
+        #expect(parts.count == 2, "what the frame is, then the frame")
+        let text = try #require(parts.first?["text"]?.stringValue)
+        let words = try JSONDecoder().decode([String: RawJSON].self, from: Data(text.utf8))
+        #expect(words["source"]?.stringValue == "camera")
+        #expect(words["clock"]?.stringValue == "device_unix_ms")
+        #expect(words["frames"]?.arrayValue?.first?["frame_id"]?.stringValue == "camera-1")
+        #expect(words["frames"]?.arrayValue?.first?["captured_at_ms"]?.numberValue != nil)
+        #expect(parts.last?["image_url"]?["url"]?.stringValue == "data:image/jpeg;base64,/9j/")
+      } else {
+        #expect(command["output"]?.stringValue?.contains("point it at what they mean again") == true)
+      }
+      await session.detach()
+    } catch {
+      await session.detach()
+      throw error
+    }
+  }
+
+  /// The model writes the limit, so one past what an Int holds is read as none rather than
+  /// trapping, and the camera's one frame answers.
+  @Test func aLimitNoIntHoldsIsAnsweredWithTheFramesThereAre() async throws {
+    let server = try ToolEventServer(remoteTool: "get_video_frames", arguments: #"{"limit":1e300}"#)
+    defer { server.listener.cancel() }
+    let url = try #require(try await server.addresses.first(where: { @Sendable _ in true }))
+    let frames = CameraFrames()
+    frames.record(Data([0xff, 0xd8, 0xff]), at: Date())
+    let session = AgentSession(
+      backend: Backend(url: url, customerID: "test"),
+      session: Session(
+        .init(
+          agentId: "test", callId: "", callType: "agent", createdAt: Date(), id: "test",
+          modality: .voice, state: .live, text: false, userId: "test")),
+      tools: [])
+    session.cameraFrames = frames
+    await session.start()
+    do {
+      let data = try #require(try await server.commands.first(where: { @Sendable _ in true }))
+      let command = try JSONDecoder().decode([String: RawJSON].self, from: data)
+      let parts = try #require(command["output"]?.arrayValue)
+      #expect(parts.count == 2, "what the frame is, then the frame")
+      await session.detach()
+    } catch {
+      await session.detach()
+      throw error
+    }
+  }
+
+  /// The router sends a call that still waits again to a socket that resumes, and the camera
+  /// answers it once, as a tool runs once.
+  @Test func aRequestToLookSentAgainIsAnsweredOnce() async throws {
+    let server = try ScriptedServer()
+    defer { server.listener.cancel() }
+    let url = try #require(try await server.addresses.first(where: { @Sendable _ in true }))
+    let frames = CameraFrames()
+    frames.record(Data([0xff, 0xd8, 0xff]), at: Date())
+    let session = AgentSession(backend: Backend(url: url, customerID: "test"), session: Self.session, tools: [])
+    session.cameraFrames = frames
+    await session.start()
+    defer { Task { await session.close() } }
+    var commands = server.commands.makeAsyncIterator()
+    let look = #"{"type":"tool_call","id":"v1","name":"get_video_frames","arguments":"{}","request_id":"m1","turn_id":"t1"}"#
+
+    try await server.send(look)
+    let answer = try Self.decoded(try await commands.next())
+    #expect(answer["type"] == .string("tool_result"))
+    #expect(answer["tool_call_id"] == .string("v1"))
+    try await server.send(look)
+    try await Self.readPast(session, on: server)
+    try await session.say("still there?")
+
+    #expect(try await Self.decoded(commands.next()) == Self.stillThere)
+  }
+
+  @Test(arguments: [true, false])
   func aToolThatAsksFirstWaitsForThePerson(allowed: Bool) async throws {
     let server = try ApprovalServer()
     defer { server.listener.cancel() }

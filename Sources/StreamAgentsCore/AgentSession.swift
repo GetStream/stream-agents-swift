@@ -89,6 +89,9 @@ public final class AgentSession: ObservableObject {
     /// What `on(_:perform:)` registered, locked rather than main-actor isolated so a
     /// cancellable released anywhere takes its handler away at once.
     private let handlers = AllocatedUnfairLock<[UUID: (kind: AgentEvent.Kind, handle: @MainActor (AgentEvent) -> Void)]>([:])
+    /// The frames this device's camera showed lately, while it is on a call with it on, which
+    /// answer the router's `get_video_frames`.
+    package var cameraFrames: CameraFrames?
     /// Where the conversation had got to, as the router numbers the frames of a socket that can
     /// be resumed: what one that dropped carries on from.
     private var cursor = ""
@@ -1014,6 +1017,12 @@ public final class AgentSession: ObservableObject {
         // Session events are broadcast to observers as well as tool owners. A Python
         // video worker may own this request; an observer must not resolve it first.
         guard call.run else { return }
+        if call.name == CameraFrames.toolName, let cameraFrames {
+            // Answered once, as `run` answers a tool: the router sends a call that still waits
+            // again to a socket that resumes, as when this answer waited for that socket.
+            guard answered.insert(call.id).inserted, !cancelled.contains(call.id), isFollowing else { return }
+            return show(cameraFrames, for: call)
+        }
         guard let tool = tools[call.name] else { return }
         // Allowed from the conversation before its arguments were known: this is the call that
         // answer was waiting for.
@@ -1029,6 +1038,33 @@ public final class AgentSession: ObservableObject {
         } else {
             run(call, with: tool)
         }
+    }
+
+    /// Answers the router's request for frames with the ones the camera showed at the moment it
+    /// names: what the frames are, then the frames, oldest first. Nothing recent enough is said
+    /// as the answer rather than as a failure, as the router's own video workers say it, so the
+    /// agent can ask the person to show it again.
+    private func show(_ frames: CameraFrames, for call: AgentEvent.ToolCall) {
+        let arguments = call.argumentValues
+        let at = Date(timeIntervalSince1970: (arguments["at_ms"]?.numberValue ?? Date().timeIntervalSince1970 * 1000) / 1000)
+        // Written by a model, so a number past what an Int holds is read as none, not converted.
+        let limit = arguments["limit"]?.numberValue.flatMap { Int(exactly: $0.rounded(.towardZero)) } ?? 1
+        let answer: Command
+        do {
+            let selected = try frames.select(at: at, limit: limit)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            let words = (try? encoder.encode(CameraFrames.Shown(selected))).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            answer = .toolResult(
+                id: call.id, output: words, error: nil,
+                images: selected.map { ImageSource(url: "data:image/jpeg;base64," + $0.jpeg.base64EncodedString()) },
+                requestID: call.requestID, turnID: call.turnID)
+        } catch {
+            answer = .toolResult(
+                id: call.id, output: error.localizedDescription, error: nil, requestID: call.requestID,
+                turnID: call.turnID)
+        }
+        Task { [weak self] in await self?.deliver(answer) }
     }
 
     /// Runs a tool and sends back what it returned.
