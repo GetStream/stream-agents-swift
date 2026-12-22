@@ -137,9 +137,7 @@ extension AIAppearance {
 
         // MARK: - Sidebar
 
-        public lazy var sidebarBackground: UIColor = colors.backgroundCoreApp
-        /// The dimming over the content while the sidebar is open.
-        public lazy var sidebarScrim: UIColor = colors.backgroundCoreOverlayDark
+        public lazy var sidebarBackground: UIColor = colors.backgroundCoreElevation1
 
         // MARK: - Voice
 

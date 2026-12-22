@@ -89,7 +89,7 @@ enum L10n {
 
     enum Sidebar {
         static var close: String {
-            localized("sidebar.button.close", comment: "Accessibility label of the dimmed content next to the open sidebar, which closes it.")
+            localized("sidebar.button.close", comment: "Accessibility label of the content next to the open sidebar, which closes it.")
         }
     }
 

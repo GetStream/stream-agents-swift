@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import StreamAgentsCore
 
-/// This person's conversations with the assistant, most recently active first.
+/// This person's conversations with the assistant, the pinned ones and then most recently
+/// active first.
 ///
 /// The router keeps them: a session belongs to whoever opened it, so this lists this phone's
 /// user's and nobody else's. It titles each one itself once there is something to go on, and
@@ -11,7 +12,8 @@ import StreamAgentsCore
 @MainActor
 @Observable
 final class Conversations {
-    /// The conversations found, newest first.
+    /// The conversations found: the pinned ones and then newest first, or a search's best match
+    /// first.
     private(set) var items: [Session] = []
 
     /// What the list is narrowed to, or empty for all of them.
@@ -31,7 +33,7 @@ final class Conversations {
         do {
             let page =
                 searchText.isEmpty
-                ? try await Assistant.sessions.query(limit: 50)
+                ? try await Assistant.sessions.query(sort: [.pinned, .lastMessageAt()], limit: 50)
                 : try await Assistant.sessions.search(searchText, limit: 50)
             guard read == reads else { return }
             // Only the ones kept in Stream Chat can be opened again as a chat: a session with
