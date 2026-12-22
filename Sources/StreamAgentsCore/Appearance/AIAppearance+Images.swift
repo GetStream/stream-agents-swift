@@ -29,6 +29,8 @@ extension AIAppearance {
         public var attachmentPickerPhotos = Image(systemName: "photo")
         public var attachmentPickerFiles = Image(systemName: "folder")
         public var attachmentFailed = Image(systemName: "exclamationmark.triangle")
+        /// Drawn on the button that closes the camera sheet without taking a photo.
+        public var cameraSheetClose = Image(systemName: "xmark")
 
         // MARK: - Message
 

@@ -24,7 +24,8 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     @Environment(\.attachmentMenuHost) private var floatingMenuHost
     // Kept rather than observed, as `floatingComposer(content:)` keeps its own.
     @State private var ownMenuHost = AttachmentMenuHost()
-    // The height of the window the composer is in, which the photo sheet opens at half of.
+    // The height of the window the composer is in, which the photo and camera sheets open at half
+    // of.
     @State private var windowHeight: CGFloat?
 
     var body: some View {
@@ -62,11 +63,16 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
                 picker
             }
         }
-        .fullScreenCover(isPresented: $composerState.cameraShown) {
-            CameraPicker(isPresented: $composerState.cameraShown) { result in
-                withAnimation {
-                    composerState.appendAttachment(result)
-                }
+        // At half the screen, as the photo sheet, and dragged up to the whole screen if needed.
+        // The design draws no grabber: the camera's picture covers it.
+        .sheet(isPresented: $composerState.cameraShown) {
+            let camera = CameraSheet(composerState: composerState)
+            if #available(iOS 16, *) {
+                camera
+                    .presentationDetents([halfSheet, .large])
+                    .presentationDragIndicator(.hidden)
+            } else {
+                camera
             }
         }
         .fileImporter(isPresented: $composerState.filesShown, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
@@ -100,11 +106,11 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
     // Far enough past the composer that a tap anywhere else on the screen closes its own menu.
     private var ownMenuTapOutset: CGFloat { 4000 }
 
-    // The photo sheet opens at half the screen. From iOS 26 that's half the window rather than the
-    // medium detent: once the system photo picker shows the photos, it takes 10 points off the
-    // height the medium detent is worked out from, and a sheet there drops 5 points (on a later
-    // opening, while it still rises). Half the window is about where the medium detent starts,
-    // and the picker doesn't change it.
+    // The photo and camera sheets open at half the screen. From iOS 26 that's half the window
+    // rather than the medium detent: once the system photo picker shows the photos, it takes 10
+    // points off the height the medium detent is worked out from, and a sheet there drops 5 points
+    // (on a later opening, while it still rises). Half the window is about where the medium
+    // detent starts, and the picker doesn't change it.
     @available(iOS 16, macOS 13, *)
     private var halfSheet: PresentationDetent {
         if #available(iOS 26, *), let windowHeight {
