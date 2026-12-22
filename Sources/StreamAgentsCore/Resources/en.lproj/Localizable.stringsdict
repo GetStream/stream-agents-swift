@@ -2,6 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>attachment.image_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@images@</string>
+		<key>images</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld image</string>
+			<key>other</key>
+			<string>%ld images</string>
+		</dict>
+	</dict>
 	<key>composer.photo_sheet.add</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

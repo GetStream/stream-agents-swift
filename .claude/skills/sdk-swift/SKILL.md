@@ -164,11 +164,13 @@ only.
 - Tool handlers are `@Sendable ... async throws`, so their bodies run off the main actor even
   though they are called from it.
 - Do not mark a type `@unchecked Sendable` to silence the compiler. Map a non-`Sendable`
-  generated value into one of ours instead. The one exception is `CallCamera.Capture`:
-  `AVCaptureSession` is not `Sendable`, but AVFoundation means it to be driven from a serial
-  queue of the app's, since starting and stopping it block, and checked isolation for that needs
-  iOS 17's queue executors. It is touched only on its queue, one block at a time, except by the
-  preview layer, which AVFoundation lets read it on the main thread.
+  generated value into one of ours instead. The two exceptions are the cameras' captures, voice's
+  `CallCamera.Capture` and the composer's `ComposerCamera.Capture` (the camera sheet's, in the UI,
+  which cannot import voice): `AVCaptureSession` is not `Sendable`, but AVFoundation means it to
+  be driven from a serial queue of the app's, since starting and stopping it block, and checked
+  isolation for that needs iOS 17's queue executors. Each is touched only on its queue, one block
+  at a time, except by the preview layer, which AVFoundation lets read the session on the main
+  thread.
 - Answering a tool call must not depend on anybody consuming a public event stream. It happens
   inside `AgentSession`.
 - A tool added while the session runs (`add(tools:)`) answers calls before the router says it
@@ -852,8 +854,8 @@ Reject it if it:
 - runs a tool that has an `approval` before `decide` allows it;
 - builds a second Stream client for a user who already has one, or disconnects one the app
   handed over;
-- uses `[String: Any]`, or `@unchecked Sendable` to quiet a warning (`CallCamera.Capture`, written
-  down under [Concurrency](#concurrency), aside);
+- uses `[String: Any]`, or `@unchecked Sendable` to quiet a warning (`CallCamera.Capture` and
+  `ComposerCamera.Capture`, written down under [Concurrency](#concurrency), aside);
 - starts more than one receive per connection, or replays `respond`/`tool_result`;
 - treats an unknown frame as fatal, or discards its payload;
 - wraps `CancellationError`, or reports an HTTP status as a transport failure;

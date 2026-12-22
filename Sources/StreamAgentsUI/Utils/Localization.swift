@@ -46,6 +46,18 @@ enum L10n {
             )
         }
 
+        static var takePhoto: String {
+            localized("composer.camera.take_photo", comment: "Accessibility label of the camera sheet's shutter, which takes a photo for the next message.")
+        }
+
+        static var closeCamera: String {
+            localized("composer.camera.close", comment: "Accessibility label of the button that closes the camera sheet without taking a photo.")
+        }
+
+        static var cameraNotAllowed: String {
+            localized("composer.camera.not_allowed", comment: "Shown in the camera sheet in place of the camera when the person didn't allow the app to use it.")
+        }
+
         static var addAttachments: String {
             localized("composer.button.add_attachments", comment: "Accessibility label of the button that opens the attachment menu.")
         }
@@ -109,6 +121,13 @@ enum L10n {
 
         static var file: String {
             localized("attachment.file", comment: "The name of a file attachment without one of its own.")
+        }
+
+        static func imageCount(_ count: Int) -> String {
+            String.localizedStringWithFormat(
+                localized("attachment.image_count", comment: "How many images a message has, under the stack that shows them."),
+                count
+            )
         }
 
         static func details(_ type: String, _ size: String) -> String {
