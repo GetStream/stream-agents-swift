@@ -7,7 +7,9 @@ import SwiftUI
 import UIKit
 
 /// A message the person sent: its attachments, then its text in a bubble, at the trailing edge.
-/// Pressing the bubble offers to copy the text.
+/// Two or more images show as one stack of cards rather than each through the factory's
+/// ``AgentSessionComponentFactory/makeAttachment(options:)``. Pressing the bubble offers to copy
+/// the text.
 @available(iOS 15.0, macOS 12.0, *)
 public struct UserMessageItem<Factory: AgentSessionComponentFactory>: View {
     var factory: Factory
@@ -34,11 +36,18 @@ public struct UserMessageItem<Factory: AgentSessionComponentFactory>: View {
     }
 
     public var body: some View {
+        // Two or more images show as one stack, where the first of them was.
+        let images = attachments.indices.filter { attachments[$0].kind == .image && attachments[$0].url != nil }
+        let stacksImages = images.count > 1
         VStack(alignment: .trailing, spacing: layout.spacingXs) {
             ForEach(attachments.indices, id: \.self) { index in
-                factory.makeAttachment(
-                    options: AttachmentOptions(attachment: attachments[index], role: .user)
-                )
+                if !stacksImages || !images.contains(index) {
+                    factory.makeAttachment(
+                        options: AttachmentOptions(attachment: attachments[index], role: .user)
+                    )
+                } else if index == images.first {
+                    ImageStack(images: images.map { attachments[$0] })
+                }
             }
             if !text.isEmpty {
                 Text(text)

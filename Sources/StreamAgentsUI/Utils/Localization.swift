@@ -96,6 +96,13 @@ enum L10n {
             localized("attachment.file", comment: "The name of a file attachment without one of its own.")
         }
 
+        static func imageCount(_ count: Int) -> String {
+            String.localizedStringWithFormat(
+                localized("attachment.image_count", comment: "How many images a message has, under the stack that shows them."),
+                count
+            )
+        }
+
         static func details(_ type: String, _ size: String) -> String {
             String(
                 format: localized("attachment.details", comment: "A file's type and size. The arguments are its type, such as PDF, and its size, such as 2.4 MB."),
