@@ -37,7 +37,7 @@ public struct SpeechToTextButton: View {
         VStack(spacing: layout.spacingXl) {
             Button {
                 if speech.isRecording {
-                    speech.stop()
+                    speech.finish()
                 } else {
                     speech.start()
                 }
@@ -50,6 +50,8 @@ public struct SpeechToTextButton: View {
                     .background(Circle().fill(speech.isRecording ? Color(tokenColors.buttonSecondaryBackground) : .clear))
                     .contentShape(Circle())
             }
+            // Until the last dictation is transcribed, no other starts.
+            .disabled(speech.isTranscribing)
             .accessibilityLabel(speech.isRecording ? L10n.Composer.stopDictation : L10n.Composer.startDictation)
         }
         .onAppear {
