@@ -8,8 +8,8 @@ import SwiftUI
 /// A menu that slides in from the leading edge, over the content, such as a list of
 /// conversations next to the chat.
 ///
-/// Drag from the leading edge, or set `isOpen`, to open it. Drag it back, or tap the dimmed
-/// content, to close it.
+/// Drag from the leading edge, or set `isOpen`, to open it. Drag it back, or tap the content
+/// still showing, to close it.
 ///
 /// ```swift
 /// SidebarView(isOpen: $isMenuOpen, excludedBottomHeight: 80) {
@@ -31,7 +31,7 @@ public struct SidebarView<Menu: View, Content: View>: View {
     @State private var isDragActive = false
 
     @Injected(\.aiAppearance.colors) private var colors
-    @Injected(\.aiAppearance.tokens.layout) private var layout
+    @Injected(\.aiAppearance.tokens.colors) private var tokens
     
     private let sidebarAnimation = Animation.spring(response: 0.28, dampingFraction: 0.85)
     
@@ -68,7 +68,6 @@ public struct SidebarView<Menu: View, Content: View>: View {
             let availableHeight = max(0, geometry.size.height - excludedBottomHeight)
             let contentGesture = splitDragGesture(splitWidth: splitWidth, availableHeight: availableHeight)
             let overlayGesture = splitDragGesture(splitWidth: splitWidth, availableHeight: nil)
-            let openProgress = min(max(1 - abs(totalOffset) / max(splitWidth, .leastNormalMagnitude), 0), 1)
             let overlayOrigin = max(splitWidth + totalOffset, 0)
             let overlayWidth = max(geometry.size.width - overlayOrigin, 0)
             
@@ -77,7 +76,11 @@ public struct SidebarView<Menu: View, Content: View>: View {
                     menu()
                         .frame(width: splitWidth, height: geometry.size.height)
                         .background(Color(colors.sidebarBackground))
-                        .elevation(light: layout.lightElevation3, dark: layout.darkElevation3, axis: .horizontal)
+                        .overlay(alignment: .trailing) {
+                            Color(tokens.borderCoreDefault)
+                                .frame(width: 1)
+                                .ignoresSafeArea()
+                        }
                         .simultaneousGesture(contentGesture, including: .gesture)
                         // VoiceOver reads only the side that shows.
                         .accessibilityHidden(!isOpen)
@@ -94,8 +97,10 @@ public struct SidebarView<Menu: View, Content: View>: View {
                 }
                 .offset(x: totalOffset)
                 
-                if openProgress > 0 {
-                    Color(colors.sidebarScrim).opacity(openProgress)
+                if totalOffset > -splitWidth {
+                    // Takes the touches of the content still showing, which close the menu.
+                    Color.clear
+                        .contentShape(Rectangle())
                         .frame(width: overlayWidth)
                         .offset(x: overlayOrigin)
                         .ignoresSafeArea()
