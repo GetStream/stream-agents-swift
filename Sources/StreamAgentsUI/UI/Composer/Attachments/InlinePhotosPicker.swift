@@ -7,11 +7,13 @@ import StreamCore
 import SwiftUI
 
 /// The system photo picker, filling the photo sheet from iOS 17. The sheet opens at half the
-/// screen, where the picker shows the library's photos, and the person drags it up for the whole
-/// picker, with its albums, search and check, which closes it. The photos tapped are numbered in
-/// the order they were picked, and join the composer as the sheet closes: the sheet covers the
-/// composer meanwhile, and what the composer floats over stays still while the person picks. The
-/// picker hands over only the photos the person picks, so it asks no permission.
+/// screen, where the picker shows the library's photos under the sheet's own buttons: one that
+/// closes it, and All Photos, or once photos are picked, Add. All Photos, or dragging the sheet
+/// up, shows the whole picker, with its albums, search and check, which closes it. The photos
+/// tapped are numbered in the order they were picked, and join the composer as the sheet closes,
+/// however it closes: the sheet covers the composer meanwhile, and what the composer floats over
+/// stays still while the person picks. The picker hands over only the photos the person picks,
+/// so it asks no permission.
 @available(iOS 17.0, macOS 14.0, *)
 struct InlinePhotosPicker: View {
     @ObservedObject var composerState: MessageComposerState
@@ -21,6 +23,8 @@ struct InlinePhotosPicker: View {
     @State private var selection: [PhotosPickerItem]
     @StateObject private var draft: PickedPhotosDraft
     @State private var photosFailed = false
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(composerState: MessageComposerState) {
         self.composerState = composerState
@@ -40,6 +44,15 @@ struct InlinePhotosPicker: View {
             EmptyView()
         }
         .photosPickerStyle(.inline)
+        .overlay(alignment: .bottom) {
+            if isHalfHeight {
+                PhotoSheetButtons(
+                    pickedCount: selection.count,
+                    onClose: { composerState.sheetShown = false },
+                    onShowAllPhotos: { composerState.photoSheetExpanded = true }
+                )
+            }
+        }
         .background(
             SheetClosing {
                 Task { await draft.commit() }
@@ -61,6 +74,13 @@ struct InlinePhotosPicker: View {
         .alert(L10n.Composer.photosFailedTitle, isPresented: $photosFailed) {} message: {
             Text(L10n.Composer.photosFailedMessage)
         }
+    }
+
+    // Whether the sheet stands at half height, where it shows its own buttons. At full height
+    // the picker shows its own, as it does in landscape on an iPhone, where the sheet fills the
+    // screen, and at any height on an iPad.
+    private var isHalfHeight: Bool {
+        !composerState.photoSheetExpanded && verticalSizeClass != .compact && horizontalSizeClass != .regular
     }
 }
 
@@ -174,8 +194,8 @@ struct PickedPhotosChange: Equatable {
 }
 
 /// Says when the sheet it's in starts to close for good, so the photos join the composer as the
-/// sheet goes rather than after: at once for a tap above it or the picker's check, and for a swipe
-/// down once the person lets go without taking it back.
+/// sheet goes rather than after: at once for a tap above it, its buttons or the picker's check,
+/// and for a swipe down once the person lets go without taking it back.
 @available(iOS 17.0, macOS 14.0, *)
 private struct SheetClosing: UIViewControllerRepresentable {
     let onClose: @MainActor () -> Void

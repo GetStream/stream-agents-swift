@@ -5,6 +5,8 @@
 "composer.attachment_menu.camera" = "Camera";
 "composer.attachment_menu.photos" = "Photos";
 "composer.attachment_menu.files" = "Files";
+"composer.photo_sheet.close" = "Close";
+"composer.photo_sheet.all_photos" = "All Photos";
 "composer.button.send" = "Send";
 "composer.button.stop_generating" = "Stop generating";
 "composer.button.start_dictation" = "Dictate";
