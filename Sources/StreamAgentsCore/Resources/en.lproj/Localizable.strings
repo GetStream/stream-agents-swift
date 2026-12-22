@@ -5,6 +5,8 @@
 "composer.attachment_menu.camera" = "Camera";
 "composer.attachment_menu.photos" = "Photos";
 "composer.attachment_menu.files" = "Files";
+"composer.photo_sheet.close" = "Close";
+"composer.photo_sheet.all_photos" = "All Photos";
 "composer.camera.take_photo" = "Take photo";
 "composer.camera.close" = "Close camera";
 "composer.camera.not_allowed" = "Camera access is off. Allow it in Settings to take a photo.";

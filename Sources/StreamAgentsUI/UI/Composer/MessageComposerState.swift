@@ -15,6 +15,9 @@ public class MessageComposerState: ObservableObject {
     @Published public var attachmentMenuShown = false
     /// Whether the photo sheet is shown, as the attachment menu's Photos shows it.
     @Published public var sheetShown = false
+    // Whether the photo sheet is at full height, where the system photo picker shows buttons of
+    // its own, rather than at half, where the sheet shows its own.
+    @Published var photoSheetExpanded = false
     // Whether the camera or the file picker is shown, as the attachment menu shows them.
     @Published var cameraShown = false
     @Published var filesShown = false

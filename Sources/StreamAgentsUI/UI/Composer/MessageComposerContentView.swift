@@ -55,10 +55,13 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
             }
         }
         .background(WindowHeightReader { windowHeight = $0 })
-        .sheet(isPresented: $composerState.sheetShown) {
+        .sheet(isPresented: $composerState.sheetShown, onDismiss: {
+            // It opens at half height again.
+            composerState.photoSheetExpanded = false
+        }) {
             let picker = viewFactory.makeComposerPickerView(options: .init(composerState: composerState))
             if #available(iOS 16, *) {
-                picker.presentationDetents([halfSheet, .large])
+                picker.presentationDetents([halfSheet, .large], selection: photoSheetDetent)
             } else {
                 picker
             }
@@ -117,6 +120,15 @@ struct MessageComposerContentView<Factory: MessageComposerFactory>: View {
             return .height(windowHeight / 2)
         }
         return .medium
+    }
+
+    // Where the photo sheet stands, which its buttons follow, and which its All Photos sets.
+    @available(iOS 16, macOS 13, *)
+    private var photoSheetDetent: Binding<PresentationDetent> {
+        Binding(
+            get: { composerState.photoSheetExpanded ? .large : halfSheet },
+            set: { composerState.photoSheetExpanded = $0 == .large }
+        )
     }
 
     // The agent reads photos, so the file picker offers images. Each is copied into a temporary

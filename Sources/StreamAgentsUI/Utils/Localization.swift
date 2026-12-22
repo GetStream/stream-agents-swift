@@ -31,6 +31,21 @@ enum L10n {
             localized("composer.attachment_menu.files", comment: "Item of the attachment menu that picks files.")
         }
 
+        static var closePhotoSheet: String {
+            localized("composer.photo_sheet.close", comment: "Accessibility label of the button that closes the photo sheet.")
+        }
+
+        static var allPhotos: String {
+            localized("composer.photo_sheet.all_photos", comment: "Button of the photo sheet that opens the whole photo picker, with its albums and search.")
+        }
+
+        static func addPhotos(_ count: Int) -> String {
+            String.localizedStringWithFormat(
+                localized("composer.photo_sheet.add", comment: "Button of the photo sheet that closes it and adds the photos picked. The argument is how many are picked."),
+                count
+            )
+        }
+
         static var takePhoto: String {
             localized("composer.camera.take_photo", comment: "Accessibility label of the camera sheet's shutter, which takes a photo for the next message.")
         }
