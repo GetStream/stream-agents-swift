@@ -86,8 +86,8 @@ public final class SpeechHandler: NSObject, ObservableObject {
     }
 
     /// Turns the microphone off and transcribes the rest of what was said, as the composer's stop
-    /// button does. The composer shows that it's transcribing until the last words are in the
-    /// text. Before it records, this is ``stop()``.
+    /// button does. The composer and ``SpeechToTextButton`` show that it's transcribing until the
+    /// last words are in the text. Before it records, this is ``stop()``.
     public func finish() {
         guard phase.transcribe() else {
             if phase == .starting {

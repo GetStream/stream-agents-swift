@@ -38,21 +38,20 @@ public struct SpeechToTextButton: View {
             Button {
                 if speech.isRecording {
                     speech.finish()
+                } else if speech.isTranscribing {
+                    speech.stop()
                 } else {
                     speech.start()
                 }
             } label: {
-                (speech.isRecording ? images.composerStopDictation : images.composerStartDictation)
-                    .font(fonts.composerIcon)
-                    .foregroundStyle(Color(colors.composerIcon))
+                icon
                     .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
                     .padding(layout.buttonPaddingYSm)
-                    .background(Circle().fill(speech.isRecording ? Color(tokenColors.buttonSecondaryBackground) : .clear))
+                    .background(Circle().fill(isDictating ? Color(tokenColors.buttonSecondaryBackground) : .clear))
                     .contentShape(Circle())
             }
-            // Until the last dictation is transcribed, no other starts.
-            .disabled(speech.isTranscribing)
-            .accessibilityLabel(speech.isRecording ? L10n.Composer.stopDictation : L10n.Composer.startDictation)
+            .accessibilityLabel(isDictating ? L10n.Composer.stopDictation : L10n.Composer.startDictation)
+            .accessibilityValue(speech.isTranscribing ? L10n.Composer.transcribing : "")
         }
         .onAppear {
             speech.silenceTimeout = silenceTimeout
@@ -60,6 +59,21 @@ public struct SpeechToTextButton: View {
         }
         .onReceive(Self.transcripts(speech.$transcript)) { newValue in
             onTranscriptChange(newValue)
+        }
+    }
+
+    // Until the last words are in, a tap ends the dictation rather than starting another.
+    private var isDictating: Bool {
+        speech.isRecording || speech.isTranscribing
+    }
+
+    @ViewBuilder private var icon: some View {
+        if speech.isTranscribing {
+            TranscribingSpinner()
+        } else {
+            (speech.isRecording ? images.composerStopDictation : images.composerStartDictation)
+                .font(fonts.composerIcon)
+                .foregroundStyle(Color(colors.composerIcon))
         }
     }
 

@@ -27,9 +27,9 @@ struct TranscribingStatus: View {
     }
 }
 
-// A ring with an arc that goes around it.
+// A ring with an arc that goes around it, also the dictation button's icon while it transcribes.
 @available(iOS 15.0, macOS 12.0, *)
-private struct TranscribingSpinner: View {
+struct TranscribingSpinner: View {
     private static let lineWidth: CGFloat = 2
     // The ring's outer edge is this far inside the icon's box.
     private static let inset: CGFloat = 1.5
@@ -41,7 +41,7 @@ private struct TranscribingSpinner: View {
     var body: some View {
         // Turned by the clock rather than by a repeating animation, which would also animate the
         // field's layout as the row comes in.
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
             let seconds = context.date.timeIntervalSinceReferenceDate
             let turn = seconds.truncatingRemainder(dividingBy: Self.secondsPerTurn) / Self.secondsPerTurn
             ZStack {
