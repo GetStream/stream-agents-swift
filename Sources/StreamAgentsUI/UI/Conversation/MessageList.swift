@@ -154,14 +154,24 @@ public struct MessageList<
                 let isLatest = turn.id == turns.last?.id
                 VStack(alignment: .leading, spacing: layout.spacingMd) {
                     ForEach(turn.entries) { entry in
-                        MessageListEntryView(
-                            entry: entry,
-                            factory: componentFactory,
-                            host: ui,
-                            state: state,
-                            actions: actions
-                        )
-                        .equatable()
+                        if Factory.MessageEntryView.self == DefaultMessageEntryView.self {
+                            EquatableMessageListEntryView(
+                                entry: entry,
+                                factory: componentFactory,
+                                host: ui,
+                                state: state,
+                                actions: actions
+                            )
+                            .equatable()
+                        } else {
+                            MessageListEntryView(
+                                entry: entry,
+                                factory: componentFactory,
+                                host: ui,
+                                state: state,
+                                actions: actions
+                            )
+                        }
                     }
                     if isLatest && isThinking {
                         componentFactory.makeThinkingView(

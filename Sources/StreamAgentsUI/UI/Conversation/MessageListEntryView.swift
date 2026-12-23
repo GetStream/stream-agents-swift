@@ -6,11 +6,8 @@ import SwiftUI
 
 // A row of a MessageList, made by its component factory, whose reply shows the UI the agent
 // generated for it in place of its text, from the renderers of its host.
-//
-// Rows are equal when what they show is, so a finished message is not laid out again each
-// time a reply streams a little more.
 @available(iOS 15.0, macOS 12.0, *)
-struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AIUIRendererList>: View, Equatable {
+struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AIUIRendererList>: View {
     let entry: MessageListEntry
     let factory: Factory
     let host: AIUIHost<Renderers>?
@@ -18,23 +15,6 @@ struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AI
     // person can do with the message.
     let state: AgentSessionState
     let actions: MessageListActions
-    // Compared rather than the row, whose message, factory and host belong to the main actor.
-    nonisolated let shown: MessageListEntrySnapshot
-
-    init(
-        entry: MessageListEntry,
-        factory: Factory,
-        host: AIUIHost<Renderers>?,
-        state: AgentSessionState,
-        actions: MessageListActions
-    ) {
-        self.entry = entry
-        self.factory = factory
-        self.host = host
-        self.state = state
-        self.actions = actions
-        shown = MessageListEntrySnapshot(entry: entry, state: state, actions: actions, host: host)
-    }
 
     var body: some View {
         let entryText = entry.message?.text ?? entry.pending?.text ?? ""
@@ -80,6 +60,37 @@ struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AI
             return nil
         }
         return host.content(for: document, messageID: message.id)
+    }
+}
+
+// Wraps default rows in Equatable diffing so a finished message is not laid out again each time
+// a reply streams a little more. Factories overriding `makeMessageEntry(options:)` bypass this
+// wrapper so rows reading `options.state` re-render when state changes.
+@available(iOS 15.0, macOS 12.0, *)
+struct EquatableMessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AIUIRendererList>: View, Equatable {
+    let content: MessageListEntryView<Factory, Renderers>
+    // Compared rather than the row, whose message, factory and host belong to the main actor.
+    nonisolated let shown: MessageListEntrySnapshot
+
+    init(
+        entry: MessageListEntry,
+        factory: Factory,
+        host: AIUIHost<Renderers>?,
+        state: AgentSessionState,
+        actions: MessageListActions
+    ) {
+        content = MessageListEntryView(
+            entry: entry,
+            factory: factory,
+            host: host,
+            state: state,
+            actions: actions
+        )
+        shown = MessageListEntrySnapshot(entry: entry, state: state, actions: actions, host: host)
+    }
+
+    var body: some View {
+        content
     }
 
     // SwiftUI compares rows of the same message, so what they show is all that can differ.

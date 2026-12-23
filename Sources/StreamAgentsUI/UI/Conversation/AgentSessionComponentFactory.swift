@@ -136,7 +136,7 @@ public extension AgentSessionComponentFactory {
         ScrollToLatestButton(action: options.onTap)
     }
 
-    func makeMessageEntry(options: MessageEntryOptions) -> some View {
+    func makeMessageEntry(options: MessageEntryOptions) -> DefaultMessageEntryView {
         options.content
     }
 

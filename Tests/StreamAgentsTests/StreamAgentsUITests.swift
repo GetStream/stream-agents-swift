@@ -143,7 +143,7 @@ import Testing
                     onSelect: { _ in }
                 )
                 let _: DefaultSuggestionCardDeck<DefaultAgentSessionComponentFactory<NoAIUIRenderers>> =
-                    DefaultSuggestionCardDeck(options: deckOptions)
+                    DefaultSuggestionCardDeck(options: deckOptions, factory: .shared)
             }
 
             let _: UserMessageItem<DefaultAgentSessionComponentFactory<NoAIUIRenderers>> =
@@ -359,6 +359,13 @@ import Testing
         _ = factory.makeScrollToLatestButton(options: scrollOptions)
         _ = factory.makeMessageEntry(options: assistantEntry)
         _ = factory.makeThinkingView(options: thinking)
+
+        // Default and partially customized factories use DefaultMessageEntryView so MessageList keeps
+        // `.equatable()` diffing, while factories overriding makeMessageEntry bypass it so custom
+        // rows reading `options.state` stay reactive.
+        #expect(DefaultAgentSessionComponentFactory<NoAIUIRenderers>.MessageEntryView.self == DefaultMessageEntryView.self)
+        #expect(CustomSessionFactory.MessageEntryView.self == DefaultMessageEntryView.self)
+        #expect(FullyCustomizedSessionFactory.MessageEntryView.self != DefaultMessageEntryView.self)
     }
 }
 

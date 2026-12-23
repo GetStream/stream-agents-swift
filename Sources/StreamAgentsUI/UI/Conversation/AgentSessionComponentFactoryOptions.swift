@@ -179,7 +179,9 @@ public final class MessageEntryOptions {
     /// The message shown by this entry, or `nil` while a newly sent user message is still pending
     /// confirmation.
     public let message: AIMessage?
-    /// The text shown by this entry (from ``message``, or from the pending user message).
+    /// The message's raw text (from ``message``, or from the pending user message). For an
+    /// assistant reply whose displayed body is replaced by generated UI, this still carries the
+    /// raw reply text.
     public let text: String
     /// The attachments shown on this entry.
     public let attachments: [MessageAttachment]

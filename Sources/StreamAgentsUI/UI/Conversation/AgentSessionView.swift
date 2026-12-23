@@ -148,7 +148,7 @@ public struct DefaultSuggestionCardDeck<Factory: AgentSessionComponentFactory>: 
 
     public init(
         options: SuggestionCardDeckOptions,
-        factory: Factory = DefaultAgentSessionComponentFactory<NoAIUIRenderers>.shared
+        factory: Factory
     ) {
         self.options = options
         self.factory = factory
