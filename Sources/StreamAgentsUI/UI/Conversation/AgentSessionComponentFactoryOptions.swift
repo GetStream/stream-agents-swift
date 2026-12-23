@@ -78,6 +78,39 @@ public final class SuggestionsViewOptions {
     }
 }
 
+/// Options passed to ``AgentSessionComponentFactory/makeSuggestionCardDeck(options:)``.
+@available(iOS 15.0, macOS 12.0, *)
+public final class SuggestionCardDeckOptions {
+    /// The conversation state backing the session view.
+    public let state: AgentSessionState
+    /// The suggestions shown in the deck.
+    public let cards: [SuggestionCard]
+    /// Whether the deck is expanded into a scrollable list of full cards.
+    public let isExpanded: Binding<Bool>
+    /// Whether the person is currently writing a message.
+    public let isComposing: Bool
+    /// Whether passive tool call status rows are shown in the footer.
+    public let showToolCalls: Bool
+    /// Called when a suggestion card is selected.
+    public let onSelect: @MainActor (SuggestionCard) -> Void
+
+    public init(
+        state: AgentSessionState,
+        cards: [SuggestionCard],
+        isExpanded: Binding<Bool>,
+        isComposing: Bool = false,
+        showToolCalls: Bool = true,
+        onSelect: @escaping @MainActor (SuggestionCard) -> Void
+    ) {
+        self.state = state
+        self.cards = cards
+        self.isExpanded = isExpanded
+        self.isComposing = isComposing
+        self.showToolCalls = showToolCalls
+        self.onSelect = onSelect
+    }
+}
+
 /// Options passed to ``AgentSessionComponentFactory/makeMessageList(options:)``.
 @available(iOS 15.0, macOS 12.0, *)
 public final class MessageListOptions<Renderers: AIUIRendererList> {
@@ -101,6 +134,104 @@ public final class MessageComposerOptions {
 
     public init(state: AgentSessionState) {
         self.state = state
+    }
+}
+
+/// Options passed to ``AgentSessionComponentFactory/makeOlderMessagesLoadingView(options:)``.
+@available(iOS 15.0, macOS 12.0, *)
+public final class OlderMessagesLoadingOptions {
+    public init() {}
+}
+
+/// Options passed to ``AgentSessionComponentFactory/makeScrollToLatestButton(options:)``.
+@available(iOS 15.0, macOS 12.0, *)
+public final class ScrollToLatestButtonOptions {
+    /// Scrolls the message list to the latest turn.
+    public let onTap: @MainActor () -> Void
+
+    public init(onTap: @escaping @MainActor () -> Void) {
+        self.onTap = onTap
+    }
+}
+
+/// The default row content built by ``MessageList`` for a single entry: a user message, or an
+/// assistant message with its generated UI and reply actions.
+///
+/// Render ``MessageEntryOptions/content`` inside
+/// ``AgentSessionComponentFactory/makeMessageEntry(options:)`` when wrapping or decorating the
+/// default entry rather than replacing it from scratch.
+@available(iOS 15.0, macOS 12.0, *)
+public struct DefaultMessageEntryView: View {
+    private let build: @MainActor () -> AnyView
+
+    nonisolated public init<Content: View>(@ViewBuilder _ content: @escaping @MainActor () -> Content) {
+        build = { AnyView(content()) }
+    }
+
+    public var body: some View {
+        build()
+    }
+}
+
+/// Options passed to ``AgentSessionComponentFactory/makeMessageEntry(options:)``.
+@available(iOS 15.0, macOS 12.0, *)
+public final class MessageEntryOptions {
+    /// The message shown by this entry, or `nil` while a newly sent user message is still pending
+    /// confirmation.
+    public let message: AIMessage?
+    /// The message's raw text (from ``message``, or from the pending user message). For an
+    /// assistant reply whose displayed body is replaced by generated UI, this still carries the
+    /// raw reply text.
+    public let text: String
+    /// The attachments shown on this entry.
+    public let attachments: [MessageAttachment]
+    /// Whether this entry belongs to the user (including pending messages not yet confirmed).
+    public let isFromUser: Bool
+    /// Whether this entry is a newly sent user message waiting for its confirmed copy.
+    public let isPending: Bool
+    /// Whether this entry is the latest assistant reply in the conversation.
+    public let isLatestReply: Bool
+    /// The conversation state backing the list.
+    public let state: AgentSessionState
+    /// The reply actions enabled on the ``MessageList``.
+    public let actions: MessageListActions
+    /// The default row view built by ``MessageList``.
+    public let content: DefaultMessageEntryView
+
+    public init(
+        message: AIMessage? = nil,
+        text: String? = nil,
+        attachments: [MessageAttachment]? = nil,
+        isFromUser: Bool? = nil,
+        isPending: Bool? = nil,
+        isLatestReply: Bool = false,
+        state: AgentSessionState,
+        actions: MessageListActions = [],
+        content: DefaultMessageEntryView = DefaultMessageEntryView { EmptyView() }
+    ) {
+        self.message = message
+        self.text = text ?? message?.text ?? ""
+        self.attachments = attachments ?? message?.attachments ?? []
+        self.isFromUser = isFromUser ?? (message.map { $0.role == .user } ?? true)
+        self.isPending = isPending ?? (message == nil)
+        self.isLatestReply = isLatestReply
+        self.state = state
+        self.actions = actions
+        self.content = content
+    }
+}
+
+/// Options passed to ``AgentSessionComponentFactory/makeThinkingView(options:)``.
+@available(iOS 15.0, macOS 12.0, *)
+public final class ThinkingViewOptions {
+    /// The conversation state backing the list.
+    public let state: AgentSessionState
+    /// When the current turn began thinking, if known.
+    public let since: Date?
+
+    public init(state: AgentSessionState, since: Date? = nil) {
+        self.state = state
+        self.since = since
     }
 }
 

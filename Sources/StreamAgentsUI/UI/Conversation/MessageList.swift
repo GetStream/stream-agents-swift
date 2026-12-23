@@ -97,6 +97,11 @@ public struct MessageList<
                     effectiveShowToolCalls: effectiveShowToolCalls,
                     height: height
                 )
+            },
+            scrollToLatestButton: { scrollToLatest in
+                componentFactory.makeScrollToLatestButton(
+                    options: .init(onTap: scrollToLatest)
+                )
             }
         )
         .environmentObject(ratings)
@@ -141,7 +146,9 @@ public struct MessageList<
     ) -> some View {
         LazyVStack(spacing: layout.spacingXs) {
             if let loadOlderMessages {
-                OlderMessagesLoadingView(firstTurnID: turns.first?.id, load: loadOlderMessages)
+                OlderMessagesLoadingTrigger(firstTurnID: turns.first?.id, load: loadOlderMessages) {
+                    componentFactory.makeOlderMessagesLoadingView(options: .init())
+                }
             }
             ForEach(turns) { turn in
                 let isLatest = turn.id == turns.last?.id
@@ -157,7 +164,12 @@ public struct MessageList<
                         .equatable()
                     }
                     if isLatest && isThinking {
-                        AIThinkingView()
+                        componentFactory.makeThinkingView(
+                            options: .init(
+                                state: state,
+                                since: clock.start(of: clock.key(for: turn.id))
+                            )
+                        )
                     }
                     if isLatest {
                         componentFactory.makeFooter(options: .init(state: state, showToolCalls: effectiveShowToolCalls))

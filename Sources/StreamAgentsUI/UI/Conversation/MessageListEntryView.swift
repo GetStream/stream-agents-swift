@@ -5,10 +5,9 @@
 import SwiftUI
 
 // A row of a MessageList, made by its component factory, whose reply shows the UI the agent
-// generated for it in place of its text, from the renderers of its host.
-//
-// Rows are equal when what they show is, so a finished message is not laid out again each
-// time a reply streams a little more.
+// generated for it in place of its text, from the renderers of its host. Equatable so a finished
+// message is not laid out again each time another reply streams a little more, while still
+// re-rendering whenever the conversation state an entry can read changes.
 @available(iOS 15.0, macOS 12.0, *)
 struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AIUIRendererList>: View, Equatable {
     let entry: MessageListEntry
@@ -37,7 +36,37 @@ struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AI
     }
 
     var body: some View {
-        MessageListRow(entry: entry, factory: factory, state: state, actions: actions, generated: generated)
+        let entryText = entry.message?.text ?? entry.pending?.text ?? ""
+        let entryAttachments: [MessageAttachment] = {
+            if let message = entry.message {
+                if message.role == .user {
+                    return entry.sentAttachments.isEmpty ? message.attachments : entry.sentAttachments
+                }
+                return message.attachments
+            }
+            return entry.pending?.attachments ?? []
+        }()
+        factory.makeMessageEntry(
+            options: MessageEntryOptions(
+                message: entry.message,
+                text: entryText,
+                attachments: entryAttachments,
+                isFromUser: entry.isFromUser,
+                isPending: entry.message == nil,
+                isLatestReply: entry.isLatestReply,
+                state: state,
+                actions: actions,
+                content: DefaultMessageEntryView {
+                    MessageListRow(
+                        entry: entry,
+                        factory: factory,
+                        state: state,
+                        actions: actions,
+                        generated: generated
+                    )
+                }
+            )
+        )
     }
 
     // The UI the agent generated for the reply, when one of the host's renderers shows it.
@@ -66,9 +95,13 @@ final class MessageListEntrySnapshot: Equatable, Sendable {
     let text: String
     let attachments: [MessageAttachment]
     let isLatestReply: Bool
-    // Whether the agent is answering, which the latest reply's regenerate button waits for. Other
-    // rows leave it false, so they are not laid out again as the agent starts and stops.
-    let isBusy: Bool
+    let status: ThinkingStatus
+    let connection: SessionConnectionState
+    let isOffline: Bool
+    let hasMessages: Bool
+    let hasOlderMessages: Bool
+    let activeToolCalls: [ToolCall]
+    let sessionID: String?
     let host: ObjectIdentifier?
     let state: ObjectIdentifier
     let actions: MessageListActions
@@ -76,7 +109,13 @@ final class MessageListEntrySnapshot: Equatable, Sendable {
     @MainActor
     init(entry: MessageListEntry, state: AgentSessionState, actions: MessageListActions, host: AnyObject?) {
         isLatestReply = entry.isLatestReply
-        isBusy = entry.isLatestReply && state.status.isBusy
+        status = state.status
+        connection = state.connection
+        isOffline = state.isOffline
+        hasMessages = state.hasMessages
+        hasOlderMessages = state.hasOlderMessages
+        activeToolCalls = state.activeToolCalls
+        sessionID = state.session?.id
         self.host = host.map(ObjectIdentifier.init)
         self.state = ObjectIdentifier(state)
         self.actions = actions
@@ -98,7 +137,13 @@ final class MessageListEntrySnapshot: Equatable, Sendable {
             && lhs.text == rhs.text
             && lhs.attachments == rhs.attachments
             && lhs.isLatestReply == rhs.isLatestReply
-            && lhs.isBusy == rhs.isBusy
+            && lhs.status == rhs.status
+            && lhs.connection == rhs.connection
+            && lhs.isOffline == rhs.isOffline
+            && lhs.hasMessages == rhs.hasMessages
+            && lhs.hasOlderMessages == rhs.hasOlderMessages
+            && lhs.activeToolCalls == rhs.activeToolCalls
+            && lhs.sessionID == rhs.sessionID
             && lhs.host == rhs.host
             && lhs.state == rhs.state
             && lhs.actions == rhs.actions

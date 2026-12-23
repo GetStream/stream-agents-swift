@@ -5,16 +5,21 @@
 import StreamCore
 import SwiftUI
 
+/// Floating button rendered by ``MessageList`` to jump back to the latest turn when scrolled up.
 @available(iOS 15.0, macOS 12.0, *)
-struct ScrollToLatestButton: View {
-    var action: () -> Void
+public struct ScrollToLatestButton: View {
+    public var action: @MainActor () -> Void
 
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.images) private var images
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
-    var body: some View {
+    public init(action: @escaping @MainActor () -> Void) {
+        self.action = action
+    }
+
+    public var body: some View {
         Button(action: action) {
             images.conversationScrollToLatest
                 .font(fonts.conversationScrollButton)

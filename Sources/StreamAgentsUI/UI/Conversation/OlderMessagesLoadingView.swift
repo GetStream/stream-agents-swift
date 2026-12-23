@@ -5,24 +5,38 @@
 import StreamCore
 import SwiftUI
 
-// The spinner above the turns while older messages can load, which loads them.
+/// Default loading indicator shown at the top of ``MessageList`` while older messages can load.
 @available(iOS 15.0, macOS 12.0, *)
-struct OlderMessagesLoadingView: View {
-    // Loading starts again when the first turn changes, once the older messages arrived.
-    let firstTurnID: AnyHashable?
-    let load: @MainActor () async -> Void
-
+public struct DefaultOlderMessagesLoadingView: View {
     @Injected(\.aiAppearance.colors) private var colors
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         ProgressView()
             .tint(Color(colors.conversationLoadingIndicator))
             .frame(maxWidth: .infinity)
             .padding(.top, layout.spacingMd)
-            .task(id: firstTurnID) {
-                await Self.keepLoading(load)
-            }
+    }
+}
+
+// Wraps the older-messages loading view so pagination still triggers when the factory customizes it.
+@available(iOS 15.0, macOS 12.0, *)
+struct OlderMessagesLoadingTrigger<Content: View>: View {
+    // Loading starts again when the first turn changes, once the older messages arrived.
+    let firstTurnID: AnyHashable?
+    let load: @MainActor () async -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ZStack {
+            Color.clear.frame(height: 0)
+            content()
+        }
+        .task(id: firstTurnID) {
+            await Self.keepLoading(load)
+        }
     }
 
     // Loads once the spinner has stayed in view a moment, rather than for the frame a list that
