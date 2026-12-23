@@ -37,7 +37,37 @@ struct MessageListEntryView<Factory: AgentSessionComponentFactory, Renderers: AI
     }
 
     var body: some View {
-        MessageListRow(entry: entry, factory: factory, state: state, actions: actions, generated: generated)
+        let entryText = entry.message?.text ?? entry.pending?.text ?? ""
+        let entryAttachments: [MessageAttachment] = {
+            if let message = entry.message {
+                if message.role == .user {
+                    return entry.sentAttachments.isEmpty ? message.attachments : entry.sentAttachments
+                }
+                return message.attachments
+            }
+            return entry.pending?.attachments ?? []
+        }()
+        factory.makeMessageEntry(
+            options: MessageEntryOptions(
+                message: entry.message,
+                text: entryText,
+                attachments: entryAttachments,
+                isFromUser: entry.isFromUser,
+                isPending: entry.message == nil,
+                isLatestReply: entry.isLatestReply,
+                state: state,
+                actions: actions,
+                content: DefaultMessageEntryView {
+                    MessageListRow(
+                        entry: entry,
+                        factory: factory,
+                        state: state,
+                        actions: actions,
+                        generated: generated
+                    )
+                }
+            )
+        )
     }
 
     // The UI the agent generated for the reply, when one of the host's renderers shows it.

@@ -26,7 +26,6 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
     public let componentFactory: Factory
 
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
-    @Injected(\.aiAppearance.tokens.layout) private var layout
     @State private var isDeckExpanded = false
 
     public init(
@@ -72,23 +71,18 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
 
                 ZStack {
                     if showsDeck {
-                        if #available(iOS 18.0, macOS 15.0, *) {
-                            SuggestionCardDeck(cards: suggestionCards, isExpanded: $isDeckExpanded) { card in
+                        componentFactory.makeSuggestionCardDeck(
+                            options: .init(
+                                state: state,
+                                cards: suggestionCards,
+                                isExpanded: $isDeckExpanded,
+                                showToolCalls: showToolCalls
+                            ) { card in
                                 isDeckExpanded = false
                                 state.createResponse(card.prompt)
-                            } header: {
-                                VStack(spacing: layout.spacingMd) {
-                                    componentFactory.makeEmptyView(options: .init())
-                                    // As in the message list: why a first message isn't
-                                    // there, such as an error to retry.
-                                    if !isIdle {
-                                        componentFactory.makeFooter(
-                                            options: .init(state: state, showToolCalls: showToolCalls)
-                                        )
-                                    }
-                                }
                             }
-                        }
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         componentFactory.makeMessageList(
                             options: .init(
@@ -133,17 +127,57 @@ public struct AgentSessionView<Factory: AgentSessionComponentFactory>: View {
         return !suggestionCards.isEmpty && !state.hasMessages
     }
 
-    // Whether nothing is being asked or answered, and nothing failed.
-    private var isIdle: Bool {
-        if case .idle = state.status { return true }
-        return false
-    }
-
     // The suggestions over the composer before the first message: the strings, or the cards'
     // titles where they can't show as a deck.
     private var chips: [String] {
         guard !state.hasMessages, !showsDeck else { return [] }
         return suggestions.isEmpty ? suggestionCards.map(\.title) : suggestions
+    }
+}
+
+/// Default suggestion card deck rendered by ``AgentSessionView`` on iOS 18 and later before the
+/// first message is sent. Displays ``SuggestionCardDeck`` with the factory's empty view and
+/// non-idle footer as its header.
+@available(iOS 18.0, macOS 15.0, *)
+public struct DefaultSuggestionCardDeck<Factory: AgentSessionComponentFactory>: View {
+    public let options: SuggestionCardDeckOptions
+    private let factory: Factory
+
+    @ObservedObject private var state: AgentSessionState
+    @Injected(\.aiAppearance.tokens.layout) private var layout
+
+    public init(
+        options: SuggestionCardDeckOptions,
+        factory: Factory = DefaultAgentSessionComponentFactory<NoAIUIRenderers>.shared
+    ) {
+        self.options = options
+        self.factory = factory
+        _state = ObservedObject(wrappedValue: options.state)
+    }
+
+    public var body: some View {
+        SuggestionCardDeck(
+            cards: options.cards,
+            isExpanded: options.isExpanded,
+            isComposing: options.isComposing,
+            onSelect: options.onSelect
+        ) {
+            VStack(spacing: layout.spacingMd) {
+                factory.makeEmptyView(options: .init())
+                // As in the message list: why a first message isn't
+                // there, such as an error to retry.
+                if !isIdle {
+                    factory.makeFooter(
+                        options: .init(state: state, showToolCalls: options.showToolCalls)
+                    )
+                }
+            }
+        }
+    }
+
+    private var isIdle: Bool {
+        if case .idle = state.status { return true }
+        return false
     }
 }
 

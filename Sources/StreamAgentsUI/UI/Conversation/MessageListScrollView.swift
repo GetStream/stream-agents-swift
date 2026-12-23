@@ -16,12 +16,13 @@ struct MessageListAbove: Hashable {
 // what is in view in place as older messages arrive above it, opens a conversation at its end,
 // and offers a button back to the end.
 @available(iOS 15.0, macOS 12.0, *)
-struct MessageListScrollView<Content: View>: View {
+struct MessageListScrollView<Content: View, ScrollToLatest: View>: View {
     var turnIDs: [AnyHashable]
     var above: MessageListAbove
     var positions: AITurnPositions
     // The turns, or what shows while there are none, in a list that tall.
     var content: (CGFloat) -> Content
+    var scrollToLatestButton: (@escaping @MainActor () -> Void) -> ScrollToLatest
 
     @State private var shownAbove: MessageListAbove?
     @State private var lastTurnID: AnyHashable?
@@ -66,7 +67,7 @@ struct MessageListScrollView<Content: View>: View {
                 }
                 .overlay(alignment: .bottom) {
                     if !isEndInView {
-                        ScrollToLatestButton {
+                        scrollToLatestButton {
                             guard let last = turnIDs.last else { return }
                             withAnimation(animation) {
                                 proxy.scrollTo(last, anchor: .bottom)

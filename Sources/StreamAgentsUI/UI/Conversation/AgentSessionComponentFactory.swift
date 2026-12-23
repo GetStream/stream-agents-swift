@@ -39,13 +39,28 @@ public protocol AgentSessionComponentFactory {
     associatedtype SuggestionsContentView: View
     func makeSuggestionsView(options: SuggestionsViewOptions) -> SuggestionsContentView
 
+    associatedtype SuggestionCardDeckView: View
+    func makeSuggestionCardDeck(options: SuggestionCardDeckOptions) -> SuggestionCardDeckView
+
     associatedtype MessageListView: View
     func makeMessageList(options: MessageListOptions<Renderers>) -> MessageListView
 
     associatedtype MessageComposerView: View
     func makeMessageComposer(options: MessageComposerOptions) -> MessageComposerView
 
-    // MARK: - Message Components
+    // MARK: - Message List & Message Components
+
+    associatedtype OlderMessagesLoadingView: View
+    func makeOlderMessagesLoadingView(options: OlderMessagesLoadingOptions) -> OlderMessagesLoadingView
+
+    associatedtype ScrollToLatestButtonView: View
+    func makeScrollToLatestButton(options: ScrollToLatestButtonOptions) -> ScrollToLatestButtonView
+
+    associatedtype MessageEntryView: View
+    func makeMessageEntry(options: MessageEntryOptions) -> MessageEntryView
+
+    associatedtype ThinkingView: View
+    func makeThinkingView(options: ThinkingViewOptions) -> ThinkingView
 
     associatedtype UserMessageView: View
     func makeUserMessage(options: UserMessageOptions) -> UserMessageView
@@ -93,6 +108,13 @@ public extension AgentSessionComponentFactory {
         SuggestionsView(suggestions: options.suggestions) { options.onSuggestionTap($0.text) }
     }
 
+    @ViewBuilder
+    func makeSuggestionCardDeck(options: SuggestionCardDeckOptions) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            DefaultSuggestionCardDeck(options: options, factory: self)
+        }
+    }
+
     func makeMessageList(options: MessageListOptions<Renderers>) -> some View {
         MessageList(
             state: options.state,
@@ -104,6 +126,22 @@ public extension AgentSessionComponentFactory {
 
     func makeMessageComposer(options: MessageComposerOptions) -> some View {
         MessageComposer(state: options.state)
+    }
+
+    func makeOlderMessagesLoadingView(options: OlderMessagesLoadingOptions) -> some View {
+        DefaultOlderMessagesLoadingView()
+    }
+
+    func makeScrollToLatestButton(options: ScrollToLatestButtonOptions) -> some View {
+        ScrollToLatestButton(action: options.onTap)
+    }
+
+    func makeMessageEntry(options: MessageEntryOptions) -> some View {
+        options.content
+    }
+
+    func makeThinkingView(options: ThinkingViewOptions) -> some View {
+        AIThinkingView(since: options.since)
     }
 
     func makeUserMessage(options: UserMessageOptions) -> some View {

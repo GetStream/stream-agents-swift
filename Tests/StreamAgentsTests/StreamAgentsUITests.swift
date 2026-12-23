@@ -122,11 +122,29 @@ import Testing
                 AgentSessionView(state: sessionState)
             let _: AgentSessionView<CustomSessionFactory> =
                 AgentSessionView(state: sessionState, componentFactory: CustomSessionFactory())
+            let _: AgentSessionView<FullyCustomizedSessionFactory> =
+                AgentSessionView(state: sessionState, componentFactory: FullyCustomizedSessionFactory())
 
             let _: MessageList<DefaultAgentSessionComponentFactory<NoAIUIRenderers>, NoAIUIRenderers> =
                 MessageList(state: sessionState)
             let _: MessageList<CustomSessionFactory, NoAIUIRenderers> =
                 MessageList(state: sessionState, componentFactory: CustomSessionFactory())
+            let _: MessageList<FullyCustomizedSessionFactory, NoAIUIRenderers> =
+                MessageList(state: sessionState, componentFactory: FullyCustomizedSessionFactory())
+
+            let _: DefaultOlderMessagesLoadingView = DefaultOlderMessagesLoadingView()
+            let _: ScrollToLatestButton = ScrollToLatestButton {}
+            let _: DefaultMessageEntryView = DefaultMessageEntryView { Text("Row") }
+            if #available(iOS 18.0, macOS 15.0, *) {
+                let deckOptions = SuggestionCardDeckOptions(
+                    state: sessionState,
+                    cards: [],
+                    isExpanded: .constant(false),
+                    onSelect: { _ in }
+                )
+                let _: DefaultSuggestionCardDeck<DefaultAgentSessionComponentFactory<NoAIUIRenderers>> =
+                    DefaultSuggestionCardDeck(options: deckOptions)
+            }
 
             let _: UserMessageItem<DefaultAgentSessionComponentFactory<NoAIUIRenderers>> =
                 UserMessageItem(text: "Hello")
@@ -284,6 +302,64 @@ import Testing
             isGenerating: false
         )
     }
+
+    @Test func componentFactoryOptionDefaultsForDeckEntriesAndThinking() {
+        let state = AgentSessionState.preview(messages: [], reply: nil)
+        let card = SuggestionCard(
+            id: "c-1",
+            icon: "sparkles",
+            title: "Summarize",
+            body: "Summarize the latest notes.",
+            actionTitle: "Go",
+            prompt: "Summarize my notes"
+        )
+        var selectedCardID: String?
+        let deckOptions = SuggestionCardDeckOptions(
+            state: state,
+            cards: [card],
+            isExpanded: .constant(false)
+        ) { selected in
+            selectedCardID = selected.id
+        }
+        #expect(deckOptions.cards == [card])
+        #expect(deckOptions.isComposing == false)
+        #expect(deckOptions.showToolCalls == true)
+        deckOptions.onSelect(card)
+        #expect(selectedCardID == "c-1")
+
+        let assistantMessage = AIMessage(id: "m-1", role: .assistant, text: "Done")
+        let assistantEntry = MessageEntryOptions(message: assistantMessage, isLatestReply: true, state: state, actions: .all)
+        #expect(assistantEntry.message == assistantMessage)
+        #expect(assistantEntry.text == "Done")
+        #expect(assistantEntry.isFromUser == false)
+        #expect(assistantEntry.isPending == false)
+        #expect(assistantEntry.isLatestReply == true)
+        #expect(assistantEntry.actions == .all)
+
+        let pendingEntry = MessageEntryOptions(text: "On the way", state: state)
+        #expect(pendingEntry.message == nil)
+        #expect(pendingEntry.text == "On the way")
+        #expect(pendingEntry.isFromUser == true)
+        #expect(pendingEntry.isPending == true)
+        #expect(pendingEntry.isLatestReply == false)
+
+        let start = Date(timeIntervalSince1970: 100)
+        let thinking = ThinkingViewOptions(state: state, since: start)
+        #expect(thinking.state === state)
+        #expect(thinking.since == start)
+
+        var scrolled = false
+        let scrollOptions = ScrollToLatestButtonOptions { scrolled = true }
+        scrollOptions.onTap()
+        #expect(scrolled)
+
+        let factory = DefaultAgentSessionComponentFactory<NoAIUIRenderers>.shared
+        _ = factory.makeSuggestionCardDeck(options: deckOptions)
+        _ = factory.makeOlderMessagesLoadingView(options: OlderMessagesLoadingOptions())
+        _ = factory.makeScrollToLatestButton(options: scrollOptions)
+        _ = factory.makeMessageEntry(options: assistantEntry)
+        _ = factory.makeThinkingView(options: thinking)
+    }
 }
 
 @MainActor
@@ -294,6 +370,35 @@ private final class CustomSessionFactory: AgentSessionComponentFactory {
 
     func makeEmptyView(options: EmptyViewOptions) -> some View {
         Text("Empty")
+    }
+}
+
+@MainActor
+private final class FullyCustomizedSessionFactory: AgentSessionComponentFactory {
+    func makeSuggestionCardDeck(options: SuggestionCardDeckOptions) -> some View {
+        VStack {
+            ForEach(options.cards) { card in
+                Button(card.title) { options.onSelect(card) }
+            }
+        }
+    }
+
+    func makeOlderMessagesLoadingView(options: OlderMessagesLoadingOptions) -> some View {
+        Text("Loading older messages…")
+    }
+
+    func makeScrollToLatestButton(options: ScrollToLatestButtonOptions) -> some View {
+        Button("Latest", action: options.onTap)
+    }
+
+    func makeMessageEntry(options: MessageEntryOptions) -> some View {
+        VStack(alignment: options.isFromUser ? .trailing : .leading) {
+            options.content
+        }
+    }
+
+    func makeThinkingView(options: ThinkingViewOptions) -> some View {
+        Text(options.since == nil ? "Thinking" : "Thinking…")
     }
 }
 
