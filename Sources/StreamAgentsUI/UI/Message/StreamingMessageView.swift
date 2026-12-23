@@ -10,10 +10,11 @@ public struct StreamingMessageView: View {
     var content: String
     var isGenerating: Bool
     
-    private let letterInterval: TimeInterval
+    private let letterInterval: TimeInterval?
     
     @State private var displayedText: String
     @State private var characterQueue: [Character] = []
+    @State private var adaptiveStep: Int = 1
     @State private var typingTimer: Timer?
     // Whether the reply is finished, which the typing timer reads: it was made with an earlier
     // copy of the view, whose `isGenerating` it keeps.
@@ -26,12 +27,24 @@ public struct StreamingMessageView: View {
     @Injected(\.aiAppearance.fonts) private var fonts
     @Injected(\.aiAppearance.tokens.layout) private var layout
     
+    // How long text that arrives takes to type out, when no fixed pace is given.
+    private static let catchUpDuration: TimeInterval = 0.4
+    // How often the text steps on when it keeps up with what arrives: about one frame.
+    private static let frameInterval: TimeInterval = 1.0 / 60
     private static let supportedChartLanguages = ["json", "chart", "chartjs", "echarts", "highcharts", "vega-lite", "vegalite"]
     
+    /// Creates a streaming Markdown view.
+    ///
+    /// - Parameters:
+    ///   - content: Markdown text to display.
+    ///   - isGenerating: Whether the reply is still streaming. When `false`, the initial text
+    ///     shows immediately.
+    ///   - letterInterval: Seconds per character for a fixed typing pace. When `nil` (the default),
+    ///     the pace adapts to keep up with arriving chunks within about 0.4 seconds.
     public init(
         content: String,
         isGenerating: Bool,
-        letterInterval: TimeInterval = 0.005
+        letterInterval: TimeInterval? = nil
     ) {
         self.content = content
         self.isGenerating = isGenerating
@@ -154,6 +167,9 @@ public struct StreamingMessageView: View {
             characterQueue = []
             displayedText = text
         }
+        if letterInterval == nil {
+            adaptiveStep = Self.adaptiveCharactersPerTick(queuedCount: characterQueue.count)
+        }
     }
 
     private func finishTyping() {
@@ -165,8 +181,9 @@ public struct StreamingMessageView: View {
 
     func startTypingTimer() {
         typingTimer?.invalidate()
-        let count = Self.charactersPerTick(letterInterval: letterInterval)
-        let timer = Timer.scheduledTimer(withTimeInterval: Self.tickInterval(letterInterval: letterInterval), repeats: true) { _ in
+        let fixedCount = letterInterval.map { Self.charactersPerTick(letterInterval: $0) }
+        let interval = letterInterval.map { Self.tickInterval(letterInterval: $0) } ?? Self.frameInterval
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
             // Scheduled on the main run loop.
             MainActor.assumeIsolated {
                 guard !self.characterQueue.isEmpty else {
@@ -176,6 +193,7 @@ public struct StreamingMessageView: View {
                     }
                     return
                 }
+                let count = fixedCount ?? self.adaptiveStep
                 let next = self.characterQueue.prefix(count)
                 self.displayedText.append(contentsOf: next)
                 self.characterQueue.removeFirst(next.count)
@@ -193,16 +211,24 @@ public struct StreamingMessageView: View {
         typingTimer = nil
     }
 
+    // Without a fixed `letterInterval`, each queued batch types out within `catchUpDuration`.
+    static func adaptiveCharactersPerTick(queuedCount: Int) -> Int {
+        guard queuedCount > 0 else { return 1 }
+        let frames = (catchUpDuration / frameInterval).rounded()
+        let count = (Double(queuedCount) / frames).rounded(.up)
+        return max(1, Int(min(count, 10000)))
+    }
+
     // The text is shown at most once a frame, a few letters at a time, at the pace of
     // `letterInterval`: a tick lasts as long as the letters it shows.
     static func tickInterval(letterInterval: TimeInterval) -> TimeInterval {
-        guard letterInterval.isFinite, letterInterval > 0 else { return 1.0 / 60 }
-        return max(letterInterval * Double(charactersPerTick(letterInterval: letterInterval)), 1.0 / 60)
+        guard letterInterval.isFinite, letterInterval > 0 else { return frameInterval }
+        return max(letterInterval * Double(charactersPerTick(letterInterval: letterInterval)), frameInterval)
     }
 
     static func charactersPerTick(letterInterval: TimeInterval) -> Int {
         guard letterInterval > 0, letterInterval.isFinite else { return letterInterval > 0 ? 1 : .max }
-        let count = (1.0 / 60 / letterInterval).rounded(.up)
+        let count = (frameInterval / letterInterval).rounded(.up)
         return Int(min(count, 10000))
     }
 

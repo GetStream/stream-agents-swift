@@ -407,6 +407,21 @@ import Testing
         #expect(offlineSnapshot.activeToolCalls == [toolCall])
         #expect(offlineSnapshot.hasMessages == true)
     }
+
+    @Test func streamingAdaptiveCatchUpScalesWithBacklog() {
+        #expect(StreamingMessageView.adaptiveCharactersPerTick(queuedCount: 0) == 1)
+        #expect(StreamingMessageView.adaptiveCharactersPerTick(queuedCount: 6) == 1)
+        // 240 characters at 60 fps over 0.4s -> 10 per frame; 1,200 -> 50 per frame.
+        #expect(StreamingMessageView.adaptiveCharactersPerTick(queuedCount: 240) == 10)
+        #expect(StreamingMessageView.adaptiveCharactersPerTick(queuedCount: 1200) == 50)
+
+        // Verify source compatibility for all initializer forms (adaptive default, explicit nil, fixed pace).
+        _ = StreamingMessageView(content: "Hello", isGenerating: true)
+        _ = StreamingMessageView(content: "Hello", isGenerating: true, letterInterval: nil)
+        _ = StreamingMessageView(content: "Hello", isGenerating: true, letterInterval: 0.005)
+        #expect(StreamingMessageView.charactersPerTick(letterInterval: 0.005) == 4)
+        #expect(StreamingMessageView.tickInterval(letterInterval: 0.005) >= 1.0 / 60)
+    }
 }
 
 @MainActor
