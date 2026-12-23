@@ -32,8 +32,9 @@ import SwiftUI
 /// While the ``SpeechHandler`` records, the field is one row in place of both layouts: a button
 /// that cancels the dictation in the leading view's place, a waveform of how loud the microphone
 /// is in the text's place, then the input trailing view (``SpeechToTextButton``'s stop button)
-/// and the send button. What is heard goes into the text meanwhile, and shows once the dictation
-/// stops. Cancelling puts back the text from before it started, and sending stops it and sends
+/// and the send button. Once it stops, a status takes the waveform's place until the last words
+/// are transcribed, beside the cancel button and a disabled send button. What is heard goes into
+/// the text meanwhile, and shows once the dictation is over. Cancelling puts back the text from before it started, and sending stops it and sends
 /// what was heard.
 ///
 /// `MessageComposerInputView` observes ``MessageComposerState/isTextFieldFocused`` and keeps
@@ -113,7 +114,11 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                 HStack(spacing: layout.spacingSm) {
                     cancelDictationButton
                         .padding(.horizontal, layout.spacingXs)
-                    DictationWaveform(levels: speechHandler.levels)
+                    if speechHandler.isTranscribing {
+                        TranscribingStatus()
+                    } else {
+                        DictationWaveform(levels: speechHandler.levels)
+                    }
                     actions
                 }
                 .frame(minHeight: layout.buttonHitTargetMinHeight)
@@ -171,9 +176,10 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
         }
     }
 
-    // What is heard goes into the text, but the field shows the waveform until it stops.
+    // What is heard goes into the text, but the field shows the waveform, and then that it's
+    // transcribing, until the last words are in.
     private var isDictating: Bool {
-        speechHandler.isRecording
+        speechHandler.isRecording || speechHandler.isTranscribing
     }
 
     // One row while there is nothing to edit; the text above the buttons once there is.
@@ -202,10 +208,16 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     private var actions: some View {
         ZStack(alignment: .trailing) {
             Color.clear.frame(width: layout.spacingMd, height: 0)
-            HStack(spacing: layout.spacingXs) {
+            HStack(spacing: speechHandler.isTranscribing ? 0 : layout.spacingXs) {
+                // Out of sight while it transcribes, but still there: the dictation button is what
+                // puts the last words into the text.
                 factory.makeComposerInputTrailingView(
                     options: .init(composerState: composerState, speechHandler: speechHandler)
                 )
+                .frame(width: speechHandler.isTranscribing ? 0 : nil)
+                .opacity(speechHandler.isTranscribing ? 0 : 1)
+                .allowsHitTesting(!speechHandler.isTranscribing)
+                .accessibilityHidden(speechHandler.isTranscribing)
                 primaryAction
             }
             .padding(.trailing, layout.spacingXs)
@@ -255,7 +267,7 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
     }
 
     // The stop button while a response is generating, the send button once there is something
-    // to send or while dictating, and the factory's trailing view otherwise.
+    // to send or while dictating (disabled while the last words are transcribed), and the factory's trailing view otherwise.
     @ViewBuilder
     private var primaryAction: some View {
         if composerState.isGenerating {
@@ -279,12 +291,15 @@ public struct MessageComposerInputView<Factory: MessageComposerFactory>: View {
                     .resizable()
                     .scaledToFit()
                     .font(fonts.composerSendButtonIcon)
-                    .foregroundStyle(Color(colors.composerSendButtonIcon))
+                    .foregroundStyle(Color(speechHandler.isTranscribing ? tokenColors.textDisabled : colors.composerSendButtonIcon))
                     .frame(width: layout.iconSizeMd, height: layout.iconSizeMd)
                     .padding(layout.buttonPaddingYSm)
-                    .background(Circle().fill(Color(colors.composerSendButtonBackground)))
+                    .background(
+                        Circle().fill(Color(speechHandler.isTranscribing ? tokenColors.backgroundUtilityDisabled : colors.composerSendButtonBackground))
+                    )
                     .contentShape(Circle())
             }
+            .disabled(speechHandler.isTranscribing)
             .accessibilityLabel(L10n.Composer.send)
         } else {
             factory.makeTrailingComposerView(options: .init())

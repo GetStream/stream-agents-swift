@@ -51,6 +51,25 @@ import Testing
         #expect(abs(meter.next() - 0.75) < 0.0001)
     }
 
+    /// A dictation is transcribed only once it recorded, and no other starts until it's over.
+    @Test func aDictationIsTranscribedBeforeTheNextStarts() {
+        var phase = DictationPhase.idle
+        let early = phase.transcribe()
+        let started = phase.start()
+        let startedTwice = phase.start()
+        #expect(!early && started && !startedTwice)
+
+        let unrecorded = phase.transcribe()
+        let recorded = phase.record()
+        let startedWhileRecording = phase.start()
+        #expect(!unrecorded && recorded && !startedWhileRecording)
+
+        let transcribed = phase.transcribe()
+        let startedWhileTranscribing = phase.start()
+        #expect(transcribed && !startedWhileTranscribing)
+        #expect(phase == .transcribing)
+    }
+
     /// Before anything is heard, the row is dots, 2 pt apart, filling it to the trailing edge.
     @Test func silenceIsARowOfDots() {
         let bars = DictationWaveform.bars([], in: CGSize(width: 22, height: 24))
