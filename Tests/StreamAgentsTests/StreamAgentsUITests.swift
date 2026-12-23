@@ -359,13 +359,53 @@ import Testing
         _ = factory.makeScrollToLatestButton(options: scrollOptions)
         _ = factory.makeMessageEntry(options: assistantEntry)
         _ = factory.makeThinkingView(options: thinking)
+    }
 
-        // Default and partially customized factories use DefaultMessageEntryView so MessageList keeps
-        // `.equatable()` diffing, while factories overriding makeMessageEntry bypass it so custom
-        // rows reading `options.state` stay reactive.
-        #expect(DefaultAgentSessionComponentFactory<NoAIUIRenderers>.MessageEntryView.self == DefaultMessageEntryView.self)
-        #expect(CustomSessionFactory.MessageEntryView.self == DefaultMessageEntryView.self)
-        #expect(FullyCustomizedSessionFactory.MessageEntryView.self != DefaultMessageEntryView.self)
+    @Test func messageListEntrySnapshotTracksSessionStateChanges() async {
+        let message = AIMessage(id: "m-1", role: .assistant, text: "Hello")
+        let entry = MessageListEntry(id: message.id, message: message, sentAttachments: [])
+
+        // Mutate the same AgentSessionState instance so `ObjectIdentifier(state)` stays identical.
+        let state = AgentSessionState.preview(
+            messages: [message],
+            reply: { _ in
+                try await Task.sleep(for: .seconds(60))
+                return "Done"
+            }
+        )
+        let beforeSend = MessageListEntrySnapshot(entry: entry, state: state, actions: [], host: nil)
+        let repeatBeforeSend = MessageListEntrySnapshot(entry: entry, state: state, actions: [], host: nil)
+        #expect(beforeSend == repeatBeforeSend)
+
+        state.createResponse("Follow-up")
+        for _ in 0..<20 where state.status == .idle {
+            await Task.yield()
+        }
+        let whileThinking = MessageListEntrySnapshot(entry: entry, state: state, actions: [], host: nil)
+        #expect(whileThinking.status != .idle)
+        #expect(beforeSend != whileThinking)
+
+        state.interrupt()
+        let afterInterrupt = MessageListEntrySnapshot(entry: entry, state: state, actions: [], host: nil)
+        #expect(afterInterrupt.status == .idle)
+        #expect(beforeSend == afterInterrupt)
+
+        // Verify all exposed session state dimensions are reflected on the snapshot.
+        let toolCall = ToolCall(id: "tc-1", name: "web_search", status: .running)
+        let offlineState = AgentSessionState.preview(
+            messages: [message],
+            status: .thinking(label: "Searching"),
+            activeToolCalls: [toolCall],
+            connection: .failed(message: "Offline", isOffline: true),
+            isOffline: true,
+            reply: nil
+        )
+        let offlineSnapshot = MessageListEntrySnapshot(entry: entry, state: offlineState, actions: [], host: nil)
+        #expect(offlineSnapshot.status == .thinking(label: "Searching"))
+        #expect(offlineSnapshot.connection == .failed(message: "Offline", isOffline: true))
+        #expect(offlineSnapshot.isOffline == true)
+        #expect(offlineSnapshot.activeToolCalls == [toolCall])
+        #expect(offlineSnapshot.hasMessages == true)
     }
 }
 
