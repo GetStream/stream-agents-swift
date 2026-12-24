@@ -1,185 +1,259 @@
 import Combine
 import StreamAgentsUI
-import StreamWebRTCAudioOnly
 import SwiftUI
 import StreamAgentsCore
 import StreamAgentsVoice
 
-/// Talking to Juno, full screen, in the conversation that was open.
+/// Talking to Juno, full screen, in the conversation that was open: the SDK's `VoiceView`.
 ///
 /// Voice is started on the chat's own session, so the agent joins its call with everything
 /// said so far, and what is said on the call is written into the same channel: the chat shows
-/// it once voice mode is closed. The call is followed on the chat's session too, whose socket
-/// runs this phone's tools and carries the person's answers to the ones that ask first.
+/// it once voice mode is closed, or over the call with the chat button. The call is followed on
+/// the chat's session too, whose socket runs this phone's tools and carries the person's answers
+/// to the ones that ask first.
 ///
-/// The camera button shows Juno what the phone is pointing at: the call's session answers its
-/// vision skill's requests to look with what the camera showed, and the preview is that view.
-/// The camera runs on the phone, beside the call, which stays audio only.
-///
-/// What Juno shows while it talks, such as a restaurant's tables, appears under the glow as the
-/// call's session streams it: the router keeps the UI out of what is spoken, and tapping it asks
-/// Juno in the conversation, as in the chat. The tools it calls for its answer show there too,
-/// as the chat shows them, until it starts to talk.
+/// What is Juno's own is in `VoiceView`'s slots. The camera button shows Juno what the phone is
+/// pointing at: the call's session answers its vision skill's requests to look with what the
+/// camera showed, and the preview is that view. The camera runs on the phone, beside the call,
+/// which stays audio only. What Juno shows while it talks, such as a restaurant's tables, appears
+/// under the glow as the call's session streams it: the router keeps the UI out of what is
+/// spoken, and tapping it asks Juno in the conversation, as in the chat.
 struct VoiceMode: View {
     let chat: AgentChat
     /// The chat's session, which voice is started on.
     let session: AgentSession
 
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage(Brand.storageKey) private var brand = Brand.stream
-    @StateObject private var current = CurrentVoice()
-    @State private var failure: String?
-    /// Shows the UI of what is said on the call, apart from the chat's, whose replies it would
-    /// otherwise take for the whole conversation.
-    @State private var ui: AgentChat.UI?
-    /// The turns there were before the call, whose UI the chat already showed.
-    @State private var before: Set<String> = []
-    /// Voice starting and the call being joined, which hanging up waits for, so stopping voice
-    /// cannot reach the router before starting it does.
-    @State private var starting: Task<Void, Never>?
-    @State private var isHangingUp = false
+    @StateObject private var call: JunoCall
 
-    private var voice: VoiceSession? { current.session }
+    init(chat: AgentChat, session: AgentSession) {
+        self.chat = chat
+        self.session = session
+        _call = StateObject(wrappedValue: JunoCall(session: session, ui: chat.makeUI()))
+    }
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Spacer()
-                Button {
-                    Task { await hangUp() }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.title3.weight(.semibold))
-                        .padding(12)
-                        .background(.secondary.opacity(0.15), in: .circle)
-                }
-                .accessibilityLabel("Back to chat")
-            }
-            .padding(.horizontal)
+        CallScreen(chat: chat, session: session, call: call, state: call.state)
+    }
+}
 
-            if let voice, voice.isCameraEnabled {
-                CameraPreview(voice: voice)
-            }
+/// `VoiceView` on Juno's call, which closes once the call is over.
+private struct CallScreen: View {
+    let chat: AgentChat
+    @ObservedObject var session: AgentSession
+    @ObservedObject var call: JunoCall
+    @ObservedObject var state: VoiceState
 
-            AgentPresence(current: current, isStarting: voice == nil && failure == nil)
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(Brand.storageKey) private var brand = Brand.stream
+    @State private var isChatShown = false
+    @State private var isClosing = false
 
-            if let ui, let turn = latestTurnWithUI {
-                VoiceUI(host: ui, turn: turn)
-                    .environment(\.brand, brand)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-
-            let toolCalls = current.toolCalls(excluding: before)
-            if !toolCalls.isEmpty {
-                ScrollView {
-                    ToolCallsPanel(toolCalls: toolCalls, showToolCalls: true)
-                        .padding(.horizontal)
-                }
-                .frame(maxHeight: 132)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let request = chat.approvals.first {
-                ApprovalCard(request: request, session: session)
-                    .id(request.id)
-                    .padding(.horizontal)
-            }
-            if let failure = failure ?? voice?.failure?.localizedDescription
-                ?? voice?.cameraFailure?.localizedDescription
-            {
-                Text(failure)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-            }
-            if let voice {
-                CallControls(voice: voice) {
-                    Task { await hangUp() }
-                }
-                .padding(.bottom)
-            }
+    var body: some View {
+        VoiceView(
+            state: state,
+            autoStart: true,
+            title: "Juno",
+            onOpenChat: { isChatShown = true },
+            viewFactory: JunoVoiceFactory(call: call) { Task { await close() } }
+        )
+        .environment(\.brand, brand)
+        .sheet(isPresented: $isChatShown) {
+            CallChat(chat: chat)
+                .environment(\.brand, brand)
         }
-        // The card grows as Juno writes it, which moves the glow above it: both ease into place.
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: latestTurnWithUI?.ui?.customData)
-        .task {
-            let starting = Task { await start() }
-            self.starting = starting
-            await withTaskCancellationHandler { await starting.value } onCancel: { starting.cancel() }
+        .onChange(of: state.phase) { before, phase in
+            // Hung up, here or by Juno.
+            if before.isActive, phase == .idle { Task { await close() } }
         }
-        .onChange(of: voice?.session.state) { _, state in
-            // Juno left, or the call's socket stopped: hang up, rather than leave this phone and
+        .onChange(of: session.state) { _, state in
+            // The session ended, or its socket stopped: hang up, rather than leave this phone and
             // Juno on a call nothing shows.
-            if state == .ended { Task { await hangUp() } }
+            if state == .ended { self.state.hangUp() }
         }
-        .onChange(of: voice?.session.isOnCall) { wasOnCall, isOnCall in
-            // Voice stopped, here or on another device, which carries the conversation on in
-            // writing: leave the call Juno left. Voice is not stopped again, which would end a
-            // call started since. Only Juno leaving counts, not the call's session arriving.
-            if wasOnCall == true, isOnCall == false { Task { await hangUp(stoppingVoice: false) } }
+        .onChange(of: session.isOnCall) { wasOnCall, isOnCall in
+            // Voice stopped on another device, which carries the conversation on in writing: leave
+            // the call Juno left.
+            if wasOnCall, !isOnCall { state.hangUp() }
         }
-    }
-
-    /// The newest of Juno's turns on the call that wrote UI, once a statement of it is finished.
-    private var latestTurnWithUI: Turn? {
-        voice?.session.turns.last {
-            $0.speaker.isAgent && $0.ui?.content.isEmpty == false && !before.contains($0.id)
+        .onDisappear {
+            Task { await call.end() }
         }
     }
 
-    private func start() async {
-        ui = chat.makeUI()
-        do {
-            try await session.startVoice()
-            // On the chat's own session, so the call has the chat's socket, tools and approvals
-            // rather than a second socket of its own.
-            let voice = try VoiceSession(session)
-            before = Set(voice.session.turns.map(\.id))
-            current.session = voice
-            await voice.join()
-        } catch is CancellationError {
-        } catch {
-            failure = error.localizedDescription
-        }
-    }
-
-    /// Leaves the call and, with `stoppingVoice`, takes the agent off it, which carries the
-    /// conversation on in writing. Leaving a voice session made on the chat's session leaves only
-    /// the call: the chat keeps following the session, which `end()` would close.
-    private func hangUp(stoppingVoice: Bool = true) async {
-        guard !isHangingUp else { return }
-        isHangingUp = true
-        starting?.cancel()
-        await starting?.value
-        await voice?.leave()
-        if stoppingVoice {
-            _ = try? await session.stopVoice()
-        }
+    private func close() async {
+        guard !isClosing else { return }
+        isClosing = true
+        await call.end()
         dismiss()
     }
 }
 
-/// The voice session once a call has started, for the views to observe: a view observes an
-/// object it is given when it is made, and the session comes later. A change to the session, or
-/// to its conversation, is a change to this.
+/// The call voice mode is on, made on the chat's session.
 @MainActor
-private final class CurrentVoice: ObservableObject {
-    @Published var session: VoiceSession? {
+private final class JunoCall: ObservableObject {
+    /// The voice session once a call has started, for its camera and what Juno shows. A change to
+    /// it, or to its conversation, is a change to this.
+    @Published private(set) var voice: VoiceSession? {
         didSet {
-            toolCallStarts = [:]
-            following = session?.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+            following = voice?.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         }
     }
 
     private var following: AnyCancellable?
-    /// When each tool call shown began, on this phone's clock.
-    private var toolCallStarts: [String: Date] = [:]
+    /// Shows the UI of what is said on the call, apart from the chat's, whose replies it would
+    /// otherwise take for the whole conversation.
+    let ui: AgentChat.UI
+    /// The turns there were before the call, whose UI the chat already showed.
+    private(set) var before: Set<String> = []
 
-    /// The tools Juno calls for its answer on the call, until it starts to talk: the turns in
-    /// `before`, said before the call, show theirs in the chat.
-    func toolCalls(excluding before: Set<String>) -> [ToolCall] {
-        guard let session else { return [] }
-        return ToolCall.latestAnswer(in: session.session.conversation, excluding: before, startedAt: &toolCallStarts)
+    private(set) lazy var state = VoiceState.create { [weak self] in
+        guard let self else { throw CancellationError() }
+        return try await self.start()
+    }
+
+    private let session: AgentSession
+
+    init(session: AgentSession, ui: AgentChat.UI) {
+        self.session = session
+        self.ui = ui
+    }
+
+    private func start() async throws -> VoiceSession {
+        // Still on when a call that failed is tried again.
+        if session.session.callID.isEmpty || !session.isOnCall {
+            try await session.startVoice()
+        }
+        // On the chat's own session, so the call has the chat's socket, tools and approvals
+        // rather than a second socket of its own.
+        let voice = try VoiceSession(session)
+        before = Set(session.turns.map(\.id))
+        self.voice = voice
+        return voice
+    }
+
+    /// Leaves the call and takes Juno off it, which carries the conversation on in writing. The
+    /// chat keeps following the session. A call left already is left as it is.
+    func end() async {
+        await state.close()
+        guard session.isOnCall else { return }
+        _ = try? await session.stopVoice()
+    }
+}
+
+/// What Juno adds to the SDK's call screen: the camera, and the UI it writes while it talks.
+private final class JunoVoiceFactory: VoiceViewFactory {
+    let call: JunoCall
+    let onClose: @MainActor () -> Void
+
+    init(call: JunoCall, onClose: @escaping @MainActor () -> Void) {
+        self.call = call
+        self.onClose = onClose
+    }
+
+    func makeTopBar(options: VoiceTopBarOptions) -> some View {
+        VoiceTopBar(title: options.title, phase: options.phase, callStartedAt: options.callStartedAt)
+            .overlay(alignment: .leading) {
+                // A call that failed, or whose microphone was not allowed, has no hang-up button,
+                // only one that tries again.
+                if !options.phase.isActive {
+                    TopBarButton(icon: "xmark", label: "Back to chat", action: onClose)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if let voice = call.voice, options.phase.isActive {
+                    CameraButton(voice: voice)
+                }
+            }
+    }
+
+    func makeIndicator(options: IndicatorOptions) -> some View {
+        JunoIndicator(
+            glow: VoiceIndicator(
+                phase: options.phase, audioLevel: options.audioLevel, visual: options.visual, colors: options.colors,
+                listeningColors: options.listeningColors, showStatusLabel: false),
+            call: call)
+    }
+}
+
+private struct TopBarButton: View {
+    let icon: String
+    let label: String
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .background(.secondary.opacity(0.15), in: .circle)
+        }
+        .padding(.horizontal)
+        .accessibilityLabel(label)
+    }
+}
+
+private struct CameraButton: View {
+    @ObservedObject var voice: VoiceSession
+
+    var body: some View {
+        TopBarButton(
+            icon: voice.isCameraEnabled ? "video.fill" : "video.slash.fill",
+            label: voice.isCameraEnabled ? "Stop showing Juno" : "Show Juno the camera"
+        ) {
+            Task { await voice.setCameraEnabled(!voice.isCameraEnabled) }
+        }
+        .disabled(voice.call == nil)
+    }
+}
+
+/// The conversation over the call, which goes on under it.
+private struct CallChat: View {
+    let chat: AgentChat
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            MessageList(state: chat.state, ui: chat.ui)
+                .environment(chat)
+                .navigationTitle("Juno")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+/// The glow, what the camera shows above it, and under it the UI of the newest of Juno's turns on
+/// the call that has one.
+private struct JunoIndicator: View {
+    let glow: VoiceIndicator
+    @ObservedObject var call: JunoCall
+
+    /// The newest of Juno's turns on the call that wrote UI, once a statement of it is finished.
+    private var latestTurnWithUI: Turn? {
+        call.voice?.session.turns.last {
+            $0.speaker.isAgent && $0.ui?.content.isEmpty == false && !call.before.contains($0.id)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            if let voice = call.voice {
+                CameraPreview(voice: voice)
+            }
+            glow
+            if let turn = latestTurnWithUI {
+                VoiceUI(host: call.ui, turn: turn)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        // The card grows as Juno writes it, which moves the glow above it: both ease into place.
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: latestTurnWithUI?.ui?.customData)
     }
 }
 
@@ -202,7 +276,7 @@ private struct VoiceUI: View {
             let view = AIUIView(host: host, document: document, messageID: turn.id)
             if view.canShow {
                 ScrollView {
-                    view.padding(.horizontal)
+                    view
                 }
                 .frame(maxHeight: 300)
                 .fixedSize(horizontal: false, vertical: true)
@@ -211,247 +285,22 @@ private struct VoiceUI: View {
     }
 }
 
-/// What the camera shows, which is what Juno sees when it looks.
+/// What the camera shows, which is what Juno sees when it looks, or why there is nothing to see.
 private struct CameraPreview: View {
-    let voice: VoiceSession
-
-    var body: some View {
-        VoiceCameraPreview(voice: voice)
-            .background(.secondary.opacity(0.15))
-            .clipShape(.rect(cornerRadius: 20))
-            .frame(height: 260)
-            .padding(.horizontal)
-            .accessibilityLabel("What Juno sees")
-    }
-}
-
-/// The camera, mute, and back to the chat.
-private struct CallControls: View {
     @ObservedObject var voice: VoiceSession
-    let onHangUp: () -> Void
 
     var body: some View {
-        HStack(spacing: 24) {
-            Button {
-                Task { await voice.setCameraEnabled(!voice.isCameraEnabled) }
-            } label: {
-                Image(systemName: voice.isCameraEnabled ? "video.fill" : "video.slash.fill")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-            }
-            .buttonStyle(.bordered)
-            .clipShape(.circle)
-            .disabled(voice.call == nil)
-            .accessibilityLabel(voice.isCameraEnabled ? "Stop showing Juno" : "Show Juno the camera")
-
-            Button {
-                Task { await voice.setMuted(!voice.isMuted) }
-            } label: {
-                Image(systemName: voice.isMuted ? "mic.slash.fill" : "mic.fill")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-            }
-            .buttonStyle(.bordered)
-            .clipShape(.circle)
-            .disabled(voice.call == nil)
-
-            Button(action: onHangUp) {
-                Image(systemName: "phone.down.fill")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.red)
-            .clipShape(.circle)
-        }
-    }
-}
-
-/// The glow, moving with whoever is talking, a word for what the agent is doing, and the
-/// captions.
-///
-/// While the agent speaks, the glow moves with its voice in Stream's colors; while the person
-/// holding the phone speaks, with theirs in `Self.personColors`, crossfading between the two.
-/// Its own view so that the levels, read thirty times a second, redraw only this.
-private struct AgentPresence: View {
-    @ObservedObject var current: CurrentVoice
-    let isStarting: Bool
-
-    private var voice: VoiceSession? { current.session }
-
-    /// The colors the glow takes while the person is talking. The agent's are the
-    /// appearance's, which is Stream's accent.
-    private static let personColors = [Color(hue: 0, saturation: 0.85, brightness: 1)]
-
-    /// How long after the agent was last heard the microphone is still ignored, so what is left
-    /// of its voice after echo cancellation never reads as the person.
-    private static let echoTail: TimeInterval = 0.3
-
-    @State private var agentMeter = VoiceMeter(audible: 0.04)
-    /// Higher, and held a moment, so room noise does not count as the person talking.
-    @State private var personMeter = VoiceMeter(audible: 0.1, onset: 0.12)
-    /// Who is talking and how loud, or nil while nobody is. This comes from the audio rather
-    /// than the session: a reply is written before it is spoken and is done before the agent
-    /// stops talking, and the person is transcribed only after they have started.
-    @State private var heard: Heard?
-    @State private var captions = Captions()
-
-    private enum Speaker {
-        case agent, person
-    }
-
-    private struct Heard: Equatable {
-        var speaker: Speaker
-        var level: Double
-    }
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            VoiceGlow(
-                state: state,
-                colors: heard?.speaker == .person ? Self.personColors : nil,
-                audioLevel: heard?.level)
-                .frame(maxWidth: 320, maxHeight: 320)
-                .aspectRatio(1, contentMode: .fit)
-            Text(status)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.2), value: status)
-            Spacer()
-            CaptionView(caption: captions.caption, isVisible: captions.isVisible)
-        }
-        .task(id: voice?.call?.cId) {
-            guard let call = voice?.call else { return }
-            // The microphone is metered as the call's microphone tap, which reads each frame
-            // after WebRTC's processing and leaves it as it was.
-            call.microphoneTap = personMeter.tap
-            // The agent is the call's other participant. Its track can change when the call
-            // joins again, so the meter follows whichever one is current.
-            var metered: RTCAudioTrack?
-            defer {
-                metered?.remove(agentMeter.renderer)
-                call.microphoneTap = nil
-            }
-            for await track in call.$remoteAudio.values {
-                guard track !== metered else { continue }
-                metered?.remove(agentMeter.renderer)
-                track?.add(agentMeter.renderer)
-                metered = track
-            }
-        }
-        .task(id: voice?.call?.cId) {
-            heard = nil
-            captions = Captions()
-            guard let voice, voice.call != nil else { return }
-            var agentLastHeard = -TimeInterval.infinity
-            var last = ProcessInfo.processInfo.systemUptime
-            while !Task.isCancelled {
-                let now = ProcessInfo.processInfo.systemUptime
-                let agent = agentMeter.read()
-                let person = personMeter.read()
-                // The agent first: while its voice plays, the microphone hears it too.
-                if let agent {
-                    agentLastHeard = now
-                    heard = Heard(speaker: .agent, level: agent)
-                } else if let person, now - agentLastHeard > Self.echoTail {
-                    heard = Heard(speaker: .person, level: person)
-                } else {
-                    heard = nil
-                }
-                captions.update(
-                    turn: voice.session.turns.last,
-                    agentIsAudible: agent != nil,
-                    agentIsAnswering: isAnswering(voice.session.state),
-                    now: now,
-                    elapsed: now - last)
-                last = now
-                try? await Task.sleep(for: .milliseconds(33))
-            }
-        }
-    }
-
-    private func isAnswering(_ state: Conversation.State) -> Bool {
-        switch state {
-        case .responding, .working: true
-        default: false
-        }
-    }
-
-    private var state: CallConnectionState {
-        guard let voice else { return isStarting ? .connecting : .idle }
-        guard voice.call != nil else { return .connecting }
-        switch heard?.speaker {
-        case .person: return .listening
-        case .agent: return .speaking
-        case nil: break
-        }
-        switch voice.session.state {
-        case .listening:
-            return .listening
-        case .responding, .working:
-            return .thinking
-        case .idle, .ended:
-            return .idle
-        }
-    }
-
-    /// What the glow is showing, in words. The line keeps its height so the glow does not
-    /// move as it changes.
-    private var status: String {
-        guard let voice else { return isStarting ? "Connecting" : " " }
-        guard voice.call != nil else { return "Connecting" }
-        switch heard?.speaker {
-        case .person: return "Listening"
-        case .agent: return "Speaking"
-        case nil: break
-        }
-        switch voice.session.state {
-        case .listening:
-            return "Listening"
-        case .responding:
-            return "Thinking"
-        case .working(let skills):
-            return "Working on " + skills.map { $0.replacingOccurrences(of: "_", with: " ") }
-                .joined(separator: " and ")
-        case .idle, .ended:
-            return "Ready"
-        }
-    }
-}
-
-/// A tool's question, asked over the call with Stream's approval card. The tool runs only once
-/// it is allowed, and the agent is told when it is not.
-private struct ApprovalCard: View {
-    let request: ToolApprovalRequest
-    let session: AgentSession
-
-    @State private var isSending = false
-    @State private var failed = false
-
-    var body: some View {
-        ToolApprovalCard(
-            approval: ToolApproval(
-                id: request.id,
-                title: request.approval.title,
-                message: request.approval.message ?? "",
-                reason: request.reason.isEmpty ? nil : request.reason,
-                allowTitle: request.approval.allowTitle ?? "Allow",
-                declineTitle: request.approval.declineTitle ?? "Decline",
-                isSending: isSending,
-                failed: failed)
-        ) { allowed in
-            isSending = true
-            failed = false
-            Task {
-                do {
-                    try await session.decide(request.id, allowed: allowed)
-                } catch {
-                    isSending = false
-                    failed = true
-                }
-            }
+        if voice.isCameraEnabled {
+            VoiceCameraPreview(voice: voice)
+                .background(.secondary.opacity(0.15))
+                .clipShape(.rect(cornerRadius: 20))
+                .frame(height: 260)
+                .accessibilityLabel("What Juno sees")
+        } else if let failure = voice.cameraFailure {
+            Text(failure.localizedDescription)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .multilineTextAlignment(.center)
         }
     }
 }

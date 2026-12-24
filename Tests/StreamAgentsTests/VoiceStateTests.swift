@@ -294,6 +294,7 @@ import Testing
         state.start()
         #expect(state.isActive)
         #expect(state.phase == .listening)
+        #expect(state.callStartedAt != nil)
 
         state.toggleMute()
         #expect(state.isMuted)
@@ -301,6 +302,38 @@ import Testing
         state.hangUp()
         #expect(!state.isActive)
         #expect(state.phase == .idle)
+        #expect(state.callStartedAt == nil)
+    }
+
+    @Test func aCallsTimeReadsInMinutesAndThenHours() {
+        #expect(VoiceTopBar.format(-1) == "00:00")
+        #expect(VoiceTopBar.format(41.99) == "00:42", "a tick a hair before its second")
+        #expect(VoiceTopBar.format(42.5) == "00:42")
+        #expect(VoiceTopBar.format(3599) == "59:59")
+        #expect(VoiceTopBar.format(3642) == "01:00:42")
+    }
+
+    @Test func theBandSaysTheWordsAndOtherwiseWhatTheCallIsDoing() {
+        func line(_ caption: VoiceCaption?, _ phase: CallConnectionState?, muted: Bool = false) -> VoiceCaptionLine? {
+            VoiceCaptionLine(caption: caption, phase: phase, isMuted: muted)
+        }
+        let words = VoiceCaption(text: "It's sunny.", isUser: false)
+        let faded = VoiceCaption(text: "It's sunny.", isUser: false, isVisible: false)
+
+        #expect(line(nil, .connecting)?.text == "Connecting…")
+        #expect(line(nil, .thinking)?.text == "Thinking…")
+        #expect(line(nil, .working(["web_search"]))?.text == "Working on web search…")
+        #expect(line(nil, .speaking) == nil, "the words come at once")
+        #expect(line(words, .thinking)?.text == "It's sunny.")
+        #expect(line(faded, .thinking)?.text == "Thinking…")
+
+        #expect(line(faded, .ready, muted: true)?.text == "You're muted")
+        #expect(line(faded, .ready, muted: true)?.isSecondary == true)
+        #expect(line(words, .speaking, muted: true)?.text == "It's sunny.", "an answer under way goes on")
+
+        #expect(line(nil, .idle, muted: true) == nil)
+        #expect(line(nil, .failed) == nil)
+        #expect(line(faded, nil) == nil, "captions only")
     }
 }
 

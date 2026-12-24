@@ -95,7 +95,7 @@ Add only the products your app needs. An app that only chats never downloads, co
 | --- | --- | --- |
 | `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
+| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceTopBar`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
@@ -209,7 +209,7 @@ import StreamAgentsVoice
 var body: some View {
     AgentSessionView(state: state, componentFactory: MicButton { inVoice = true })
         .sheet(isPresented: $inVoice, onDismiss: { state.voice.hangUp() }) {
-            VoiceView(state: state.voice, autoStart: true)
+            VoiceView(state: state.voice, autoStart: true, title: "My Agent")
         }
 }
 
@@ -227,7 +227,7 @@ private struct MicButton: AgentSessionComponentFactory {
 }
 ```
 
-For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`. To let an agent with the `vision` skill see through the back camera, join with `await voice.join(camera: true)` or call `await voice.setCameraEnabled(true)` later, and show what it sees with `VoiceCameraPreview(voice: voice)`. The camera runs on the phone, beside the call: the call stays audio only, and the agent gets only the frames its vision skill asks for. A camera that could not start says why in `voice.cameraFailure`.
+Pass `onOpenChat:` to add a button that shows the conversation while the call goes on. For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`. To let an agent with the `vision` skill see through the back camera, join with `await voice.join(camera: true)` or call `await voice.setCameraEnabled(true)` later, and show what it sees with `VoiceCameraPreview(voice: voice)`. The camera runs on the phone, beside the call: the call stays audio only, and the agent gets only the frames its vision skill asks for. A camera that could not start says why in `voice.cameraFailure`.
 
 ### 4. Run tools on the phone
 

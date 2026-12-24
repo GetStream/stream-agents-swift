@@ -34,7 +34,7 @@ public protocol VoiceViewFactory {
 @available(iOS 15.0, macOS 12.0, *)
 public extension VoiceViewFactory {
     func makeTopBar(options: VoiceTopBarOptions) -> some View {
-        EmptyView()
+        VoiceTopBar(title: options.title, phase: options.phase, callStartedAt: options.callStartedAt)
     }
 
     func makeIndicator(options: IndicatorOptions) -> some View {
@@ -43,7 +43,8 @@ public extension VoiceViewFactory {
             audioLevel: options.audioLevel,
             visual: options.visual,
             colors: options.colors,
-            listeningColors: options.listeningColors
+            listeningColors: options.listeningColors,
+            showStatusLabel: false
         )
     }
 
@@ -56,11 +57,11 @@ public extension VoiceViewFactory {
     }
 
     func makeCaptions(options: CaptionsOptions) -> some View {
-        VoiceCaptions(caption: options.caption)
+        VoiceCaptions(caption: options.caption, phase: options.phase, isMuted: options.isMuted)
     }
 
     func makeControls(options: ControlsOptions) -> some View {
-        VoiceControls(state: options.state, onStart: options.onStart)
+        VoiceControls(state: options.state, onStart: options.onStart, onOpenChat: options.onOpenChat)
     }
 }
 

@@ -22,6 +22,9 @@ public final class VoiceState: ObservableObject {
     @Published public private(set) var isMuted = false
     /// Whether this device is on the call.
     @Published public private(set) var isCallJoined = false
+    /// When this device joined the call it is on, for a screen that counts how long it has lasted,
+    /// or nil while it is on none.
+    @Published public private(set) var callStartedAt: Date?
     @Published public private(set) var caption: VoiceCaption?
     /// The question a tool asks before its call runs, waiting for `decideTool`.
     @Published public private(set) var pendingApproval: ToolApproval?
@@ -93,6 +96,7 @@ public final class VoiceState: ObservableObject {
         toolCalls: [ToolCall] = [],
         error: String? = nil,
         audioLevel: Double? = 0.55,
+        callStartedAt: Date? = nil,
         onStart: @escaping @MainActor () -> Void = {},
         onHangUp: @escaping @MainActor () -> Void = {},
         onDecideTool: @escaping @MainActor (_ toolCallID: String, _ allowed: Bool) -> Void = { _, _ in }
@@ -106,6 +110,7 @@ public final class VoiceState: ObservableObject {
         state.toolCalls = toolCalls
         state.error = error
         state.audioLevel = audioLevel
+        state.callStartedAt = callStartedAt
         return state
     }
 
@@ -117,6 +122,7 @@ public final class VoiceState: ObservableObject {
         case .preview(let preview):
             phase = .listening
             isCallJoined = true
+            callStartedAt = Date()
             error = nil
             preview.onStart()
         case .live(let create, _):
@@ -131,6 +137,7 @@ public final class VoiceState: ObservableObject {
             requests.cancelAll()
             let leaving = leaving
             phase = .connecting
+            callStartedAt = nil
             error = nil
             caption = nil
             toolCalls = []
@@ -223,6 +230,7 @@ public final class VoiceState: ObservableObject {
         if case .preview(let preview) = mode {
             phase = .idle
             isCallJoined = false
+            callStartedAt = nil
             caption = nil
             audioLevel = nil
             preview.onHangUp()
@@ -238,6 +246,7 @@ public final class VoiceState: ObservableObject {
         phase = .idle
         isMuted = false
         isCallJoined = false
+        callStartedAt = nil
         caption = nil
         pendingApproval = nil
         toolCalls = []
@@ -316,6 +325,7 @@ public final class VoiceState: ObservableObject {
     private func joined(_ call: VoiceCall?, on voice: VoiceSession) {
         let wasJoined = isCallJoined
         isCallJoined = call != nil
+        callStartedAt = call == nil ? nil : callStartedAt ?? Date()
         stopMetering()
         if let call {
             meter(call, on: voice)
@@ -354,7 +364,7 @@ public final class VoiceState: ObservableObject {
         pendingApproval = ToolApproval(
             id: request.id, title: request.approval.title, message: request.approval.message ?? "",
             reason: request.reason.nonBlank, allowTitle: request.approval.allowTitle.nonBlank ?? "Allow",
-            declineTitle: request.approval.declineTitle.nonBlank ?? "Decline", isSending: shown?.isSending ?? false,
+            declineTitle: request.approval.declineTitle.nonBlank ?? "Don't Allow", isSending: shown?.isSending ?? false,
             failed: shown?.failed ?? false)
     }
 
