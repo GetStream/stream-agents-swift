@@ -68,8 +68,14 @@ struct VoiceMuteButton: View {
         }
         .buttonStyle(
             VoiceControlButtonStyle(
-                foreground: Color(state.isMuted ? tokenColors.textOnInverse : tokenColors.buttonSecondaryTextOnAccent),
-                background: Color(state.isMuted ? tokenColors.backgroundCoreInverse : tokenColors.buttonSecondaryBackground)
+                foreground: Color(
+                    !state.isCallJoined
+                        ? tokenColors.textDisabled
+                        : state.isMuted ? tokenColors.textOnInverse : tokenColors.buttonSecondaryTextOnAccent),
+                background: Color(
+                    !state.isCallJoined
+                        ? tokenColors.backgroundUtilityDisabled
+                        : state.isMuted ? tokenColors.backgroundCoreInverse : tokenColors.buttonSecondaryBackground)
             )
         )
         .disabled(!state.isCallJoined)

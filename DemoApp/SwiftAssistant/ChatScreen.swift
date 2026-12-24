@@ -118,9 +118,7 @@ struct ChatScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .floatingComposer { composerBar }
         .fullScreenCover(isPresented: $isVoiceShown) {
-            if let session = state.session {
-                VoiceMode(chat: chat, session: session)
-            }
+            VoiceMode(chat: chat)
         }
         .task {
             guard sessionID != nil else { return }
@@ -213,27 +211,11 @@ struct ChatScreen: View {
         return true
     }
 
-    /// Switches to voice mode on this conversation, starting a session for a new one.
+    /// Switches to voice mode on this conversation. It shows at once, and starts a session for a
+    /// new one as it connects.
     private func talk() {
-        Task {
-            if await use() != nil {
-                isVoiceShown = true
-            }
-        }
-    }
-
-    /// The conversation's session, opened if it is not yet, and marked used. Says why when it
-    /// cannot be opened.
-    private func use() async -> AgentSession? {
         failure = nil
-        do {
-            return try await chat.use()
-        } catch is CancellationError {
-            return nil
-        } catch {
-            failure = error.localizedDescription
-            return nil
-        }
+        isVoiceShown = true
     }
 }
 

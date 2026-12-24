@@ -6,7 +6,8 @@ import StreamAgentsVoice
 
 /// Talking to Juno, full screen, in the conversation that was open: the SDK's `VoiceView`.
 ///
-/// Voice is started on the chat's own session, so the agent joins its call with everything
+/// It shows at once, connecting, while the chat's session is opened if it is not yet, which takes
+/// seconds for a new conversation. Voice is started on the chat's own session, so the agent joins its call with everything
 /// said so far, and what is said on the call is written into the same channel: the chat shows
 /// it once voice mode is closed, or over the call with the chat button. The call is followed on
 /// the chat's session too, whose socket runs this phone's tools and carries the person's answers
@@ -20,26 +21,22 @@ import StreamAgentsVoice
 /// spoken, and tapping it asks Juno in the conversation, as in the chat.
 struct VoiceMode: View {
     let chat: AgentChat
-    /// The chat's session, which voice is started on.
-    let session: AgentSession
 
     @StateObject private var call: JunoCall
 
-    init(chat: AgentChat, session: AgentSession) {
+    init(chat: AgentChat) {
         self.chat = chat
-        self.session = session
-        _call = StateObject(wrappedValue: JunoCall(session: session, ui: chat.makeUI()))
+        _call = StateObject(wrappedValue: JunoCall(chat: chat))
     }
 
     var body: some View {
-        CallScreen(chat: chat, session: session, call: call, state: call.state)
+        CallScreen(chat: chat, call: call, state: call.state)
     }
 }
 
 /// `VoiceView` on Juno's call, which closes once the call is over.
 private struct CallScreen: View {
     let chat: AgentChat
-    @ObservedObject var session: AgentSession
     @ObservedObject var call: JunoCall
     @ObservedObject var state: VoiceState
 
@@ -65,15 +62,15 @@ private struct CallScreen: View {
             // Hung up, here or by Juno.
             if before.isActive, phase == .idle { Task { await close() } }
         }
-        .onChange(of: session.state) { _, state in
+        .onChange(of: call.voice?.session.state) { _, state in
             // The session ended, or its socket stopped: hang up, rather than leave this phone and
             // Juno on a call nothing shows.
             if state == .ended { self.state.hangUp() }
         }
-        .onChange(of: session.isOnCall) { wasOnCall, isOnCall in
+        .onChange(of: call.voice?.session.isOnCall) { wasOnCall, isOnCall in
             // Voice stopped on another device, which carries the conversation on in writing: leave
             // the call Juno left.
-            if wasOnCall, !isOnCall { state.hangUp() }
+            if wasOnCall == true, isOnCall == false { state.hangUp() }
         }
         .onDisappear {
             Task { await call.end() }
@@ -111,17 +108,28 @@ private final class JunoCall: ObservableObject {
         return try await self.start()
     }
 
-    private let session: AgentSession
+    private let chat: AgentChat
+    /// The chat's session, which voice is started on, once it is open.
+    private var session: AgentSession?
+    /// Whether Juno was asked onto the call with no answer read, as when the person hangs up while
+    /// connecting: Juno may be on it before `isOnCall` says so.
+    private var isVoiceUnanswered = false
 
-    init(session: AgentSession, ui: AgentChat.UI) {
-        self.session = session
-        self.ui = ui
+    init(chat: AgentChat) {
+        self.chat = chat
+        ui = chat.makeUI()
     }
 
     private func start() async throws -> VoiceSession {
+        let session = try await chat.use()
+        // Hung up while the session opened: Juno is not asked onto the call.
+        try Task.checkCancellation()
+        self.session = session
         // Still on when a call that failed is tried again.
         if session.session.callID.isEmpty || !session.isOnCall {
+            isVoiceUnanswered = true
             try await session.startVoice()
+            isVoiceUnanswered = false
         }
         // On the chat's own session, so the call has the chat's socket, tools and approvals
         // rather than a second socket of its own.
@@ -135,7 +143,8 @@ private final class JunoCall: ObservableObject {
     /// chat keeps following the session. A call left already is left as it is.
     func end() async {
         await state.close()
-        guard session.isOnCall else { return }
+        guard let session, session.isOnCall || isVoiceUnanswered else { return }
+        isVoiceUnanswered = false
         _ = try? await session.stopVoice()
     }
 }
@@ -229,22 +238,29 @@ private struct JunoControls: View {
 
     private let colors = AIAppearance.shared.tokens.colors
 
+    /// The colors of the buttons that do nothing until the call is joined, dimmed until then.
+    private var foreground: UIColor {
+        state.isCallJoined ? colors.buttonSecondaryTextOnAccent : colors.textDisabled
+    }
+    private var background: UIColor {
+        state.isCallJoined ? colors.buttonSecondaryBackground : colors.backgroundUtilityDisabled
+    }
+
     var body: some View {
         HStack(spacing: 24) {
             if state.isActive {
                 CallButton(
                     icon: state.isMuted ? "mic.slash.fill" : "mic.fill",
                     label: state.isMuted ? "Unmute microphone" : "Mute microphone",
-                    foreground: state.isMuted ? colors.textOnInverse : colors.buttonSecondaryTextOnAccent,
-                    background: state.isMuted ? colors.backgroundCoreInverse : colors.buttonSecondaryBackground
+                    foreground: state.isMuted ? colors.textOnInverse : foreground,
+                    background: state.isMuted ? colors.backgroundCoreInverse : background
                 ) {
                     state.toggleMute()
                 }
                 .disabled(!state.isCallJoined)
                 CallButton(
                     icon: "message.fill", label: "Open chat",
-                    foreground: state.isCallJoined ? colors.buttonSecondaryTextOnAccent : colors.textDisabled,
-                    background: state.isCallJoined ? colors.buttonSecondaryBackground : colors.backgroundUtilityDisabled,
+                    foreground: foreground, background: background,
                     action: onOpenChat
                 )
                 .disabled(!state.isCallJoined)
@@ -263,6 +279,7 @@ private struct JunoControls: View {
                         .padding(.vertical, 16)
                         .background(Color(colors.buttonPrimaryBackground), in: .capsule)
                 }
+                .accessibilityLabel(state.phase == .failed ? "Retry voice call" : "Start voice call")
             }
         }
         .frame(minHeight: 64)

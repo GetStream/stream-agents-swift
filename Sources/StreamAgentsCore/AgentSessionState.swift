@@ -291,6 +291,9 @@ private final class LiveChat: Driver {
     /// The latest attempt to open the session. An earlier one can still be waiting, since reading
     /// a channel does not stop when its task is cancelled; it then lets go of what it opened.
     private var attempt = 0
+    /// Whether the agent was asked onto the call with no answer read, as when the person hangs up
+    /// while it is joining: it may be on the call before `isOnCall` says so.
+    private var isVoiceUnanswered = false
 
     init(
         closeOnDispose: Bool, signIn: (@MainActor (URL) async throws -> Bool)?,
@@ -457,14 +460,17 @@ private final class LiveChat: Driver {
         // Hung up while the session opened: the agent is not put on the call.
         try Task.checkCancellation()
         if session.session.callID.isEmpty || !session.isOnCall {
+            isVoiceUnanswered = true
             try await session.startVoice()
+            isVoiceUnanswered = false
         }
         return session
     }
 
     /// The call was hung up: the agent goes back to writing.
     func callLeft() async {
-        guard let session = state?.session, session.isOnCall else { return }
+        guard let session = state?.session, session.isOnCall || isVoiceUnanswered else { return }
+        isVoiceUnanswered = false
         // A session that ended meanwhile has no call to stop.
         _ = try? await session.stopVoice()
     }
