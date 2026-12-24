@@ -10,8 +10,7 @@ import SwiftUI
 /// Mute / Hang up controls while a voice call is active.
 ///
 /// For other buttons, or another order, return a row of your own from
-/// ``VoiceViewFactory/makeControls(options:)``. ``VoiceMuteButton``, ``VoiceHangUpButton`` and
-/// ``VoiceStartButton`` are this one's buttons, and ``VoiceControlButtonStyle`` gives yours their look.
+/// ``VoiceViewFactory/makeControls(options:)``.
 @available(iOS 15.0, macOS 12.0, *)
 public struct VoiceControls: View {
     @ObservedObject public var state: VoiceState
@@ -49,7 +48,7 @@ public struct VoiceControls: View {
 
 /// Turns the microphone off and on. It does nothing until the call is joined.
 @available(iOS 15.0, macOS 12.0, *)
-public struct VoiceMuteButton: View {
+struct VoiceMuteButton: View {
     @ObservedObject private var state: VoiceState
     private let action: (@MainActor () -> Void)?
 
@@ -58,12 +57,12 @@ public struct VoiceMuteButton: View {
     /// - Parameters:
     ///   - state: The call.
     ///   - action: What a tap does, or nil for `state.toggleMute()`.
-    public init(state: VoiceState, action: (@MainActor () -> Void)? = nil) {
+    init(state: VoiceState, action: (@MainActor () -> Void)? = nil) {
         self.state = state
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action ?? { state.toggleMute() }) {
             Image(systemName: state.isMuted ? "mic.slash.fill" : "mic.fill")
         }
@@ -80,7 +79,7 @@ public struct VoiceMuteButton: View {
 
 /// Ends the call.
 @available(iOS 15.0, macOS 12.0, *)
-public struct VoiceHangUpButton: View {
+struct VoiceHangUpButton: View {
     private let state: VoiceState
     private let action: (@MainActor () -> Void)?
 
@@ -89,12 +88,12 @@ public struct VoiceHangUpButton: View {
     /// - Parameters:
     ///   - state: The call.
     ///   - action: What a tap does, or nil for `state.hangUp()`.
-    public init(state: VoiceState, action: (@MainActor () -> Void)? = nil) {
+    init(state: VoiceState, action: (@MainActor () -> Void)? = nil) {
         self.state = state
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action ?? { state.hangUp() }) {
             Image(systemName: "phone.down.fill")
         }
@@ -110,7 +109,7 @@ public struct VoiceHangUpButton: View {
 
 /// Starts a call: "Talk", or "Retry" after one that failed.
 @available(iOS 15.0, macOS 12.0, *)
-public struct VoiceStartButton: View {
+struct VoiceStartButton: View {
     @ObservedObject private var state: VoiceState
     private let action: @MainActor () -> Void
 
@@ -122,12 +121,12 @@ public struct VoiceStartButton: View {
     ///   - state: The call.
     ///   - action: What a tap does. In a factory it is ``ControlsOptions/onStart``, which asks for
     ///     the microphone first.
-    public init(state: VoiceState, action: @escaping @MainActor () -> Void) {
+    init(state: VoiceState, action: @escaping @MainActor () -> Void) {
         self.state = state
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action) {
             HStack(spacing: layout.spacingXs) {
                 Image(systemName: "mic.fill")
@@ -146,45 +145,19 @@ public struct VoiceStartButton: View {
 
 /// The round look of the call's buttons, for an icon as the button's label.
 @available(iOS 15.0, macOS 12.0, *)
-public struct VoiceControlButtonStyle: ButtonStyle {
+struct VoiceControlButtonStyle: ButtonStyle {
     static let size: CGFloat = 64
 
-    private let foreground: Color?
-    private let background: Color?
+    let foreground: Color
+    let background: Color
 
-    /// - Parameters:
-    ///   - foreground: The icon's color, or nil for the theme's, which is dimmed while the button is disabled.
-    ///   - background: The circle's color, or nil for the theme's, which is dimmed likewise.
-    public init(foreground: Color? = nil, background: Color? = nil) {
-        self.foreground = foreground
-        self.background = background
-    }
-
-    public func makeBody(configuration: Configuration) -> some View {
-        Circled(configuration: configuration, foreground: foreground, background: background)
-    }
-
-    private struct Circled: View {
-        let configuration: Configuration
-        let foreground: Color?
-        let background: Color?
-
-        @Environment(\.isEnabled) private var isEnabled
-        @Injected(\.aiAppearance.tokens.colors) private var tokenColors
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 26))
-                .foregroundStyle(
-                    foreground ?? Color(isEnabled ? tokenColors.buttonSecondaryTextOnAccent : tokenColors.textDisabled))
-                .frame(width: VoiceControlButtonStyle.size, height: VoiceControlButtonStyle.size)
-                .background(
-                    background
-                        ?? Color(isEnabled ? tokenColors.buttonSecondaryBackground : tokenColors.backgroundUtilityDisabled),
-                    in: Circle()
-                )
-                .contentShape(Circle())
-                .opacity(configuration.isPressed ? 0.6 : 1)
-        }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 26))
+            .foregroundStyle(foreground)
+            .frame(width: Self.size, height: Self.size)
+            .background(background, in: Circle())
+            .contentShape(Circle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

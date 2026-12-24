@@ -184,29 +184,71 @@ private final class JunoVoiceFactory: VoiceViewFactory {
     }
 }
 
-/// The SDK's buttons with one between them that shows the conversation while the call goes on.
-struct JunoControls: View {
+/// The call's buttons, with one between them that shows the conversation while the call goes on.
+private struct JunoControls: View {
     @ObservedObject var state: VoiceState
     let onStart: @MainActor () -> Void
     let onOpenChat: @MainActor () -> Void
 
+    private let colors = AIAppearance.shared.tokens.colors
+
     var body: some View {
         HStack(spacing: 24) {
             if state.isActive {
-                VoiceMuteButton(state: state)
-                Button(action: onOpenChat) {
-                    Image(systemName: "message.fill")
+                CallButton(
+                    icon: state.isMuted ? "mic.slash.fill" : "mic.fill",
+                    label: state.isMuted ? "Unmute microphone" : "Mute microphone",
+                    foreground: state.isMuted ? colors.textOnInverse : colors.buttonSecondaryTextOnAccent,
+                    background: state.isMuted ? colors.backgroundCoreInverse : colors.buttonSecondaryBackground
+                ) {
+                    state.toggleMute()
                 }
-                .buttonStyle(VoiceControlButtonStyle())
                 .disabled(!state.isCallJoined)
-                .accessibilityLabel("Open chat")
-                VoiceHangUpButton(state: state)
+                CallButton(
+                    icon: "message.fill", label: "Open chat",
+                    foreground: state.isCallJoined ? colors.buttonSecondaryTextOnAccent : colors.textDisabled,
+                    background: state.isCallJoined ? colors.buttonSecondaryBackground : colors.backgroundUtilityDisabled,
+                    action: onOpenChat
+                )
+                .disabled(!state.isCallJoined)
+                CallButton(
+                    icon: "phone.down.fill", label: "Hang up",
+                    foreground: colors.buttonDestructiveTextOnAccent, background: colors.buttonDestructiveBackground
+                ) {
+                    state.hangUp()
+                }
             } else {
-                VoiceStartButton(state: state, action: onStart)
+                Button(action: onStart) {
+                    Label(state.phase == .failed ? "Retry" : "Talk", systemImage: "mic.fill")
+                        .font(.headline)
+                        .foregroundStyle(Color(colors.buttonPrimaryTextOnAccent))
+                        .padding(.horizontal, 32)
+                        .padding(.vertical, 16)
+                        .background(Color(colors.buttonPrimaryBackground), in: .capsule)
+                }
             }
         }
         .frame(minHeight: 64)
         .padding()
+    }
+}
+
+private struct CallButton: View {
+    let icon: String
+    let label: String
+    let foreground: UIColor
+    let background: UIColor
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 26))
+                .foregroundStyle(Color(foreground))
+                .frame(width: 64, height: 64)
+                .background(Color(background), in: .circle)
+        }
+        .accessibilityLabel(label)
     }
 }
 

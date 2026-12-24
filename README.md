@@ -227,19 +227,19 @@ private struct MicButton: AgentSessionComponentFactory {
 }
 ```
 
-To replace a part of the screen, such as its buttons, pass a `viewFactory:` and return your own from its slot. The SDK's buttons are there to reuse:
+To replace a part of the screen, such as its buttons, pass a `viewFactory:` and return your own from its slot:
 
 ```swift
 final class MyVoiceFactory: VoiceViewFactory {
     func makeControls(options: ControlsOptions) -> some View {
         HStack(spacing: 24) {
             if options.state.isActive {
-                VoiceMuteButton(state: options.state)
-                Button { showChat() } label: { Image(systemName: "message.fill") }
-                    .buttonStyle(VoiceControlButtonStyle())
-                VoiceHangUpButton(state: options.state)
+                Button(options.state.isMuted ? "Unmute" : "Mute") { options.state.toggleMute() }
+                    .disabled(!options.state.isCallJoined)
+                Button("Chat") { showChat() }
+                Button("Hang up", role: .destructive) { options.state.hangUp() }
             } else {
-                VoiceStartButton(state: options.state, action: options.onStart)
+                Button(options.state.phase == .failed ? "Retry" : "Talk", action: options.onStart)
             }
         }
         .padding()
