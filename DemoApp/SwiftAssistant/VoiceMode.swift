@@ -156,7 +156,7 @@ private final class JunoVoiceFactory: VoiceViewFactory {
     }
 
     func makeTopBar(options: VoiceTopBarOptions) -> some View {
-        VoiceTopBar(title: options.title, phase: options.phase, callStartedAt: options.callStartedAt)
+        JunoTopBar(options: options)
             .overlay(alignment: .leading) {
                 // A call that failed, or whose microphone was not allowed, has no hang-up button,
                 // only one that tries again.
@@ -181,6 +181,43 @@ private final class JunoVoiceFactory: VoiceViewFactory {
 
     func makeControls(options: ControlsOptions) -> some View {
         JunoControls(state: options.state, onStart: options.onStart, onOpenChat: onOpenChat)
+    }
+}
+
+/// Who the call is with, and how long it has lasted.
+private struct JunoTopBar: View {
+    let options: VoiceTopBarOptions
+
+    private let colors = AIAppearance.shared.tokens.colors
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(options.title ?? "Juno")
+                .font(.headline)
+                .foregroundStyle(Color(colors.textPrimary))
+                .accessibilityAddTraits(.isHeader)
+            subtitle
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color(colors.textSecondary))
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+    }
+
+    @ViewBuilder
+    private var subtitle: some View {
+        if options.phase == .connecting {
+            Text("Connecting…")
+        } else if options.phase.isActive, let start = options.callStartedAt {
+            TimelineView(.periodic(from: start, by: 1)) { context in
+                // A tick can come a hair before the second it is for.
+                let lasted = Duration.seconds(max(0, context.date.timeIntervalSince(start) + 0.05).rounded(.down))
+                Text("Voice chat · \(lasted.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2))))")
+            }
+        } else {
+            Text("Voice chat")
+        }
     }
 }
 

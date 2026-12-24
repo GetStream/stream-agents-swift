@@ -10,10 +10,10 @@ import SwiftUI
 /// The top of ``VoiceView``: who the call is with, and under it how long the call has lasted, or
 /// that it is still connecting.
 @available(iOS 15.0, macOS 12.0, *)
-public struct VoiceTopBar: View {
-    public let title: String?
-    public let phase: CallConnectionState
-    public let callStartedAt: Date?
+struct VoiceTopBar: View {
+    let title: String?
+    let phase: CallConnectionState
+    let callStartedAt: Date?
 
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.fonts) private var tokenFonts
@@ -23,13 +23,13 @@ public struct VoiceTopBar: View {
     ///   - title: Who the call is with, or nil for "Assistant".
     ///   - phase: Where the call is, such as `VoiceState.phase`.
     ///   - callStartedAt: When the call was joined, such as `VoiceState.callStartedAt`.
-    public init(title: String? = nil, phase: CallConnectionState, callStartedAt: Date?) {
+    init(title: String? = nil, phase: CallConnectionState, callStartedAt: Date?) {
         self.title = title
         self.phase = phase
         self.callStartedAt = callStartedAt
     }
 
-    public var body: some View {
+    var body: some View {
         VStack(spacing: layout.spacingXxxs) {
             Text(title ?? L10n.VoiceCall.title)
                 .font(tokenFonts.headline)

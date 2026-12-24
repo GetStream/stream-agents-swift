@@ -12,7 +12,7 @@ import SwiftUI
 /// Drop-in full-screen voice call UI backed by a ``VoiceState``.
 ///
 /// Handles iOS microphone permission requests cleanly before starting a call, displays who the call
-/// is with and how long it has lasted (``VoiceTopBar``), the live ``VoiceIndicator``, the tools the
+/// is with and how long it has lasted, the live ``VoiceIndicator``, the tools the
 /// agent calls (``VoiceToolCalls``), tool approval cards (``VoiceToolApprovalCard``), inline errors,
 /// ``VoiceCaptions``, and ``VoiceControls``.
 /// Customize any slot by conforming to ``VoiceViewFactory``.

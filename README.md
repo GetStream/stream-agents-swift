@@ -95,7 +95,7 @@ Add only the products your app needs. An app that only chats never downloads, co
 | --- | --- | --- |
 | `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceTopBar`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
+| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
