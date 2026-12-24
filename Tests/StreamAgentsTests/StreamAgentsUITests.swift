@@ -183,7 +183,8 @@ import Testing
         #expect(appearance.colors.toolCallFailure == .systemPink)
         #expect(appearance.colors.toolCallAccent == .systemTeal)
         #expect(appearance.colors.voiceVisualization == [.systemTeal])
-        #expect(appearance.colors.voiceListeningVisualization == [.systemPink, .systemPurple])
+        #expect(appearance.colors.voiceListeningVisualization.isEmpty, "listening keeps the other phases' colors")
+        #expect(appearance.colors.voiceListeningVisualizationPalette == [.systemTeal])
         #expect(!VoiceIndicator.defaultListeningColors.isEmpty)
     }
 

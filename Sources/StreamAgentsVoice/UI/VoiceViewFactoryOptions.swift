@@ -11,7 +11,17 @@ import SwiftUI
 /// that imports both.
 @available(iOS 15.0, macOS 12.0, *)
 public final class VoiceTopBarOptions {
-    public init() {}
+    /// Who the call is with, or `nil` for "Assistant".
+    public let title: String?
+    public let phase: CallConnectionState
+    /// When this device joined the call, or `nil` while it is on none.
+    public let callStartedAt: Date?
+
+    public init(title: String? = nil, phase: CallConnectionState = .idle, callStartedAt: Date? = nil) {
+        self.title = title
+        self.phase = phase
+        self.callStartedAt = callStartedAt
+    }
 }
 
 /// Options passed to ``VoiceViewFactory/makeIndicator(options:)``.
@@ -68,9 +78,14 @@ public final class ToolApprovalOptions {
 @available(iOS 15.0, macOS 12.0, *)
 public final class CaptionsOptions {
     public let caption: VoiceCaption?
+    /// What the call is doing, which shows while nothing is captioned, or `nil` to show captions only.
+    public let phase: CallConnectionState?
+    public let isMuted: Bool
 
-    public init(caption: VoiceCaption?) {
+    public init(caption: VoiceCaption?, phase: CallConnectionState? = nil, isMuted: Bool = false) {
         self.caption = caption
+        self.phase = phase
+        self.isMuted = isMuted
     }
 }
 

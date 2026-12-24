@@ -33,11 +33,8 @@ final class AgentChat {
     /// joins the list then.
     private(set) var usedSessionID: String?
 
-    /// The session's tool calls waiting for the person. The session is an `ObservableObject`,
-    /// which Observation does not see into, so views follow them through here.
-    private(set) var approvals: [ToolApprovalRequest] = []
-
-    /// What the session last said went wrong, followed the same way.
+    /// What the session last said went wrong. The session is an `ObservableObject`, which
+    /// Observation does not see into, so views follow it through here.
     private(set) var sessionFailure: String?
 
     /// Why bringing a card's tool to the session, or taking it back, failed, or nil.
@@ -224,16 +221,12 @@ final class AgentChat {
 
     private func follow(_ session: AgentSession?) {
         followingSession = []
-        approvals = []
         sessionFailure = nil
         guard let session else { return }
         session.$failure
             .sink { [weak self] failure in
                 MainActor.assumeIsolated { self?.sessionFailure = failure?.localizedDescription }
             }
-            .store(in: &followingSession)
-        session.$approvals
-            .sink { [weak self] approvals in MainActor.assumeIsolated { self?.approvals = approvals } }
             .store(in: &followingSession)
     }
 }

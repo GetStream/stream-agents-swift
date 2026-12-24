@@ -569,6 +569,32 @@ import StreamAgentsVoice
         #expect(!state.voice.isActive)
     }
 
+    /// The agent may join the call though the answer to starting voice was never read, so a hang-up
+    /// before it takes the agent off again.
+    @Test func hangingUpWhileTheAgentIsAskedOntoTheCallTakesItOffAgain() async throws {
+        let server = try RouterServer(voiceAfter: 20)
+        defer { server.listener.cancel() }
+        let session = AgentSession(
+            backend: Backend(url: try await server.url(), customerID: "acme"),
+            session: Session(
+                .init(
+                    agentId: "a1", callId: "", callType: "agent", createdAt: Date(), id: "s1", modality: .text,
+                    state: .live, userId: "jlahey")),
+            tools: [])
+        let state = AgentSessionState.connect { session }
+        try #require(await until { state.session != nil })
+
+        state.voice.start()
+        let asked = try await server.requests.first { @Sendable in $0.path.hasSuffix("/voice") }
+        #expect(asked?.method == "POST")
+        #expect(!session.isOnCall, "not answered yet")
+        state.voice.hangUp()
+
+        let stopped = try await server.requests.first { @Sendable in $0.path.hasSuffix("/voice") }
+        #expect(stopped?.method == "DELETE")
+        await state.close()
+    }
+
     @Test func expiredAndFailedToolAuthorizationsSetCanRetryWhileDeclinedDoesNot() throws {
         let expiredPayload = Data(
             #"{"type":"ai_tool_call","v":1,"id":"tc-exp","status":"cancelled","name":"github_list_prs","summary":"The sign-in expired","authorization":{"title":"Connect GitHub","message":"Sign in to read PRs","url":"https://auth.example.com/github","status":"expired","connect_title":"Sign in with GitHub","decline_title":"Skip"}}"#

@@ -66,4 +66,11 @@
 "voice.state.listening" = "Listening";
 "voice.state.thinking" = "Thinking";
 "voice.state.speaking" = "Speaking";
+"voice.call.title" = "Assistant";
+"voice.call.voice_chat" = "Voice chat";
+"voice.call.voice_chat_duration" = "Voice chat · %@";
+"voice.call.connecting" = "Connecting…";
+"voice.call.listening" = "Listening…";
+"voice.call.thinking" = "Thinking…";
+"voice.call.muted" = "You're muted";
 "voice.tool_call.asked_aloud" = "Say yes or no";

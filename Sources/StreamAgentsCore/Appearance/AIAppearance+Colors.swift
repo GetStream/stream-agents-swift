@@ -147,18 +147,18 @@ extension AIAppearance {
         public lazy var voiceVisualization: [UIColor] = [colors.accentPrimary]
 
         /// The palette of `VoiceGlow` and `VoiceWave` while the user is speaking (`.listening`).
-        public lazy var voiceListeningVisualization: [UIColor] = [colors.accentError, colors.accentWarning]
+        /// Empty, the default, keeps the colors of the other phases, which then differ only in how
+        /// they move.
+        public lazy var voiceListeningVisualization: [UIColor] = []
 
         // ``voiceVisualization``, or the accent when it was emptied.
         package var voiceVisualizationPalette: [UIColor] {
             voiceVisualization.isEmpty ? [colors.accentPrimary] : voiceVisualization
         }
 
-        // ``voiceListeningVisualization``, or the warm accent fallback when emptied.
+        // ``voiceListeningVisualization``, or the palette of the other phases while it is empty.
         package var voiceListeningVisualizationPalette: [UIColor] {
-            voiceListeningVisualization.isEmpty
-                ? [colors.accentError, colors.accentWarning]
-                : voiceListeningVisualization
+            voiceListeningVisualization.isEmpty ? voiceVisualizationPalette : voiceListeningVisualization
         }
 
         public nonisolated init(tokens: DesignSystemTokens = DesignSystemTokens()) {

@@ -10,8 +10,9 @@ import SwiftUI
 /// optional status label reflecting ``CallConnectionState/statusLabel``.
 @available(iOS 15.0, macOS 12.0, *)
 public struct VoiceIndicator: View {
-    /// Warm palette used while the user is speaking (`.listening`), derived from
-    /// ``AIAppearance/Colors/voiceListeningVisualization``.
+    /// The palette used while the user is speaking (`.listening`): that of
+    /// ``AIAppearance/Colors/voiceListeningVisualization``, or while it is empty the one the other
+    /// phases have.
     @MainActor
     public static var defaultListeningColors: [Color] {
         AIAppearance.shared.colors.voiceListeningVisualizationPalette.map { Color($0) }
@@ -45,9 +46,20 @@ public struct VoiceIndicator: View {
         self.showStatusLabel = showStatusLabel
     }
 
+    /// The glow is drawn half as wide as its view, with clear space around it. What is beside it is
+    /// laid out against the space it takes, not against all of that.
+    private static let drawnSize: CGFloat = 320
+    private static let clearMargin: CGFloat = 60
+
+    /// The colors the app set for listening, or nil while listening looks like the other phases.
+    private var appListeningColors: [Color]? {
+        let colors = appearanceColors.voiceListeningVisualization
+        return colors.isEmpty ? nil : colors.map { Color($0) }
+    }
+
     public var body: some View {
         let activeColors: [Color]? = phase == .listening
-            ? (listeningColors ?? appearanceColors.voiceListeningVisualizationPalette.map { Color($0) })
+            ? listeningColors ?? appListeningColors ?? colors
             : colors
 
         VStack(spacing: layout.spacingSm) {
@@ -58,8 +70,9 @@ public struct VoiceIndicator: View {
                     VoiceGlow(phase: phase, audioLevel: audioLevel, colors: activeColors)
                 }
             }
-            .frame(maxWidth: 320, maxHeight: 320)
+            .frame(maxWidth: Self.drawnSize, maxHeight: Self.drawnSize)
             .aspectRatio(1, contentMode: .fit)
+            .padding(-Self.clearMargin)
 
             if showStatusLabel {
                 Text(phase.statusLabel.isEmpty ? " " : phase.statusLabel)

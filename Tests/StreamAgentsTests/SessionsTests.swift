@@ -2160,8 +2160,9 @@ struct RouterServer {
 
     /// A server answering the socket's upgrades with `upgrades`, in order, and taking every one
     /// after them, and reading the session back in `state`. With `under`, it answers only under
-    /// that path, as a router behind a gateway's path does, and anything else is a 404.
-    init(upgrades: [Upgrade] = [], state: String = "live", under prefix: String = "") throws {
+    /// that path, as a router behind a gateway's path does, and anything else is a 404. Voice is started only
+    /// `voiceAfter` seconds after it is asked for, as while the agent joins the call.
+    init(upgrades: [Upgrade] = [], state: String = "live", under prefix: String = "", voiceAfter: TimeInterval = 0) throws {
         let queue = DispatchQueue(label: "router-server")
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
@@ -2195,7 +2196,7 @@ struct RouterServer {
         }
         listener.newConnectionHandler = { connection in
             connection.start(queue: queue)
-            Self.read(connection, Data(), state, prefix, nextUpgrade, request, command, close)
+            Self.read(connection, Data(), state, prefix, voiceAfter, nextUpgrade, request, command, close)
         }
         queue.asyncAfter(deadline: .now() + 30) {
             address.finish(
@@ -2214,7 +2215,7 @@ struct RouterServer {
 
     private static func read(
         _ connection: NWConnection, _ buffer: Data, _ state: String, _ prefix: String,
-        _ nextUpgrade: @escaping @Sendable () -> Upgrade,
+        _ voiceAfter: TimeInterval, _ nextUpgrade: @escaping @Sendable () -> Upgrade,
         _ request: AsyncThrowingStream<Request, any Error>.Continuation,
         _ command: AsyncThrowingStream<Data, any Error>.Continuation,
         _ close: AsyncThrowingStream<[Data], any Error>.Continuation
@@ -2223,7 +2224,7 @@ struct RouterServer {
             var buffer = buffer
             if let data { buffer.append(data) }
             guard let end = buffer.range(of: Data("\r\n\r\n".utf8)) else {
-                if error == nil, !done { read(connection, buffer, state, prefix, nextUpgrade, request, command, close) }
+                if error == nil, !done { read(connection, buffer, state, prefix, voiceAfter, nextUpgrade, request, command, close) }
                 return
             }
             let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
@@ -2236,7 +2237,7 @@ struct RouterServer {
             let length = Int(headers["content-length"] ?? "") ?? 0
             let body = Data(buffer[end.upperBound...])
             guard body.count >= length else {
-                if error == nil, !done { read(connection, buffer, state, prefix, nextUpgrade, request, command, close) }
+                if error == nil, !done { read(connection, buffer, state, prefix, voiceAfter, nextUpgrade, request, command, close) }
                 return
             }
             let line = head[0].split(separator: " ").map(String.init)
@@ -2254,7 +2255,13 @@ struct RouterServer {
                     content: Data(head.utf8), completion: .contentProcessed { _ in connection.cancel() })
             }
             guard let key = headers["sec-websocket-key"] else {
-                return respond(connection, method: line[0], path: String(path.dropFirst(prefix.count)), state: state)
+                let wait = line[0] == "POST" && path.hasSuffix("/voice") ? voiceAfter : 0
+                guard wait > 0 else {
+                    return respond(connection, method: line[0], path: String(path.dropFirst(prefix.count)), state: state)
+                }
+                return DispatchQueue.global().asyncAfter(deadline: .now() + wait) {
+                    respond(connection, method: line[0], path: String(path.dropFirst(prefix.count)), state: state)
+                }
             }
             switch nextUpgrade() {
             case .accept:

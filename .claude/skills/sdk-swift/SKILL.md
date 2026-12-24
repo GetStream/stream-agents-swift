@@ -205,7 +205,7 @@ iOS 17. Do not add an `@Observable` path beside it; two state systems in one SDK
 `VoiceSession` passes its `AgentSession`'s `objectWillChange` on as its own, so a view
 observing the voice session follows `voice.session` too, as nested reads did under
 `@Observable`. An app holding a session it does not have yet keeps it in an `ObservableObject`
-of its own, the shape of StreamVideo's `CallViewModel`; the demo app's `CurrentVoice` is one.
+of its own, the shape of StreamVideo's `CallViewModel`; the demo app's `JunoCall` is one.
 
 `AgentSessionState` (core) and `VoiceState` (voice) are that object, made for a screen: Kotlin
 compose's state layer (#3041) in Swift, with `preview` factories for SwiftUI previews. What they

@@ -32,6 +32,38 @@ enum L10n {
         }
     }
 
+    enum VoiceCall {
+        static var title: String {
+            localized("voice.call.title", comment: "Title of the voice call screen, when the app names nobody.")
+        }
+
+        static var voiceChat: String {
+            localized("voice.call.voice_chat", comment: "Under the title of the voice call screen, while no call is on.")
+        }
+
+        static func voiceChat(lasting duration: String) -> String {
+            String(
+                format: localized("voice.call.voice_chat_duration", comment: "Under the title of the voice call screen, with how long the call has lasted."),
+                duration)
+        }
+
+        static var connecting: String {
+            localized("voice.call.connecting", comment: "A voice call that is being joined.")
+        }
+
+        static var listening: String {
+            localized("voice.call.listening", comment: "In the captions' place, while the agent hears the person and nothing is captioned yet.")
+        }
+
+        static var thinking: String {
+            localized("voice.call.thinking", comment: "In the captions' place, while the agent works on its answer.")
+        }
+
+        static var muted: String {
+            localized("voice.call.muted", comment: "In the captions' place, while the person's microphone is off.")
+        }
+    }
+
     enum ToolCall {
         static var awaitingApproval: String {
             localized("tool_call.status.awaiting_approval", comment: "A tool call waiting for a person to allow or decline it.")
