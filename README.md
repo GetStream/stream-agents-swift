@@ -227,7 +227,27 @@ private struct MicButton: AgentSessionComponentFactory {
 }
 ```
 
-Pass `onOpenChat:` to add a button that shows the conversation while the call goes on. For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`. To let an agent with the `vision` skill see through the back camera, join with `await voice.join(camera: true)` or call `await voice.setCameraEnabled(true)` later, and show what it sees with `VoiceCameraPreview(voice: voice)`. The camera runs on the phone, beside the call: the call stays audio only, and the agent gets only the frames its vision skill asks for. A camera that could not start says why in `voice.cameraFailure`.
+To replace a part of the screen, such as its buttons, pass a `viewFactory:` and return your own from its slot. The SDK's buttons are there to reuse:
+
+```swift
+final class MyVoiceFactory: VoiceViewFactory {
+    func makeControls(options: ControlsOptions) -> some View {
+        HStack(spacing: 24) {
+            if options.state.isActive {
+                VoiceMuteButton(state: options.state)
+                Button { showChat() } label: { Image(systemName: "message.fill") }
+                    .buttonStyle(VoiceControlButtonStyle())
+                VoiceHangUpButton(state: options.state)
+            } else {
+                VoiceStartButton(state: options.state, action: options.onStart)
+            }
+        }
+        .padding()
+    }
+}
+```
+
+For a call without a chat, use `VoiceState.create { try await VoiceSession.start(agents: agents, agent: "my-agent") }`. To let an agent with the `vision` skill see through the back camera, join with `await voice.join(camera: true)` or call `await voice.setCameraEnabled(true)` later, and show what it sees with `VoiceCameraPreview(voice: voice)`. The camera runs on the phone, beside the call: the call stays audio only, and the agent gets only the frames its vision skill asks for. A camera that could not start says why in `voice.cameraFailure`.
 
 ### 4. Run tools on the phone
 

@@ -25,7 +25,6 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
     public let indicatorColors: [Color]?
     public let listeningColors: [Color]?
     public let title: String?
-    public let onOpenChat: (@MainActor () -> Void)?
     public let viewFactory: Factory
 
     /// How far a long caption grows up over the space above it.
@@ -46,7 +45,6 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
     ///   - indicatorColors: The animation's colors, or nil for the theme's.
     ///   - listeningColors: Its colors while the person talks, or nil for the theme's.
     ///   - title: Who the call is with, or nil for "Assistant".
-    ///   - onOpenChat: Shows the conversation while the call goes on. Nil shows no button for it.
     ///   - viewFactory: Makes the views of each slot.
     public init(
         state: VoiceState,
@@ -56,7 +54,6 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
         indicatorColors: [Color]? = nil,
         listeningColors: [Color]? = nil,
         title: String? = nil,
-        onOpenChat: (@MainActor () -> Void)? = nil,
         viewFactory: Factory = DefaultVoiceViewFactory.shared
     ) {
         self.state = state
@@ -66,7 +63,6 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
         self.indicatorColors = indicatorColors
         self.listeningColors = listeningColors
         self.title = title
-        self.onOpenChat = onOpenChat
         self.viewFactory = viewFactory
     }
 
@@ -103,9 +99,7 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
                 options: .init(caption: state.caption, phase: state.phase, isMuted: state.isMuted)
             )
 
-            viewFactory.makeControls(
-                options: .init(state: state, onStart: requestPermissionAndStart, onOpenChat: onOpenChat)
-            )
+            viewFactory.makeControls(options: .init(state: state, onStart: requestPermissionAndStart))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg.ignoresSafeArea())

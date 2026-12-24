@@ -95,16 +95,9 @@ public final class ControlsOptions {
     public let state: VoiceState
     /// Called when the person taps Talk: ``VoiceView`` asks for the microphone, then starts.
     public let onStart: @MainActor () -> Void
-    /// Opens the conversation while the call goes on, or `nil` to show no button for it.
-    public let onOpenChat: (@MainActor () -> Void)?
 
-    public init(
-        state: VoiceState,
-        onStart: @escaping @MainActor () -> Void,
-        onOpenChat: (@MainActor () -> Void)? = nil
-    ) {
+    public init(state: VoiceState, onStart: @escaping @MainActor () -> Void) {
         self.state = state
         self.onStart = onStart
-        self.onOpenChat = onOpenChat
     }
 }

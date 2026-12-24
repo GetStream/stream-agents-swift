@@ -27,6 +27,9 @@ public protocol VoiceViewFactory {
     associatedtype CaptionsView: View
     func makeCaptions(options: CaptionsOptions) -> CaptionsView
 
+    /// The row of buttons at the bottom: ``VoiceControls`` by default. ``VoiceMuteButton``,
+    /// ``VoiceHangUpButton``, ``VoiceStartButton`` and ``VoiceControlButtonStyle`` are its parts, for
+    /// a row with buttons of your own.
     associatedtype ControlsView: View
     func makeControls(options: ControlsOptions) -> ControlsView
 }
@@ -61,7 +64,7 @@ public extension VoiceViewFactory {
     }
 
     func makeControls(options: ControlsOptions) -> some View {
-        VoiceControls(state: options.state, onStart: options.onStart, onOpenChat: options.onOpenChat)
+        VoiceControls(state: options.state, onStart: options.onStart)
     }
 }
 

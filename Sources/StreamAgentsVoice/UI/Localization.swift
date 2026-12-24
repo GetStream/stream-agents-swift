@@ -62,10 +62,6 @@ enum L10n {
         static var muted: String {
             localized("voice.call.muted", comment: "In the captions' place, while the person's microphone is off.")
         }
-
-        static var openChat: String {
-            localized("voice.call.open_chat", comment: "Accessibility label of the button that opens the conversation during a call.")
-        }
     }
 
     enum ToolCall {

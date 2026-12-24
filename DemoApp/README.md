@@ -181,8 +181,8 @@ router takes more, under [Against a local router](#against-a-local-router).
 - **Voice mode** starts voice on the open conversation, so the agent joins its call with the
   chat so far, and everything said on the call lands back in the chat. The call is followed on
   the chat's session too, whose socket runs the tools. The screen is the SDK's `VoiceView`, with
-  the camera and the agent's UI in its slots, and its chat button shows the conversation over the
-  call.
+  the camera, the agent's UI and a chat button in its slots; the button shows the conversation
+  over the call.
 - **The camera** button at the top of voice mode shows Juno what the phone is pointing at, with a preview
   of it. Ask "what's this?" and the agent's `vision` skill asks for what the camera showed at
   that moment (`get_video_frames`), which the call's session answers with the last few frames.

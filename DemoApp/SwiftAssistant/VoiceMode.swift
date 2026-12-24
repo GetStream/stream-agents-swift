@@ -53,8 +53,8 @@ private struct CallScreen: View {
             state: state,
             autoStart: true,
             title: "Juno",
-            onOpenChat: { isChatShown = true },
-            viewFactory: JunoVoiceFactory(call: call) { Task { await close() } }
+            viewFactory: JunoVoiceFactory(
+                call: call, onOpenChat: { isChatShown = true }, onClose: { Task { await close() } })
         )
         .environment(\.brand, brand)
         .sheet(isPresented: $isChatShown) {
@@ -140,13 +140,18 @@ private final class JunoCall: ObservableObject {
     }
 }
 
-/// What Juno adds to the SDK's call screen: the camera, and the UI it writes while it talks.
+/// What Juno adds to the SDK's call screen: the camera, the UI it writes while it talks, and a
+/// button for the chat.
 private final class JunoVoiceFactory: VoiceViewFactory {
     let call: JunoCall
+    let onOpenChat: @MainActor () -> Void
     let onClose: @MainActor () -> Void
 
-    init(call: JunoCall, onClose: @escaping @MainActor () -> Void) {
+    init(
+        call: JunoCall, onOpenChat: @escaping @MainActor () -> Void, onClose: @escaping @MainActor () -> Void
+    ) {
         self.call = call
+        self.onOpenChat = onOpenChat
         self.onClose = onClose
     }
 
@@ -172,6 +177,36 @@ private final class JunoVoiceFactory: VoiceViewFactory {
                 phase: options.phase, audioLevel: options.audioLevel, visual: options.visual, colors: options.colors,
                 listeningColors: options.listeningColors, showStatusLabel: false),
             call: call)
+    }
+
+    func makeControls(options: ControlsOptions) -> some View {
+        JunoControls(state: options.state, onStart: options.onStart, onOpenChat: onOpenChat)
+    }
+}
+
+/// The SDK's buttons with one between them that shows the conversation while the call goes on.
+struct JunoControls: View {
+    @ObservedObject var state: VoiceState
+    let onStart: @MainActor () -> Void
+    let onOpenChat: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: 24) {
+            if state.isActive {
+                VoiceMuteButton(state: state)
+                Button(action: onOpenChat) {
+                    Image(systemName: "message.fill")
+                }
+                .buttonStyle(VoiceControlButtonStyle())
+                .disabled(!state.isCallJoined)
+                .accessibilityLabel("Open chat")
+                VoiceHangUpButton(state: state)
+            } else {
+                VoiceStartButton(state: state, action: onStart)
+            }
+        }
+        .frame(minHeight: 64)
+        .padding()
     }
 }
 

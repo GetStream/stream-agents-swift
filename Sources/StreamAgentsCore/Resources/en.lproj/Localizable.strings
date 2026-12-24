@@ -73,5 +73,4 @@
 "voice.call.listening" = "Listening…";
 "voice.call.thinking" = "Thinking…";
 "voice.call.muted" = "You're muted";
-"voice.call.open_chat" = "Open chat";
 "voice.tool_call.asked_aloud" = "Say yes or no";
