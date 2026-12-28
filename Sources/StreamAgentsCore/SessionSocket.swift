@@ -170,7 +170,8 @@ actor SessionSocket {
                 let silence = String(format: "%g", interval * healthchecksMissed)
                 return drop(opening, because: "nothing came from the router for \(silence) seconds")
             }
-            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
+            // At most a day at a time: a longer interval would not fit the nanoseconds.
+            try? await Task.sleep(nanoseconds: UInt64(min(left, 24 * 60 * 60) * 1_000_000_000))
         }
     }
 
