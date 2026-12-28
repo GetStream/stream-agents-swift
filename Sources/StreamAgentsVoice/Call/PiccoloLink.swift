@@ -83,6 +83,7 @@ final class PiccoloLink {
             }
             defer { group.cancelAll() }
             try await group.next()
+            try Task.checkCancellation()
         }
     }
 
