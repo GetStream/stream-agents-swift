@@ -49,6 +49,24 @@ import StreamAgentsVoice
             ])
     }
 
+    /// Any member of a channel can write a step, so a duration too large for an `Int` is none
+    /// rather than a crash.
+    @Test(arguments: ["1e30", "-1e30", "9223372036854775808"])
+    func aStepsDurationTooLargeToHoldIsNone(duration: String) throws {
+        let thought = Data(
+            #"{"type":"ai_reasoning","v":1,"id":"r1","status":"completed","preview":"Hm.","duration_ms":\#(duration)}"#.utf8)
+        let search = Data(
+            #"{"type":"ai_tool_call","v":1,"id":"tc-1","status":"completed","name":"web_search","duration_ms":\#(duration)}"#.utf8)
+
+        let message = Self.shown(Self.reply(steps: [("ai_reasoning", thought), ("ai_tool_call", search)]))
+
+        guard case .reasoning(let round) = message.parts.first else { Issue.record("not a round of thinking"); return }
+        #expect(round.duration == nil)
+        let call = try #require(message.parts.compactMap { if case .tool(let call) = $0 { call } else { nil } }.first)
+        #expect(call.id == "tc-1")
+        #expect(call.duration == nil)
+    }
+
     @Test func aRepliesPartsComeInOrderWithItsThinkingWhole() throws {
         var live = LiveReasoning()
         live.add("Check the forecast. KNMI has today's.", at: 0, to: "r1", of: "m2")
