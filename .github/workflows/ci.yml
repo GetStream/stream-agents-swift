@@ -75,7 +75,7 @@ jobs:
           touch "$app/Sources/App/App.swift"
           swift package --package-path "$app" resolve
           grep -q '"stream-core-swift"' "$app/Package.resolved"
-          if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf|piccolortc)"' "$app/Package.resolved"; then
+          if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf|piccolo-rtc-swift)"' "$app/Package.resolved"; then
             echo "An app without StreamAgentsVoice fetched WebRTC, Stream Video, or PiccoloRTC:"
             grep '"identity"' "$app/Package.resolved"
             exit 1

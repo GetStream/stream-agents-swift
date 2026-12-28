@@ -44,7 +44,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/GetStream/stream-core-swift.git", from: "0.18.0"),
         .package(url: "https://github.com/GetStream/stream-video-swift-webrtc.git", from: "156.0.8"),
-        .package(url: "https://github.com/GetStream/PiccoloRTC.git", from: "0.1.0"),
+        .package(url: "https://github.com/GetStream/piccolo-rtc-swift.git", from: "0.1.0"),
     ],
     targets: [
         .target(
@@ -60,7 +60,7 @@ let package = Package(
             dependencies: [
                 "StreamAgentsCore",
                 .product(name: "StreamWebRTCAudioOnly", package: "stream-video-swift-webrtc", condition: .when(traits: ["Voice"])),
-                .product(name: "PiccoloRTC", package: "PiccoloRTC", condition: .when(traits: ["Piccolo"])),
+                .product(name: "PiccoloRTC", package: "piccolo-rtc-swift", condition: .when(traits: ["Piccolo"])),
             ]
         ),
         .target(
