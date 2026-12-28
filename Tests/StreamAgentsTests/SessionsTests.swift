@@ -1476,6 +1476,26 @@ import os
         #expect(try await closes.next() != nil, "the socket let go was left open")
     }
 
+    /// An interval longer than a sleep can hold is waited out, not a crash.
+    @MainActor
+    @Test(.timeLimit(.minutes(1))) func aHealthcheckIntervalTooLongToSleepIsWaitedOut() async throws {
+        let server = try RouterServer(upgrades: [
+            .frames(
+                [#"{"type":"resumed","cursor":"e.0","complete":true}"#, #"{"type":"healthcheck","interval_ms":1e30}"#],
+                then: .later(0.6, #"{"type":"marker"}"#))
+        ])
+        defer { server.listener.cancel() }
+        let session = AgentSession(
+            backend: Backend(url: try await server.url(), customerID: "acme"), session: Self.s1, tools: [])
+        var events = session.events().makeAsyncIterator()
+
+        await session.start()
+        defer { Task { await session.close() } }
+
+        #expect(try await events.next()?.type == "marker")
+        #expect(session.failure == nil)
+    }
+
     /// A router from before healthchecks sends none, and a socket that has had none is not timed:
     /// quiet, it is not dead. That holds for a socket opened again onto such a router after one
     /// that sent them, as a deploy rolling back would.

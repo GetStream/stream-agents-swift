@@ -179,8 +179,9 @@ struct Fields {
         return value
     }
 
+    /// Nothing for a number an `Int` cannot hold: any member of a channel can write one.
     func int(_ key: String) -> Int? {
-        object[key]?.numberValue.map { Int($0) }
+        object[key]?.numberValue.flatMap { Int(exactly: $0.rounded(.towardZero)) }
     }
 
     func fields(_ key: String) -> Fields? {
