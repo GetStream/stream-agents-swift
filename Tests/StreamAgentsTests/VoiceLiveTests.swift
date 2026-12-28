@@ -1,3 +1,4 @@
+#if Voice
 import AVFoundation
 import Foundation
 import os
@@ -46,15 +47,14 @@ struct LiveVoice {
 @MainActor
 @Suite(.enabled(if: LiveVoice.available), .serialized)
 struct VoiceLiveTests {
-    /// The runner may record, but iOS has no identity to ask for it with, so it would refuse.
-    init() {
-        VoiceCall.microphoneAccess = { true }
-    }
-
     /// The whole call: joined, the agent's voice heard as it answers, joined again on a new SFU
     /// connection and heard there too, and left. Started as the demo app starts it: a chat moved
     /// onto its call.
     @Test func aCallWithTheAgentCarriesItsVoice() async throws {
+        // The runner may record, but iOS has no identity to ask for it with, so it would refuse.
+        let access = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = access }
         let session = try await LiveVoice.agents().chat(agent: LiveVoice.agent)
         try await session.startVoice()
         let voice = try VoiceSession(session)
@@ -129,3 +129,4 @@ private final class Heard: NSObject, RTCAudioRenderer, Sendable {
         }
     }
 }
+#endif

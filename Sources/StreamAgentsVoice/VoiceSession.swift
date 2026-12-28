@@ -7,13 +7,15 @@ private let kind = "video"
 extension StreamAgents {
     /// Puts an agent on a new session's own call, `agent:<session id>`, and follows it, which is
     /// `VoiceSession.start`. `join()` puts this device on the same call.
-    public func voice(agent: String? = nil, tools: [AgentTool] = []) async throws -> VoiceSession {
-        try await VoiceSession.start(agents: self, agent: agent, tools: tools)
+    public func voice(
+        agent: String? = nil, tools: [AgentTool] = [], signaling: VoiceSignaling = .default
+    ) async throws -> VoiceSession {
+        try await VoiceSession.start(agents: self, agent: agent, tools: tools, signaling: signaling)
     }
 
     /// Puts an agent on a new session's own call, configured in full.
-    public func voice(_ options: SessionOptions) async throws -> VoiceSession {
-        try await VoiceSession.start(agents: self, options)
+    public func voice(_ options: SessionOptions, signaling: VoiceSignaling = .default) async throws -> VoiceSession {
+        try await VoiceSession.start(agents: self, options, signaling: signaling)
     }
 }
 
@@ -99,6 +101,8 @@ public final class VoiceSession: ObservableObject {
 
     /// How `session` came, which says what leaving does to it.
     private let holding: Holding
+    /// How this device joins the call.
+    public let signaling: VoiceSignaling
     /// Whether the call is being joined, is joined or was left, which says what a join and a
     /// leave arriving at each other's awaits may do.
     private var phase = CallPhase()
@@ -120,20 +124,23 @@ public final class VoiceSession: ObservableObject {
     public static func start(
         agents: StreamAgents,
         agent: String? = nil,
-        tools: [AgentTool] = []
+        tools: [AgentTool] = [],
+        signaling: VoiceSignaling = .default
     ) async throws -> VoiceSession {
-        try await start(agents: agents, SessionOptions(agent: agent, tools: tools))
+        try await start(agents: agents, SessionOptions(agent: agent, tools: tools), signaling: signaling)
     }
 
     /// Starts an agent on a new session's own call, configured in full: its title, where a
     /// sign-in goes back to, whether it is incognito, what it remembers. `startVoice` and
     /// `watch` are always on, since the call and its transcript are what this is for.
-    public static func start(agents: StreamAgents, _ options: SessionOptions) async throws -> VoiceSession {
+    public static func start(
+        agents: StreamAgents, _ options: SessionOptions, signaling: VoiceSignaling = .default
+    ) async throws -> VoiceSession {
         var options = options
         options.startVoice = true
         options.watch = true
         let session = try await agents.sessions.create(options)
-        return VoiceSession(session, holding: .owned)
+        return VoiceSession(session, holding: .owned, signaling: signaling)
     }
 
     /// Joins a call an agent is already on, without creating a session.
@@ -144,21 +151,23 @@ public final class VoiceSession: ObservableObject {
     public static func attach(
         agents: StreamAgents,
         sessionID: String,
-        tools: [AgentTool] = []
+        tools: [AgentTool] = [],
+        signaling: VoiceSignaling = .default
     ) async throws -> VoiceSession {
         let session = try await agents.sessions.attach(sessionID, tools: tools)
-        return VoiceSession(session, holding: .watching)
+        return VoiceSession(session, holding: .watching, signaling: signaling)
     }
 
     /// Resumes an existing voice session by `sessionID`.
     ///
-    /// Equivalent to ``attach(agents:sessionID:tools:)``.
+    /// Equivalent to ``attach(agents:sessionID:tools:signaling:)``.
     public static func resume(
         agents: StreamAgents,
         sessionID: String,
-        tools: [AgentTool] = []
+        tools: [AgentTool] = [],
+        signaling: VoiceSignaling = .default
     ) async throws -> VoiceSession {
-        try await attach(agents: agents, sessionID: sessionID, tools: tools)
+        try await attach(agents: agents, sessionID: sessionID, tools: tools, signaling: signaling)
     }
 
     /// Joins the call of a session that already has voice on, on that session: a chat moved onto
@@ -166,18 +175,19 @@ public final class VoiceSession: ObservableObject {
     /// its approvals, and is resumed as a text session's is, since the conversation outlives the
     /// call. Leaving leaves the call only, and the session goes on being followed; `end()` closes
     /// it. Throws `configuration` for a session held in writing, which has no call to join.
-    public convenience init(_ session: AgentSession) throws {
+    public convenience init(_ session: AgentSession, signaling: VoiceSignaling = .default) throws {
         guard !session.session.callID.isEmpty else {
             throw AgentsError.configuration(
                 "this conversation is held in writing, so there is no call to join: start voice with "
                     + "session.startVoice() first")
         }
-        self.init(session, holding: .handed)
+        self.init(session, holding: .handed, signaling: signaling)
     }
 
-    init(_ session: AgentSession, holding: Holding) {
+    init(_ session: AgentSession, holding: Holding, signaling: VoiceSignaling = .default) {
         self.session = session
         self.holding = holding
+        self.signaling = signaling
         following = session.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
@@ -238,15 +248,6 @@ public final class VoiceSession: ObservableObject {
             }
             return false
         }
-        // The call from when it starts joining. Unless it became `call`, because joining failed,
-        // was cancelled or lost to a leave, it is left again rather than kept open with its
-        // microphone on and nobody to hang it up.
-        var joining: VoiceCall?
-        defer {
-            if let joining, joining !== call {
-                joining.hangUp()
-            }
-        }
         do {
             let backend = session.backend
             let calls = try await backend.shared(
@@ -254,19 +255,23 @@ public final class VoiceSession: ObservableObject {
             try backend.check("video", connectedAs: calls.userID, opening: "call")
             guard phase.isCurrent(generation) else { return false }
 
-            let call = calls.call(type: session.session.callType, id: session.session.callID, backend: backend)
+            let call = calls.call(
+                type: session.session.callType, id: session.session.callID, backend: backend, signaling: signaling)
             joining = call
-            self.joining = call
-            defer {
-                if self.joining === call { self.joining = nil }
-            }
+            defer { joining = nil }
             call.onEnd = { [weak self, weak call] failure in
                 guard let self, let call else { return }
                 self.ended(call, failure)
             }
+            #if Piccolo
+            call.onRemoteMute = { [weak self] in self?.isMuted = true }
+            #endif
             try await call.join()
-            try Task.checkCancellation()
-            guard phase.joined(generation) else { return false }
+            guard !Task.isCancelled, phase.joined(generation) else {
+                await call.leave()
+                _ = phase.failed(generation)
+                return false
+            }
             self.call = call
             failure = nil
             return true

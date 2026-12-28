@@ -47,13 +47,10 @@ jobs:
       - name: generate.py tests
         run: uv run --no-project --with pytest --with pyyaml pytest -c /dev/null --rootdir=Scripts --confcutdir=Scripts Scripts/test_generate.py
 
-      # stream-video-swift-webrtc, whose StreamWebRTCAudioOnly voice calls with, is
-      # StreamAgentsVoice's dependency only under the package's Voice trait, so an app that takes
-      # every other product resolves without fetching it. A dependency on it outside the trait
-      # would make every app fetch it. Stream Video and SwiftProtobuf are no dependency at
-      # all any more. The app reaches the package through a link named as the repository is,
-      # since a package depended on by path is named after its directory.
-      - name: An app without voice fetches no WebRTC
+      # Only voice needs WebRTC or PiccoloRTC, each under its own trait. Resolve every other
+      # product with neither on. The link names the package as the repository is named, since
+      # a package depended on by path is named after its directory.
+      - name: An app without voice fetches neither WebRTC nor PiccoloRTC
         run: |
           app="$RUNNER_TEMP/no-voice"
           mkdir -p "$app/Sources/App"
@@ -78,8 +75,8 @@ jobs:
           touch "$app/Sources/App/App.swift"
           swift package --package-path "$app" resolve
           grep -q '"stream-core-swift"' "$app/Package.resolved"
-          if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf)"' "$app/Package.resolved"; then
-            echo "An app without StreamAgentsVoice fetched WebRTC or Stream Video:"
+          if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf|piccolortc)"' "$app/Package.resolved"; then
+            echo "An app without StreamAgentsVoice fetched WebRTC, Stream Video, or PiccoloRTC:"
             grep '"identity"' "$app/Package.resolved"
             exit 1
           fi

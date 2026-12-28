@@ -30,6 +30,7 @@ struct CallCoordinator: Sendable {
 
     let backend: Backend
     var url = Self.defaultURL
+    var userID: String?
 
     /// Joins `type:id`, creating the call if the agent has not yet: which of the two arrives first
     /// is a race. A token Stream says has expired is let go and asked for again, and the join sent
@@ -47,6 +48,10 @@ struct CallCoordinator: Sendable {
         let path = "/video/call/\(Self.escape(type))/\(Self.escape(id))/join"
         let encoded = try JSONEncoder().encode(body)
         let credentials = try await backend.streamCredentials()
+        if let userID, credentials.user.id != userID {
+            throw AgentsError.configuration("\(userID) signed out, so their call is not joined")
+        }
+        try backend.check("video", connectedAs: credentials.user.id, opening: "call")
         do {
             return try await join(path: path, body: encoded, credentials: credentials)
         } catch AgentsError.http(let failure) where failure.code == HTTPFailure.expiredToken {

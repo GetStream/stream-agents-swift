@@ -8,6 +8,7 @@ import Testing
 /// reads. Each fixture is the Go encoding of the message the test builds, so a field number or a
 /// wire type out of step with the SFU fails here.
 @Suite struct VoiceCallTests {
+    #if Voice
     @Test func requestsAreWrittenAsStreamsProtocolWritesThem() {
         var opus = Codec()
         opus.payloadType = 111
@@ -149,6 +150,8 @@ import Testing
         #expect(try ICECandidate(json: candidate.json) == candidate)
     }
 
+    #endif
+
     /// What Stream Video's coordinator answers a join with, as its spec writes it.
     static let joinAnswer = """
         {"call": {"cid": "agent:c1"}, "created": false, "members": [], "own_capabilities": ["send-audio"],
@@ -211,6 +214,22 @@ import Testing
         #expect(server.requests.count == 2)
     }
 
+    /// Rejoining or renewing the SFU's token may outlast the user who joined.
+    @Test func aCallIsNotJoinedAgainAsTheNextUser() async throws {
+        let server = try ChatServer()
+        let backend = try await Wire.backend(server)
+        let coordinator = CallCoordinator(backend: backend, url: backend.chatURL, userID: "jlahey")
+        backend.setUser(User(id: "somebody-else"), token: "their-token")
+
+        await #expect {
+            try await coordinator.join(type: "agent", id: "s1", location: "auto", migratingFrom: nil)
+        } throws: { error in
+            guard case AgentsError.configuration = error else { return false }
+            return true
+        }
+        #expect(server.requests.isEmpty)
+    }
+
     /// A token refused for somebody who signed out meanwhile is not renewed as the next user's:
     /// their call is not joined as them.
     @Test func anExpiredTokenIsNotRenewedForTheNextUser() async throws {
@@ -231,6 +250,7 @@ import Testing
         #expect(server.requests.map(\.headers["authorization"]) == ["token-1"])
     }
 
+    #if Voice
     /// A join the SFU answers with the call's end, or with an error that says to disconnect,
     /// ends joining for good; any other error can be tried again.
     @Test func aJoinTheSFUEndsIsNotTriedAgain() async throws {
@@ -304,8 +324,10 @@ import Testing
     private func event(_ hex: String) throws -> SFUEvent {
         try SFUEvent(proto: try #require(Data(hex: hex)))
     }
+    #endif
 }
 
+#if Voice
 /// Written by GetStream/protocol's generated Go (`proto.Marshal`, deterministic) at 652a7407, from
 /// the values the tests build.
 private enum Fixtures {
@@ -364,3 +386,4 @@ extension Data {
         map { String(format: "%02x", $0) }.joined()
     }
 }
+#endif

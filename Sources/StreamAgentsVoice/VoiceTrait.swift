@@ -2,9 +2,23 @@
 // Copyright © 2026 Stream.io Inc. All rights reserved.
 //
 
-// The package fetches and builds StreamWebRTCAudioOnly only with its `Voice` trait, so an app
-// that writes and never talks does not download it. Without the trait this module would fail on
-// `import StreamWebRTCAudioOnly` without saying why.
-#if !Voice
-#error("StreamAgentsVoice needs the stream-agents-swift package's Voice trait. In Package.swift, add the package with traits: [\"Voice\"]; in an Xcode project, turn Voice on in the package's traits.")
+#if !Voice && !Piccolo
+#error("StreamAgentsVoice needs the Voice or Piccolo trait. Turn one on in Xcode's package traits or add traits: [\"Voice\"] or traits: [\"Piccolo\"] in Package.swift.")
 #endif
+
+/// How this device joins a call. The package's traits say which it can use.
+public enum VoiceSignaling: String, Sendable, CaseIterable {
+    #if Voice || !Piccolo
+    case webrtc
+    #endif
+    #if Piccolo
+    case piccolo
+    #endif
+
+    /// WebRTC unless the app took Piccolo alone.
+    #if Piccolo && !Voice
+    public static let `default` = Self.piccolo
+    #else
+    public static let `default` = Self.webrtc
+    #endif
+}

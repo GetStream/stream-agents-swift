@@ -31,9 +31,11 @@ import Testing
         #expect(Self.refusedToken(voice.failure), "\(String(describing: voice.failure))")
     }
 
-    @Test func leavingWhileAJoinIsUnderWayLeavesItWithNothingJoinedOrFailed() async throws {
+    @Test(arguments: VoiceSignaling.allCases)
+    func leavingWhileAJoinIsUnderWayLeavesItWithNothingJoinedOrFailed(_ signaling: VoiceSignaling) async throws {
         let gate = TokenGate()
-        let voice = Self.voice(gate)
+        let voice = Self.voice(gate, signaling: signaling)
+        #expect(voice.signaling == signaling)
         let joining = Task { await voice.join() }
         try #require(try await eventually { await gate.asked == 1 })
 
@@ -261,7 +263,7 @@ import Testing
 
     /// A voice session on a session this device attached to, so leaving closes nothing, whose
     /// call's token comes from `gate`.
-    private static func voice(_ gate: TokenGate) -> VoiceSession {
+    private static func voice(_ gate: TokenGate, signaling: VoiceSignaling = .default) -> VoiceSession {
         let backend = Backend(url: URL(string: "http://127.0.0.1:9")!, customerID: "test", apiKey: "key")
         backend.identity.set(User(id: "john")) { try await gate.token() }
         let session = AgentSession(
@@ -271,7 +273,7 @@ import Testing
                     agentId: "test", callId: "test", callType: "agent", createdAt: Date(), id: "test",
                     modality: .text, state: .live, text: true, userId: "john")),
             tools: [])
-        return VoiceSession(session, holding: .watching)
+        return VoiceSession(session, holding: .watching, signaling: signaling)
     }
 
     /// Whether `failure` is the token gate's refusal, which the join met asking for the token

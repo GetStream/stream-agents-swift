@@ -1,0 +1,157 @@
+#if Piccolo
+import Foundation
+import PiccoloRTC
+import StreamAgentsCore
+
+/// One connection to the SFU. Piccolo follows a change of network and resumes the connection
+/// itself. Only once it closes does the call ask the coordinator for another.
+@MainActor
+final class PiccoloLink {
+    private let call: PiccoloCall
+    private let edge: String
+    private var pump: Task<Void, Never>?
+    private var muting: Bool?
+
+    init(
+        credentials: CallCredentials, cid: String, muted: Bool,
+        renew: @escaping @Sendable () async throws -> String?
+    ) throws {
+        edge = credentials.edgeName
+        call = try PiccoloCall(config: .init(
+            options: .init(requireMediaCapable: true),
+            auth: .provider { reason in
+                if reason == "join" { return credentials.token }
+                return try await renew()
+            },
+            audio: .init(startMuted: muted),
+            url: try credentials.piccoloAddress(), callCID: cid))
+    }
+
+    var levels: (agent: Float, person: Float) {
+        let levels = call.audio.levels
+        return (levels.rx, levels.tx)
+    }
+
+    /// One change at a time, so an unmute still on its way cannot undo a mute.
+    func setMuted(_ muted: Bool) async {
+        let sending = muting != nil
+        muting = muted
+        guard !sending else { return }
+        while let next = muting {
+            await call.audio.setMuted(next)
+            if muting == next { muting = nil }
+        }
+    }
+
+    func leave() async {
+        muting = nil
+        pump?.cancel()
+        pump = nil
+        await call.leave()
+    }
+
+    /// Piccolo's join starts the connection. Only an attachment says the SFU took it.
+    func join() async throws {
+        try await call.join()
+        try await Self.attached(call.events)
+    }
+
+    nonisolated static func attached(_ events: AsyncStream<CallEvent>) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                for await event in events {
+                    if case .attached = event { return }
+                    if let end = event.joinEnd { throw end }
+                    if case .closed(let code, let reason) = event {
+                        throw AgentsError.socketClosed(code: Int(code.rawValue), reason: reason)
+                    }
+                }
+                try Task.checkCancellation()
+                throw AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join")
+            }
+            group.addTask {
+                try await Task.sleep(nanoseconds: 10_000_000_000)
+                throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in 10 seconds")
+            }
+            defer { group.cancelAll() }
+            try await group.next()
+        }
+    }
+
+    func listen(on voice: VoiceCall) {
+        // Leave headphones, Bluetooth and a route Piccolo does not know alone.
+        let route = call.audio.route
+        if route == .earpiece || route == .speaker {
+            call.audio.setRoute(.speaker)
+        }
+        let events = call.events
+        pump = Task { [weak self, weak voice] in
+            for await event in events {
+                guard let self, let voice, !Task.isCancelled else { return }
+                switch event.joinEnd {
+                case .ended: return await voice.end(nil)
+                case .refused(let failure): return await voice.end(failure)
+                case nil: break
+                }
+                switch event {
+                case .closed(let code, let reason):
+                    return voice.rejoin(because: reason, migratingFrom: code == .drain && !edge.isEmpty ? edge : nil)
+                case .remoteMuted where call.audio.isMuted:
+                    if muting != nil { muting = true }
+                    voice.mutedBySFU()
+                default:
+                    break
+                }
+            }
+            guard !Task.isCancelled, self != nil else { return }
+            voice?.rejoin(because: "the SFU closed the connection")
+        }
+    }
+}
+
+extension CallEvent {
+    /// What ends the call even if it is still being joined. Piccolo reports failures of the
+    /// microphone and the audio device separately from a close, with the connection still open.
+    var joinEnd: JoinEnd? {
+        switch self {
+        case .closed(let code, let reason):
+            let name: String
+            switch code {
+            case .leave, .callEnded: return .ended
+            case .kicked: name = "kicked"
+            case .forbidden: name = "forbidden"
+            case .unauthorized: name = "unauthorized"
+            case .callFull: name = "call_full"
+            case .e2eeRequired: name = "e2ee_required"
+            case .replaced: name = "replaced"
+            case .invalid: name = "invalid"
+            case .drain, .resumeExpired, .unavailable, .staleGeneration, .unspecified: return nil
+            }
+            let message = reason.isEmpty ? "The call closed (\(name))." : reason
+            return .refused(.reported(code: name, context: "sfu", message: message))
+        case .error("mic_permission_denied", _):
+            return .refused(.transport(MicrophoneNotAllowed()))
+        case .error("audio_start_failed", let message):
+            return .refused(.transport(PiccoloError.audioStartFailed(message)))
+        case .error("media_unavailable", let message), .error("subscribe_failed", let message),
+            .error("transport_failed", let message):
+            return .refused(.transport(PiccoloError.transportFailed(message)))
+        default:
+            return nil
+        }
+    }
+}
+
+extension CallCredentials {
+    /// Piccolo takes the host and port alone, without the socket's path or query.
+    func piccoloAddress() throws -> String {
+        for url in [webSocketURL, serverURL] {
+            guard let host = url.host, !host.isEmpty else { continue }
+            let address = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+            let port = url.port ?? (url.scheme == "http" || url.scheme == "ws" ? 80 : 443)
+            return "\(address):\(port)"
+        }
+        throw AgentsError.unreadable("Stream Video named an SFU with no address")
+    }
+}
+#endif

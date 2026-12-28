@@ -1,3 +1,4 @@
+import StreamAgentsVoice
 import SwiftUI
 
 /// How the agent answers: in Markdown, or with interactive UI in A2UI or OpenUI.
@@ -60,10 +61,12 @@ struct BackendError: LocalizedError {
 struct SettingsScreen: View {
     /// Where whether this device's new conversations may have UI is kept.
     static let cardsKey = "cardsInNewConversations"
+    static let voiceSignalingKey = "voiceSignaling"
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Brand.storageKey) private var brand = Brand.stream
     @AppStorage(SettingsScreen.cardsKey) private var cards = true
+    @AppStorage(SettingsScreen.voiceSignalingKey) private var voiceSignaling = VoiceSignaling.default
     @State private var format: ReplyFormat?
     @State private var isChoosing = false
     @State private var failure: String?
@@ -73,7 +76,7 @@ struct SettingsScreen: View {
             Form {
                 Section {
                     if let format {
-                        Picker("Replies", selection: Binding(get: { format }, set: choose)) {
+                        Picker("Replies", selection: Binding(get: { format }, set: { choose($0) })) {
                             ForEach(ReplyFormat.allCases) { format in
                                 Text(format.title).tag(format)
                             }
@@ -106,6 +109,13 @@ struct SettingsScreen: View {
                     Off leaves the UI instructions the replies above chose out of this device's \
                     new conversations, so the agent is expected to answer in text.
                     """)
+                }
+                Section("New calls") {
+                    Picker("Voice", selection: $voiceSignaling) {
+                        Text("WebRTC").tag(VoiceSignaling.webrtc)
+                        Text("Piccolo").tag(VoiceSignaling.piccolo)
+                    }
+                    .pickerStyle(.segmented)
                 }
                 Section {
                     ForEach(Brand.allCases) { choice in

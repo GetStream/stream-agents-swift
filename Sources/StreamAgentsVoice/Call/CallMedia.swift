@@ -1,3 +1,4 @@
+#if Voice
 import AVFoundation
 import StreamWebRTCAudioOnly
 
@@ -41,31 +42,6 @@ final class CallMedia {
         tapMicrophone(nil)
     }
 
-    /// Whether the person allows recording, asked the first time. A denied microphone records
-    /// silence rather than failing, so a call checks before it joins.
-    ///
-    /// An app without `NSMicrophoneUsageDescription` is not asked: asking ends it, as recording
-    /// does, with iOS naming the key, so the call goes on to that.
-    static func microphoneAllowed() async -> Bool {
-        guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { return true }
-        if #available(iOS 17, *) {
-            switch AVAudioApplication.shared.recordPermission {
-            case .granted: return true
-            case .denied: return false
-            default: return await AVAudioApplication.requestRecordPermission()
-            }
-        }
-        let session = AVAudioSession.sharedInstance()
-        switch session.recordPermission {
-        case .granted: return true
-        case .denied: return false
-        default:
-            return await withCheckedContinuation { continuation in
-                session.requestRecordPermission { continuation.resume(returning: $0) }
-            }
-        }
-    }
-
     /// The audio session WebRTC sets when a call starts: its own for voice chat, out of the
     /// speaker rather than the earpiece, since an agent is talked to hands-free. Headphones and
     /// Bluetooth still take the audio when they are connected.
@@ -77,3 +53,4 @@ final class CallMedia {
         RTCAudioSessionConfiguration.setWebRTC(configuration)
     }
 }
+#endif

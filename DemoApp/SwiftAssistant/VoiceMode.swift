@@ -133,7 +133,9 @@ private final class JunoCall: ObservableObject {
         }
         // On the chat's own session, so the call has the chat's socket, tools and approvals
         // rather than a second socket of its own.
-        let voice = try VoiceSession(session)
+        let chosen = UserDefaults.standard.string(forKey: SettingsScreen.voiceSignalingKey)
+            .flatMap(VoiceSignaling.init(rawValue:)) ?? .default
+        let voice = try VoiceSession(session, signaling: chosen)
         before = Set(session.turns.map(\.id))
         self.voice = voice
         return voice

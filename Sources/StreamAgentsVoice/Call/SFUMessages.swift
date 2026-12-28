@@ -1,3 +1,4 @@
+#if Voice
 import Foundation
 
 // The messages a voice call exchanges with Stream's SFU, with the field numbers of
@@ -524,3 +525,4 @@ enum SignalRequest: Sendable {
         return writer.data
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if Voice
 import Foundation
 import StreamAgentsCore
 
@@ -105,3 +106,4 @@ struct SignalClient: Sendable {
         return answer
     }
 }
+#endif

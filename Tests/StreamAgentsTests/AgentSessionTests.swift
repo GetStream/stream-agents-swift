@@ -1677,9 +1677,10 @@ private final class HeldServer: Sendable {
         return
       }
       let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
-      let key = head.dropFirst()
-        .map { $0.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) } }
-        .first { $0.count == 2 && $0[0].lowercased() == "sec-websocket-key" }?[1]
+      let fields = head.dropFirst().map { line in
+        line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+      }
+      let key = fields.first { $0.count == 2 && $0[0].lowercased() == "sec-websocket-key" }?[1]
       guard let key else { return connection.cancel() }
       let released = self.state.withLock { state in
         state.upgrades += 1
