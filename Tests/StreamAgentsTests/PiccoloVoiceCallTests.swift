@@ -34,6 +34,19 @@ import Testing
         }
     }
 
+    @Test func attachmentReturnsCleanlyAndTimesOutWhenSilent() async throws {
+        try await PiccoloLink.waitForAttachment(timeoutNanoseconds: 5_000_000_000) {}
+
+        await #expect {
+            try await PiccoloLink.waitForAttachment(timeoutNanoseconds: 20_000_000) {
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        } throws: { error in
+            guard case AgentsError.socketClosed(code: 0, _) = error else { return false }
+            return true
+        }
+    }
+
     @Test func cancellingAJoinStopsWaitingForTheSFU() async {
         let (events, send) = AsyncStream<CallEvent>.makeStream()
         defer { send.finish() }

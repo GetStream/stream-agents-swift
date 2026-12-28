@@ -57,20 +57,28 @@ final class PiccoloLink {
     }
 
     nonisolated static func attached(_ events: AsyncStream<CallEvent>) async throws {
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask {
-                for await event in events {
-                    if case .attached = event { return }
-                    if let end = event.joinEnd { throw end }
-                    if case .closed(let code, let reason) = event {
-                        throw AgentsError.socketClosed(code: Int(code.rawValue), reason: reason)
-                    }
+        try await waitForAttachment {
+            for await event in events {
+                if case .attached = event { return }
+                if let end = event.joinEnd { throw end }
+                if case .closed(let code, let reason) = event {
+                    throw AgentsError.socketClosed(code: Int(code.rawValue), reason: reason)
                 }
-                try Task.checkCancellation()
-                throw AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join")
             }
+            try Task.checkCancellation()
+            throw AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join")
+        }
+    }
+
+    nonisolated static func waitForAttachment(
+        timeoutNanoseconds: UInt64 = 10_000_000_000,
+        _ wait: @escaping @Sendable () async throws -> Void
+    ) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask(operation: wait)
             group.addTask {
-                try await Task.sleep(nanoseconds: 10_000_000_000)
+                try? await Task.sleep(nanoseconds: timeoutNanoseconds)
+                guard !Task.isCancelled else { return }
                 throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in 10 seconds")
             }
             defer { group.cancelAll() }
