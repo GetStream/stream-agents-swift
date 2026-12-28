@@ -226,7 +226,7 @@ actor SessionSocket {
             // A frame this SDK cannot read is skipped rather than ending the conversation,
             // which is what the router does with a command it cannot read.
             // A healthcheck is the socket's, not the conversation's: it only says the socket is alive.
-            if let event = try? decoder.decode(AgentEvent.self, from: payload) {
+            if let event = try? AgentEvent(frame: payload, decoder) {
                 if event.kind == .healthcheck {
                     healthcheck(event)
                 } else {

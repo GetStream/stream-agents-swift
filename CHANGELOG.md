@@ -44,5 +44,6 @@
 - Hanging up `AgentSessionState.voice` while it is still connecting takes the agent off the call again. The agent could join it and stay there with nobody on it.
 - The glow keeps its colors while the person talks: `AIAppearance.colors.voiceListeningVisualization` is empty by default, which means the colors of the other phases. Set it, or `VoiceView(listeningColors:)`, for colors of their own. `VoiceIndicator` takes less space around its glow, which is drawn as large as before.
 - `VoiceToolApprovalCard` follows the new design: a raised hand beside the question, a border in place of the shadow, and two buttons that share the card's width, the one that declines first. A question on a call that names no `declineTitle` says "Don't Allow" rather than "Decline".
+- A message with custom data nested hundreds of levels deep no longer crashes the app, nor keeps its conversation from opening. Any member of a conversation could write one. What nests more than 100 levels deep, in a message or in an event of the session's socket, reads as null, and the rest of the message is shown.
 
 The changelog of releases up to 0.9.0, when the SDK was released with GetStream/Agents, is [there](https://github.com/GetStream/Agents/blob/main/CHANGELOG.md).
