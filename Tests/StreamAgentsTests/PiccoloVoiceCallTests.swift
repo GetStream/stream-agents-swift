@@ -202,7 +202,7 @@ import Testing
         try await call.join()
         await withCheckedContinuation { cont in
             secondJoined = cont
-            created[0].onNeedsRejoin("migrate", "sfu-a1")
+            created[0].onNeedsRejoin("handover_join", "sfu-a1")
         }
 
         #expect(created.count == 2)

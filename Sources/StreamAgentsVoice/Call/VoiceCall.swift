@@ -320,7 +320,7 @@ public final class VoiceCall {
                     guard let self, let current = box.link, self.piccolo === current else { return }
                     self.rejoin(
                         because: "the SFU asked for a new token (\(reason))",
-                        migratingFrom: reason == "migrate" && !edge.isEmpty ? edge : nil)
+                        migratingFrom: reason == "handover_join" && !edge.isEmpty ? edge : nil)
                 }
             }
             let link: any PiccoloConnection

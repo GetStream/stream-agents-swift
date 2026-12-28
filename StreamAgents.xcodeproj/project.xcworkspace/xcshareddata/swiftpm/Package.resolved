@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/GetStream/piccolo-rtc-swift.git",
       "state" : {
-        "revision" : "d13a5b84d54e5498aeecb0d14cc8a18e6d3ca952",
-        "version" : "1.0.1"
+        "revision" : "1a43cf8a142cfd9358a074609823b42cfbba21c3",
+        "version" : "2.0.0"
       }
     },
     {

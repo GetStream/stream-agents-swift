@@ -111,11 +111,6 @@ final class PiccoloLink: PiccoloConnection {
     }
 
     func listen(on voice: VoiceCall) {
-        // Leave headphones, Bluetooth and a route Piccolo does not know alone.
-        let route = call.audio.route
-        if route == .earpiece || route == .speaker {
-            call.audio.setRoute(.speaker)
-        }
         let events = call.events
         pump = Task { [weak self, weak voice] in
             for await event in events {
@@ -128,6 +123,8 @@ final class PiccoloLink: PiccoloConnection {
                 switch event {
                 case .closed(let code, let reason):
                     return voice.rejoin(because: reason, migratingFrom: code == .drain && !edge.isEmpty ? edge : nil)
+                case .error("migrate_host_denied", let msg):
+                    return voice.rejoin(because: msg, migratingFrom: !edge.isEmpty ? edge : nil)
                 case .remoteMuted where call.audio.isMuted:
                     if muting != nil { muting = true }
                     voice.mutedBySFU()
