@@ -46,11 +46,17 @@ public final class VoiceCall {
     /// WebRTC calls share one audio device. Each Piccolo call has its own, so it needs the
     /// audio session to itself, across rejoins too.
     private static let active = NSHashTable<VoiceCall>.weakObjects()
-    private var piccolo: PiccoloLink?
+    private var piccolo: (any PiccoloConnection)?
+    private var leavingPiccolo: (any PiccoloConnection)?
+    var makePiccolo: (@MainActor (CallCredentials, String, Bool, @escaping @Sendable (String, String) -> Void) throws -> any PiccoloConnection)?
     var onRemoteMute: (@MainActor () -> Void)?
 
     var audioLevels: (agent: Float, person: Float)? {
         piccolo?.levels
+    }
+
+    func isCurrentPiccolo(_ link: any PiccoloConnection) -> Bool {
+        piccolo === link
     }
     #endif
 
@@ -238,11 +244,17 @@ public final class VoiceCall {
         recovery?.stop()
         recovery = nil
         #if Piccolo
-        defer { Self.active.remove(self) }
+        Self.active.remove(self)
         if signaling == .piccolo {
             let link = piccolo
+            let leaving = leavingPiccolo
             piccolo = nil
+            leavingPiccolo = nil
+            link?.stopListening()
             await link?.leave()
+            if let leaving, leaving !== link {
+                await leaving.leave()
+            }
             return
         }
         #endif
@@ -302,9 +314,22 @@ public final class VoiceCall {
             Self.active.add(self)
         }
         if signaling == .piccolo {
-            let link = try PiccoloLink(credentials: credentials, cid: cId, muted: isMuted) { [weak self] in
-                try await self?.credentials().token
+            let box = PiccoloLinkBox()
+            let onNeedsRejoin: @Sendable (String, String) -> Void = { [weak self] reason, edge in
+                Task { @MainActor [weak self] in
+                    guard let self, let current = box.link, self.piccolo === current else { return }
+                    self.rejoin(
+                        because: "the SFU asked for a new token (\(reason))",
+                        migratingFrom: reason == "migrate" && !edge.isEmpty ? edge : nil)
+                }
             }
+            let link: any PiccoloConnection
+            if let makePiccolo {
+                link = try makePiccolo(credentials, cId, isMuted, onNeedsRejoin)
+            } else {
+                link = try PiccoloLink(credentials: credentials, cid: cId, muted: isMuted, onNeedsRejoin: onNeedsRejoin)
+            }
+            box.link = link
             piccolo = link
             do {
                 try await link.join()
@@ -682,8 +707,9 @@ public final class VoiceCall {
         }
         #endif
         #if Piccolo
-        // Piccolo closes its audio and socket before it says the connection went.
+        let previousPiccolo = piccolo
         piccolo = nil
+        previousPiccolo?.stopListening()
         #endif
         // A connection that went soon after it was made counts as a failure, waited for before
         // the first attempt too, so an SFU that takes the join and drops it is not asked again at
@@ -694,6 +720,15 @@ public final class VoiceCall {
         }
         let recovery = recovery
         rejoining = Task { [weak self] in
+            #if Piccolo
+            if let previousPiccolo {
+                self?.leavingPiccolo = previousPiccolo
+                await previousPiccolo.leave()
+                if self?.leavingPiccolo === previousPiccolo {
+                    self?.leavingPiccolo = nil
+                }
+            }
+            #endif
             var attempt: UInt32 = 0
             while !Task.isCancelled {
                 if attempt > 0 || shortLived {
@@ -761,6 +796,13 @@ enum JoinEnd: Error {
     /// disconnect.
     case refused(AgentsError)
 }
+
+#if Piccolo
+@MainActor
+private final class PiccoloLinkBox {
+    weak var link: (any PiccoloConnection)?
+}
+#endif
 
 /// The person did not allow the microphone, which a call needs. A voice session's `failure` is
 /// `.transport` with this inside.

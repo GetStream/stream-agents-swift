@@ -3,10 +3,25 @@ import Foundation
 import PiccoloRTC
 import StreamAgentsCore
 
-/// One connection to the SFU. Piccolo follows a change of network and resumes the connection
-/// itself. Only once it closes does the call ask the coordinator for another.
 @MainActor
-final class PiccoloLink {
+protocol PiccoloConnection: AnyObject {
+    var levels: (agent: Float, person: Float) { get }
+    func setMuted(_ muted: Bool) async
+    func join() async throws
+    func listen(on voice: VoiceCall)
+    func stopListening()
+    func leave() async
+}
+
+/// One connection to the SFU. Piccolo follows a change of network and resumes the connection
+/// itself. Only once it closes or asks for a new token does the call ask the coordinator for
+/// another.
+@MainActor
+final class PiccoloLink: PiccoloConnection {
+    /// Bound consecutive reconnect attempts to the same SFU URL so a dead edge closes and
+    /// hands back to the coordinator instead of redialing forever.
+    static let maxRetries: UInt32 = 5
+
     private let call: PiccoloCall
     private let edge: String
     private var pump: Task<Void, Never>?
@@ -14,14 +29,16 @@ final class PiccoloLink {
 
     init(
         credentials: CallCredentials, cid: String, muted: Bool,
-        renew: @escaping @Sendable () async throws -> String?
+        onNeedsRejoin: @escaping @Sendable (_ reason: String, _ edge: String) -> Void
     ) throws {
-        edge = credentials.edgeName
+        let edge = credentials.edgeName
+        self.edge = edge
         call = try PiccoloCall(config: .init(
-            options: .init(requireMediaCapable: true),
+            options: .init(maxRetries: Self.maxRetries, requireMediaCapable: true),
             auth: .provider { reason in
                 if reason == "join" { return credentials.token }
-                return try await renew()
+                onNeedsRejoin(reason, edge)
+                return nil
             },
             // Voice agents and streaming STT expect continuous 50 fps audio during pauses,
             // matching WebRTC Swift calls.
@@ -45,10 +62,14 @@ final class PiccoloLink {
         }
     }
 
-    func leave() async {
-        muting = nil
+    func stopListening() {
         pump?.cancel()
         pump = nil
+    }
+
+    func leave() async {
+        muting = nil
+        stopListening()
         await call.leave()
     }
 
@@ -98,7 +119,7 @@ final class PiccoloLink {
         let events = call.events
         pump = Task { [weak self, weak voice] in
             for await event in events {
-                guard let self, let voice, !Task.isCancelled else { return }
+                guard let self, let voice, voice.isCurrentPiccolo(self), !Task.isCancelled else { return }
                 switch event.joinEnd {
                 case .ended: return await voice.end(nil)
                 case .refused(let failure): return await voice.end(failure)
@@ -114,8 +135,8 @@ final class PiccoloLink {
                     break
                 }
             }
-            guard !Task.isCancelled, self != nil else { return }
-            voice?.rejoin(because: "the SFU closed the connection")
+            guard let self, let voice, voice.isCurrentPiccolo(self), !Task.isCancelled else { return }
+            voice.rejoin(because: "the SFU closed the connection")
         }
     }
 }

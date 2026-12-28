@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/GetStream/PiccoloRTC.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "f6dfdd6f79d31ea2bd5731ce6565e7a283895557"
+        "revision" : "16ddce3cef92ff8d4039e2dc8a71a45de241560b",
+        "version" : "0.1.0"
       }
     },
     {

@@ -1378,8 +1378,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/GetStream/PiccoloRTC.git";
 			requirement = {
-				branch = main;
-				kind = branch;
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.1.0;
 			};
 		};
 		A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */ = {
