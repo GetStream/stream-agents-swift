@@ -106,6 +106,89 @@ import os
         }
     }
 
+    /// Any member can store custom data nested hundreds of levels deep. Read on a stack as small
+    /// as the socket's, it costs neither its message nor the others of the page.
+    @Test(arguments: [300, 600], ["{", "["])
+    func aMessageNestedTooDeepKeepsItsPage(levels: Int, opening: String) async throws {
+        let deep = Wire.nested(levels, opening)
+        let first = Wire.json(Wire.message("m1", text: "one", custom: ["turn_id": "t1"]).dictionaryValue ?? [:])
+        let last = Wire.json(Wire.message("m3", text: "three").dictionaryValue ?? [:])
+        let middle =
+            #"{"id":"m2","text":"two","custom":{"deep":\#(deep),"turn_id":"t2"},"#
+            + #""attachments":[{"type":"file","title":"a","custom":{"deep":\#(deep)}}]}"#
+        let answer = Data(#"{"messages":[\#(first),\#(middle),\#(last)]}"#.utf8)
+
+        let page = try await Self.onASmallStack { try ChannelMessage.page(answer) }
+
+        #expect(page.map(\.id) == ["m1", "m2", "m3"])
+        #expect(page.map(\.text) == ["one", "two", "three"])
+        #expect(page.map { $0.custom["turn_id"]?.stringValue } == ["t1", "t2", nil])
+        #expect(page[1].attachments.first?.payload["title"]?.stringValue == "a")
+    }
+
+    @Test(arguments: [300, 600]) func anEventNestedTooDeepIsStillRead(levels: Int) async throws {
+        let frame = Data(
+            #"{"type":"message.new","cid":"messaging:c1","message":{"id":"m1","custom":{"deep":\#(Wire.nested(levels, "{"))},"text":"hi"}}"#
+                .utf8)
+
+        let event = try #require(try await Self.onASmallStack { ChatEvent(frame) })
+
+        #expect(event.type == "message.new")
+        #expect(event.message?.id == "m1")
+        #expect(event.message?.text == "hi")
+    }
+
+    /// The router's frames are read on such a stack too.
+    @Test func aRoutersFrameNestedTooDeepIsStillRead() async throws {
+        let frame = Data(#"{"type":"custom","deep":\#(Wire.nested(300, "{")),"text":"hi"}"#.utf8)
+
+        let event = try await Self.onASmallStack { try AgentEvent(frame: frame, JSONDecoder()) }
+
+        #expect(event.type == "custom")
+        #expect(event["text"].stringValue == "hi")
+    }
+
+    /// What nests as deep as the limit is read whole, on that stack.
+    @Test func whatNestsAsDeepAsTheLimitIsReadWhole() async throws {
+        let json = Data(Wire.nested(JSONNesting.limit, "[").utf8)
+        #expect(JSONNesting.capped(json) == json)
+
+        let depth = try await Self.onASmallStack {
+            var value = try JSONDecoder().decode(RawJSON.self, from: JSONNesting.capped(json))
+            var depth = 0
+            while let inner = value.arrayValue {
+                depth += 1
+                guard let next = inner.first else { break }
+                value = next
+            }
+            return depth
+        }
+
+        #expect(depth == JSONNesting.limit)
+    }
+
+    @Test(arguments: [
+        (#"{"a":[1,{"b":2}],"c":[[3],4]}"#, #"{"a":[1,null],"c":[null,4]}"#),
+        (#"{"a":[[[[1]]],[{}],"x"],"b":1}"#, #"{"a":[null,null,"x"],"b":1}"#),
+        // Brackets and quotes in text are text, inside what is replaced too.
+        (#"{"a":"[[[{\"[[["}"#, #"{"a":"[[[{\"[[["}"#),
+        (#"{"a":[["]\"}"],5]}"#, #"{"a":[null,5]}"#),
+        // What is not JSON is left for the decoder to refuse.
+        (#"]]}[[["#, #"]]}[[["#), (#"[[[1"#, #"[[null"#), ("", ""),
+    ])
+    func onlyWhatNestsTooDeepIsReplaced(json: String, capped: String) {
+        #expect(String(decoding: JSONNesting.capped(Data(json.utf8), to: 2), as: UTF8.self) == capped)
+    }
+
+    /// Runs `body` on a thread with the 512 KB stack that Swift's own threads have.
+    static func onASmallStack<Value: Sendable>(_ body: @escaping @Sendable () throws -> Value) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            let thread = Thread { continuation.resume(with: Result(catching: body)) }
+            thread.stackSize = 512 * 1024
+            thread.start()
+        }
+    }
+
     @Test func aChannelIsItsTypeAndItsID() throws {
         let cid = try ChannelID("agent:conversation-1")
 
@@ -965,6 +1048,13 @@ enum Wire {
 
     static func read(_ frame: String) throws -> ChatEvent {
         try #require(ChatEvent(Data(frame.utf8)))
+    }
+
+    /// Objects or arrays, whichever `opening` opens, `levels` deep, as JSON text.
+    static func nested(_ levels: Int, _ opening: String) -> String {
+        opening == "["
+            ? String(repeating: "[", count: levels) + String(repeating: "]", count: levels)
+            : String(repeating: #"{"a":"#, count: levels) + "1" + String(repeating: "}", count: levels)
     }
 
     static func json(_ fields: [String: RawJSON]) -> String {

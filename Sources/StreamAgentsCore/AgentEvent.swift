@@ -305,6 +305,13 @@ extension AgentEvent {
     }
 }
 
+extension AgentEvent {
+    /// Reads a frame of the session's socket, with null for what nests too deep to decode there.
+    init(frame: Data, _ decoder: JSONDecoder) throws {
+        self = try decoder.decode(AgentEvent.self, from: JSONNesting.capped(frame))
+    }
+}
+
 extension AgentEvent: Decodable {
     public init(from decoder: Decoder) throws {
         let fields = try decoder.singleValueContainer().decode([String: RawJSON].self)

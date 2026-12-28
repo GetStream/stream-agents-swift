@@ -5,14 +5,14 @@ import StreamCore
 /// `custom`, as the message's and each attachment's, and timestamps in nanoseconds.
 ///
 /// The frame is kept whole, so a type this SDK does not read still decodes, and is skipped where
-/// it is handed on.
+/// it is handed on, except that what nests too deep to decode is null (`JSONNesting`).
 struct ChatEvent: Sendable {
     let type: String
     private let fields: [String: RawJSON]
 
     /// Nil for a frame that is not a JSON object with a type.
     init?(_ data: Data) {
-        guard let fields = try? JSONDecoder().decode([String: RawJSON].self, from: data),
+        guard let fields = try? JSONDecoder().decode([String: RawJSON].self, from: JSONNesting.capped(data)),
             let type = fields["type"]?.stringValue
         else { return nil }
         self.type = type
@@ -97,7 +97,7 @@ struct ChannelMessage: Sendable, Equatable {
 
     /// The messages of a channel query's answer, oldest first, as Stream lists them.
     static func page(_ answer: Data) throws -> [ChannelMessage] {
-        guard let fields = try? JSONDecoder().decode([String: RawJSON].self, from: answer) else {
+        guard let fields = try? JSONDecoder().decode([String: RawJSON].self, from: JSONNesting.capped(answer)) else {
             throw AgentsError.unreadable("Stream Chat's channel is not JSON")
         }
         return (fields["messages"]?.arrayValue ?? []).compactMap { $0.dictionaryValue.flatMap(ChannelMessage.init) }
