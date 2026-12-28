@@ -23,7 +23,9 @@ final class PiccoloLink {
                 if reason == "join" { return credentials.token }
                 return try await renew()
             },
-            audio: .init(startMuted: muted),
+            // Voice agents and streaming STT expect continuous 50 fps audio during pauses,
+            // matching WebRTC Swift calls.
+            audio: .init(dtx: false, startMuted: muted),
             url: try credentials.piccoloAddress(), callCID: cid))
     }
 
