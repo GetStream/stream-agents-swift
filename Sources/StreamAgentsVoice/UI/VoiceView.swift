@@ -53,6 +53,7 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
         title: String? = nil,
         viewFactory: Factory = DefaultVoiceViewFactory.shared
     ) {
+        VoiceCallBuilder.registerLinkedProduct()
         self.state = state
         self.visual = visual
         self.autoStart = autoStart
@@ -106,7 +107,7 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
             defer { startRequested = false }
             permissionError = nil
             do {
-                let allowed = try await VoiceCall.microphoneAccess()
+                let allowed = try await VoiceMicrophone.access()
                 guard !Task.isCancelled else { return }
                 if allowed {
                     state.start()

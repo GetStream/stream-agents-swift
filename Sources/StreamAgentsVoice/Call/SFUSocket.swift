@@ -1,4 +1,3 @@
-#if Voice
 import Foundation
 import StreamAgentsCore
 
@@ -176,4 +175,3 @@ extension URLSessionWebSocketTask.CloseCode {
     /// The socket a rejoin replaced, as Stream's SDKs close it.
     static let rejoining = Self(rawValue: 4002) ?? .goingAway
 }
-#endif

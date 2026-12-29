@@ -1,9 +1,10 @@
 import AVFoundation
 import Foundation
+import Combine
 import StreamAgentsCore
-#if Voice
 import StreamWebRTCAudioOnly
-#endif
+
+private let keepVoiceCallRegistered: Void = voiceCallRegistered
 
 /// The Stream call a voice session is on, as this device is on it: its microphone published to
 /// the call's SFU and everybody else's audio played.
@@ -13,7 +14,7 @@ import StreamWebRTCAudioOnly
 /// through Stream Video's coordinator, which says which SFU to join. A call that loses its SFU,
 /// or is told to move off it, joins again on its own.
 @MainActor
-public final class VoiceCall {
+public final class VoiceCall: VoiceCallJoining {
     /// The call's type, `agent` for an agent session's own call.
     public let callType: String
     /// The call's id, which an agent session's call shares with the session.
@@ -21,48 +22,23 @@ public final class VoiceCall {
     /// `type:id`, which is how Stream names a call.
     public var cId: String { "\(callType):\(callId)" }
 
-    /// How this device joined the call.
-    public let signaling: VoiceSignaling
-
-    #if Voice
     /// Whether the SFU hears this device talking.
     private(set) var isSpeaking = false
     /// The audio of somebody else on the call, which is the agent on an agent's call: the first
     /// track the SFU forwards. It changes when the SFU forwards another, as after a rejoin, so
     /// add an `RTCAudioRenderer` to whichever one is current to hear it as it plays.
-    /// Nil on a Piccolo call.
     @Published public private(set) var remoteAudio: RTCAudioTrack?
-    #endif
 
     /// Told once when the call ends without `leave()`: with nil when it ended for everybody, as
     /// when the agent ended it, and with why otherwise, such as every rejoin being refused.
-    var onEnd: (@MainActor (AgentsError?) -> Void)?
+    package var onEnd: (@MainActor (AgentsError?) -> Void)?
+    package var onRemoteMute: (@MainActor () -> Void)?
 
     private let coordinator: CallCoordinator
     private let reconnection: Reconnection
     private var location: String?
 
-    #if Piccolo
-    /// WebRTC calls share one audio device. Each Piccolo call has its own, so it needs the
-    /// audio session to itself, across rejoins too.
-    private static let active = NSHashTable<VoiceCall>.weakObjects()
-    private var piccolo: (any PiccoloConnection)?
-    private var leavingPiccolo: (any PiccoloConnection)?
-    private var pendingPiccoloRejoin: (reason: String, migratingFrom: String?)?
-    private var piccoloJoining: Task<Void, Error>?
-    var makePiccolo: (@MainActor (CallCredentials, String, Bool, @escaping @Sendable (String, String) -> Void) throws -> any PiccoloConnection)?
-    var onRemoteMute: (@MainActor () -> Void)?
 
-    var audioLevels: (agent: Float, person: Float)? {
-        piccolo?.levels
-    }
-
-    func isCurrentPiccolo(_ link: any PiccoloConnection) -> Bool {
-        piccolo === link
-    }
-    #endif
-
-    #if Voice
     /// The same for every join of this call, so Stream counts one device however often it rejoins.
     private let unifiedSessionID = UUID().uuidString
     /// The SFU connection the call is on, while it is on one.
@@ -81,9 +57,8 @@ public final class VoiceCall {
     private var lostWhileConnecting: String?
     /// How many times this call joined an SFU, which the SFU's socket is told.
     private var attempts: UInt32 = 0
-    #endif
 
-    private(set) var isMuted = false
+    package private(set) var isMuted = false
     /// Left or ended, which is for good.
     private var isOver = false
     /// Whether the first join went through, after which a lost connection is joined again.
@@ -98,39 +73,25 @@ public final class VoiceCall {
     private var recovery: Recovery?
     private lazy var retries = reconnection.retries()
     private var linkedAt: TimeInterval = 0
+    var metering: WebRTCMeter?
 
     init(
-        type: String, id: String, coordinator: CallCoordinator, signaling: VoiceSignaling,
+        type: String, id: String, coordinator: CallCoordinator,
         reconnection: Reconnection = Reconnection()
     ) {
         callType = type
         callId = id
         self.coordinator = coordinator
-        self.signaling = signaling
         self.reconnection = reconnection
-    }
-
-    /// Whether the person allows the microphone, asked the first time. The live tests answer it
-    /// themselves: iOS gives their runner no identity to ask for, and refuses it.
-    static var microphoneAccess: @MainActor () async throws -> Bool = {
-        guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else {
-            throw AgentsError.configuration(
-                "the app's Info.plist has no NSMicrophoneUsageDescription, which iOS needs before the microphone is used")
-        }
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: return true
-        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
-        default: return false
-        }
     }
 
     /// Joins the call, creating it if the agent has not yet, publishes the microphone, and
     /// plays everybody else's audio. Throws what refused it, a microphone the person did not
     /// allow included; a call that throws is left.
-    func join() async throws {
+    package func join() async throws {
         do {
             try checkCurrent()
-            guard try await Self.microphoneAccess() else { throw AgentsError.transport(MicrophoneNotAllowed()) }
+            guard try await VoiceMicrophone.access() else { throw AgentsError.transport(MicrophoneNotAllowed()) }
             try checkCurrent()
             try await connect()
         } catch {
@@ -143,10 +104,6 @@ public final class VoiceCall {
                 throw Self.callEnded
             case JoinEnd.refused(let failure):
                 throw failure
-            #if Piccolo
-            case let migration as PiccoloMigration:
-                throw AgentsError.socketClosed(code: 0, reason: migration.reason)
-            #endif
             default:
                 throw error
             }
@@ -155,32 +112,19 @@ public final class VoiceCall {
         recovery = Recovery(network: reconnection.network(), app: reconnection.app()) { [weak self] reason, inBackground in
             // A call keeps the app running in the background, and its audio with it.
             guard !inBackground else { return }
-            #if Piccolo
-            // Piccolo follows a change of network itself, on the same call.
-            if self?.signaling == .piccolo { return }
-            #endif
             self?.rejoin(because: reason)
         }
     }
 
     /// Turns the microphone off or on here, and tells the SFU.
-    func setMuted(_ muted: Bool) async {
+    package func setMuted(_ muted: Bool) async {
         isMuted = muted
-        #if Piccolo
-        if signaling == .piccolo {
-            await piccolo?.setMuted(muted)
-            return
-        }
-        #endif
-        #if Voice
         microphone?.isEnabled = !muted
         applyTap()
         guard let link else { return }
         announceMuted(on: link)
-        #endif
     }
 
-    #if Voice
     /// Tells the SFU whether the microphone is muted, until it takes what `isMuted` says. One
     /// request at a time, always of the newest state. It matters both ways: an SFU that still
     /// takes the microphone for muted forwards it to nobody, so the agent would not hear the
@@ -222,10 +166,10 @@ public final class VoiceCall {
 
     /// Reads every 10 ms of this device's microphone, after WebRTC's processing, while it is on,
     /// and must leave the audio as it was. Held here until it is replaced or set to nil. One tap
-    /// at a time: `VoiceState` sets its own while it meters the call. Unused on a Piccolo call.
+    /// at a time: metering sets its own while `VoiceState` shows the call.
     public var microphoneTap: (any RTCAudioCustomProcessingDelegate)? {
         didSet {
-            guard signaling == .webrtc, oldValue !== microphoneTap else { return }
+            guard oldValue !== microphoneTap else { return }
             CallMedia.shared.untap(oldValue)
             applyTap()
         }
@@ -240,12 +184,11 @@ public final class VoiceCall {
             CallMedia.shared.tapMicrophone(microphoneTap)
         }
     }
-    #endif
 
     /// Leaves the call: the audio stops at once, the SFU is told, so everybody else sees this
     /// device go, and the connections are closed. A join under way stops too. Leaving twice is
     /// harmless.
-    func leave() async {
+    package func leave() async {
         if let leaveTask {
             await leaveTask.value
             return
@@ -256,32 +199,6 @@ public final class VoiceCall {
         rejoining = nil
         recovery?.stop()
         recovery = nil
-        #if Piccolo
-        if signaling == .piccolo {
-            pendingPiccoloRejoin = nil
-            piccoloJoining?.cancel()
-            piccoloJoining = nil
-            let link = piccolo
-            let leaving = leavingPiccolo
-            piccolo = nil
-            leavingPiccolo = nil
-            link?.stopListening()
-            let task = Task { @MainActor in
-                defer {
-                    Self.active.remove(self)
-                    self.leaveTask = nil
-                }
-                await link?.leave()
-                if let leaving, leaving !== link {
-                    await leaving.leave()
-                }
-            }
-            leaveTask = task
-            await task.value
-            return
-        }
-        #endif
-        #if Voice
         if let microphoneTap { CallMedia.shared.untap(microphoneTap) }
         microphone?.isEnabled = false
         isSpeaking = false
@@ -293,21 +210,15 @@ public final class VoiceCall {
         let link = self.link
         self.link = nil
         let task = Task { @MainActor in
-            defer {
-                #if Piccolo
-                Self.active.remove(self)
-                #endif
-                self.leaveTask = nil
-            }
+            defer { self.leaveTask = nil }
             await link?.leave(reason: "left the call")
         }
         leaveTask = task
         await task.value
-        #endif
     }
 
     /// Leaves the call from where nothing can wait for it, as a `deinit`.
-    nonisolated func hangUp() {
+    package nonisolated func hangUp() {
         Task { @MainActor in await self.leave() }
     }
 
@@ -334,87 +245,9 @@ public final class VoiceCall {
     /// Asks the coordinator for an SFU, joins it, publishes the microphone and subscribes to
     /// everybody's audio. The connection becomes the call's once the SFU took the join.
     private func connect(migratingFrom: String? = nil, reason: String = "", attempt: UInt32 = 0) async throws {
-        #if Voice
         lostWhileConnecting = nil
-        #endif
-        #if Piccolo
-        if !isJoined {
-            let blocked = signaling == .piccolo
-                ? !Self.active.allObjects.isEmpty
-                : Self.active.allObjects.contains { $0.signaling == .piccolo }
-            if blocked {
-                throw AgentsError.configuration("a Piccolo call needs the microphone to itself: leave the other call first")
-            }
-            Self.active.add(self)
-        }
-        if signaling == .piccolo {
-            var nextMigratingFrom = migratingFrom
-            var handovers = 0
-            while true {
-                let joinCredentials = try await self.credentials(migratingFrom: nextMigratingFrom)
-                let box = PiccoloLinkBox()
-                let onNeedsRejoin: @Sendable (String, String) -> Void = { [weak self] reason, edge in
-                    Task { @MainActor [weak self] in
-                        guard let self, let current = box.link, self.piccolo === current else { return }
-                        self.rejoin(
-                            because: "the SFU asked for a new token (\(reason))",
-                            migratingFrom: reason == "handover_join" && !edge.isEmpty ? edge : nil)
-                    }
-                }
-                let link: any PiccoloConnection
-                if let makePiccolo {
-                    link = try makePiccolo(joinCredentials, cId, isMuted, onNeedsRejoin)
-                } else {
-                    link = try PiccoloLink(
-                        credentials: joinCredentials, cid: cId, muted: isMuted, onNeedsRejoin: onNeedsRejoin)
-                }
-                box.link = link
-                piccolo = link
-                pendingPiccoloRejoin = nil
-                let joinTask = Task { @MainActor in
-                    try await link.join()
-                }
-                piccoloJoining = joinTask
-                do {
-                    try await withTaskCancellationHandler {
-                        try await joinTask.value
-                    } onCancel: {
-                        joinTask.cancel()
-                    }
-                    if piccoloJoining == joinTask { piccoloJoining = nil }
-                    try checkCurrent()
-                } catch {
-                    if piccoloJoining == joinTask { piccoloJoining = nil }
-                    let pending = pendingPiccoloRejoin
-                    pendingPiccoloRejoin = nil
-                    if piccolo === link {
-                        piccolo = nil
-                        leavingPiccolo = link
-                        await link.leave()
-                        if leavingPiccolo === link { leavingPiccolo = nil }
-                    }
-                    let isConfiguration: Bool = if case AgentsError.configuration = error { true } else { false }
-                    if !(error is JoinEnd), !isConfiguration, !isOver, !Task.isCancelled,
-                        let retry = (error as? PiccoloMigration)
-                            ?? pending.map({ PiccoloMigration(reason: $0.reason, migratingFrom: $0.migratingFrom) })
-                    {
-                        if !isJoined, handovers < Self.sfuRefusalsAllowed {
-                            handovers += 1
-                            nextMigratingFrom = retry.migratingFrom
-                            continue
-                        }
-                        throw retry
-                    }
-                    throw error
-                }
-                linkedAt = ProcessInfo.processInfo.systemUptime
-                link.listen(on: self)
-                return
-            }
-        }
-        #endif
-        #if Voice
         let credentials = try await credentials(migratingFrom: migratingFrom)
+        try checkCurrent()
         let reconnect = replaced.map {
             ReconnectDetails(
                 strategy: migratingFrom == nil ? .rejoin : .migrate, subscriptions: $0.subscribed ?? $0.wanted,
@@ -479,22 +312,15 @@ public final class VoiceCall {
         try checkCurrent()
         kept = true
         updateSubscriptions(on: link)
-        #endif
     }
 
     /// Throws once the call was left, or the task joining it cancelled.
     private func checkCurrent() throws {
         try Task.checkCancellation()
         if isOver { throw CancellationError() }
-        #if Voice
         if let reason = lostWhileConnecting { throw AgentsError.socketClosed(code: 0, reason: reason) }
-        #endif
-        #if Piccolo
-        if let pending = pendingPiccoloRejoin { throw AgentsError.socketClosed(code: 0, reason: pending.reason) }
-        #endif
     }
 
-    #if Voice
     /// Waits for the SFU to take the join, or to refuse it. A call that ended, or an SFU that
     /// says not to come back, ends joining for good (`JoinEnd`); any other refusal can be tried
     /// again.
@@ -746,14 +572,7 @@ public final class VoiceCall {
             break
         }
     }
-    #endif
 
-    #if Piccolo
-    func mutedBySFU() {
-        isMuted = true
-        onRemoteMute?()
-    }
-    #endif
 
     // MARK: Rejoining and ending
 
@@ -763,38 +582,18 @@ public final class VoiceCall {
     func rejoin(because reason: String, migratingFrom: String? = nil) {
         guard !isOver else { return }
         guard isJoined, rejoining == nil else {
-            #if Voice
             // An attempt is still joining, the first or a rejoin's: the connection it is making
             // went, so that attempt fails, and a rejoin tries again with another.
             if connecting != nil {
                 lostWhileConnecting = reason
             }
-            #endif
-            #if Piccolo
-            if signaling == .piccolo, piccolo != nil {
-                pendingPiccoloRejoin = (reason, migratingFrom ?? pendingPiccoloRejoin?.migratingFrom)
-                piccoloJoining?.cancel()
-            }
-            #endif
             return
         }
-        #if Voice
-        if signaling == .webrtc {
-            guard let old = link else { return }
-            link = nil
-            isSpeaking = false
-            old.stopReading()
-            replaced = old
-        }
-        #endif
-        #if Piccolo
-        let previousPiccolo = piccolo
-        piccolo = nil
-        previousPiccolo?.stopListening()
-        if let previousPiccolo {
-            leavingPiccolo = previousPiccolo
-        }
-        #endif
+        guard let old = link else { return }
+        link = nil
+        isSpeaking = false
+        old.stopReading()
+        replaced = old
         // A connection that went soon after it was made counts as a failure, waited for before
         // the first attempt too, so an SFU that takes the join and drops it is not asked again at
         // once, for good. One that stayed starts the waits over.
@@ -804,15 +603,6 @@ public final class VoiceCall {
         }
         let recovery = recovery
         rejoining = Task { [weak self] in
-            #if Piccolo
-            if let previousPiccolo {
-                guard self != nil, !Task.isCancelled else { return }
-                await previousPiccolo.leave()
-                if self?.leavingPiccolo === previousPiccolo {
-                    self?.leavingPiccolo = nil
-                }
-            }
-            #endif
             var nextReason = reason
             var nextMigratingFrom = migratingFrom
             var attempt: UInt32 = 0
@@ -829,7 +619,6 @@ public final class VoiceCall {
                     try await self.connect(migratingFrom: nextMigratingFrom, reason: nextReason, attempt: attempt)
                     self.rejoining = nil
                     self.sfuRefusals = 0
-                    #if Voice
                     if let link = self.link {
                         self.pickRemoteAudio(on: link)
                     } else {
@@ -837,7 +626,6 @@ public final class VoiceCall {
                     }
                     self.replaced?.close(.rejoining)
                     self.replaced = nil
-                    #endif
                     return
                 } catch is CancellationError {
                     if self.isOver || Task.isCancelled { return }
@@ -858,12 +646,6 @@ public final class VoiceCall {
                     self.rejoining = nil
                     return await self.end(AgentsError.configuration(problem))
                 } catch {
-                    #if Piccolo
-                    if let migration = error as? PiccoloMigration {
-                        nextReason = migration.reason
-                        nextMigratingFrom = migration.migratingFrom
-                    }
-                    #endif
                     continue
                 }
             }
@@ -876,7 +658,7 @@ public final class VoiceCall {
     static let callEnded = AgentsError.reported(code: "call_ended", context: "sfu", message: "The call has ended.")
 
     /// Ends the call from this side as the SFU or the coordinator ended it, and says so.
-    func end(_ failure: AgentsError?) async {
+    package func end(_ failure: AgentsError?) async {
         guard !isOver else { return }
         endedWith = failure ?? Self.callEnded
         let onEnd = onEnd
@@ -885,31 +667,6 @@ public final class VoiceCall {
     }
 }
 
-/// What ends joining a call for good: no other attempt is made, and the call ends with it.
-enum JoinEnd: Error {
-    /// The call ended for everybody, as when the agent ended it.
-    case ended
-    /// Stream said not to come back: the coordinator refused the join, or the SFU said to
-    /// disconnect.
-    case refused(AgentsError)
-}
-
-#if Piccolo
-@MainActor
-private final class PiccoloLinkBox {
-    weak var link: (any PiccoloConnection)?
-}
-#endif
-
-/// The person did not allow the microphone, which a call needs. A voice session's `failure` is
-/// `.transport` with this inside.
-struct MicrophoneNotAllowed: LocalizedError {
-    var errorDescription: String? {
-        "Microphone access is off. Allow it in Settings to talk to the agent."
-    }
-}
-
-#if Voice
 /// One SFU connection: its socket, its signal service, and the two peer connections, which a
 /// rejoin replaces together.
 @MainActor
@@ -1026,4 +783,3 @@ extension ClientDetails {
             deviceModel: ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine)
     }
 }
-#endif

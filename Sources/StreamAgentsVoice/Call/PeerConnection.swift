@@ -1,4 +1,3 @@
-#if Voice
 import Foundation
 import StreamAgentsCore
 import StreamWebRTCAudioOnly
@@ -209,4 +208,3 @@ final class PeerConnection {
         return .failure(AgentsError.transport(error ?? AgentsError.unreadable("WebRTC made no session description")))
     }
 }
-#endif

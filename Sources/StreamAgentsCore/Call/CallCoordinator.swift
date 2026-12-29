@@ -1,36 +1,41 @@
 import Foundation
-import StreamAgentsCore
 
 /// Where an SFU is and how to join it: what Stream Video's coordinator answers a join with.
-struct CallCredentials: Sendable {
+package struct CallCredentials: Sendable {
     /// The SFU's signal service, which `SignalClient` posts to.
-    var serverURL: URL
+    package var serverURL: URL
     /// The SFU's socket.
-    var webSocketURL: URL
+    package var webSocketURL: URL
     /// Which SFU it is, named when moving off it.
-    var edgeName: String
+    package var edgeName: String
     /// The SFU's own token for this device, sent in the join request and to its signal service.
-    var token: String
-    var iceServers: [ICEServer]
+    package var token: String
+    package var iceServers: [ICEServer]
     /// The app's Stream key and the user joining, which the SFU's socket is told.
-    var apiKey: String
-    var userID: String
+    package var apiKey: String
+    package var userID: String
 
-    struct ICEServer: Sendable, Decodable, Equatable {
-        var urls: [String]
-        var username: String
-        var password: String
+    package struct ICEServer: Sendable, Decodable, Equatable {
+        package var urls: [String]
+        package var username: String
+        package var password: String
     }
 }
 
 /// Stream Video's coordinator, which is asked once per join which SFU to join, as the user
 /// `setUser` named. Over REST only: a call needs no coordinator socket.
-struct CallCoordinator: Sendable {
-    static let defaultURL = URL(string: "https://video.stream-io-api.com")!
+package struct CallCoordinator: Sendable {
+    package static let defaultURL = URL(string: "https://video.stream-io-api.com")!
 
-    let backend: Backend
-    var url = Self.defaultURL
-    var userID: String?
+    package let backend: Backend
+    package var url = Self.defaultURL
+    package var userID: String?
+
+    package init(backend: Backend, url: URL = Self.defaultURL, userID: String? = nil) {
+        self.backend = backend
+        self.url = url
+        self.userID = userID
+    }
 
     /// Joins `type:id`, creating the call if the agent has not yet: which of the two arrives first
     /// is a race. A token Stream says has expired is let go and asked for again, and the join sent
@@ -40,7 +45,7 @@ struct CallCoordinator: Sendable {
     ///   - location: Where this device is, as the CDN in front of Stream names it, so the
     ///     coordinator picks an SFU near it.
     ///   - migratingFrom: The SFU being left, which the coordinator then does not pick again.
-    func join(type: String, id: String, location: String, migratingFrom: String?) async throws -> CallCredentials {
+    package func join(type: String, id: String, location: String, migratingFrom: String?) async throws -> CallCredentials {
         var body: [String: RawJSON] = ["create": .bool(true), "location": .string(location)]
         if let migratingFrom {
             body["migrating_from"] = .string(migratingFrom)
@@ -116,7 +121,7 @@ struct CallCoordinator: Sendable {
     }
 
     /// The credentials of a join's answer.
-    static func credentials(in data: Data, apiKey: String, userID: String) throws -> CallCredentials {
+    package static func credentials(in data: Data, apiKey: String, userID: String) throws -> CallCredentials {
         struct Answer: Decodable {
             struct Credentials: Decodable {
                 struct Server: Decodable {
@@ -149,7 +154,7 @@ struct CallCoordinator: Sendable {
     /// Where this device is, as the CloudFront edge in front of Stream names it: the first three
     /// letters of `X-Amz-Cf-Pop`, an airport code. `auto` when the hint does not answer in two
     /// seconds, which lets the coordinator place the call itself, as the Rust SDK falls back.
-    static func location(using session: URLSession) async -> String {
+    package static func location(using session: URLSession) async -> String {
         var request = URLRequest(url: URL(string: "https://hint.stream-io-video.com/")!, timeoutInterval: 2)
         request.httpMethod = "HEAD"
         guard let (_, response) = try? await session.data(for: request),

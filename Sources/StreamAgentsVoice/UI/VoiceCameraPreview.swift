@@ -3,6 +3,7 @@
 //
 
 import AVFoundation
+import StreamAgentsCore
 import SwiftUI
 import UIKit
 

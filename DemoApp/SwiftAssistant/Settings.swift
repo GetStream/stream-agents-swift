@@ -1,4 +1,3 @@
-import StreamAgentsVoice
 import SwiftUI
 
 /// How the agent answers: in Markdown, or with interactive UI in A2UI or OpenUI.
@@ -47,6 +46,30 @@ enum ReplyFormat: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// How the next call joins: WebRTC, or PiccoloRTC.
+enum VoiceTransport: String {
+    case webrtc
+    case piccolo
+
+    /// Piccolo, so the demo's new calls take the pilot unless Settings says otherwise.
+    static let `default` = Self.piccolo
+
+    /// Registers the linked product this choice joins with. Both products export a register
+    /// function; Core keeps whichever was registered last.
+    func register() {
+        switch self {
+        case .webrtc: StreamAgentsVoiceRegister()
+        case .piccolo: StreamAgentsPiccoloRegister()
+        }
+    }
+}
+
+@_silgen_name("StreamAgentsVoiceRegister")
+func StreamAgentsVoiceRegister()
+
+@_silgen_name("StreamAgentsPiccoloRegister")
+func StreamAgentsPiccoloRegister()
+
 /// What the backend said instead of doing what it was asked.
 struct BackendError: LocalizedError {
     let said: String
@@ -61,12 +84,12 @@ struct BackendError: LocalizedError {
 struct SettingsScreen: View {
     /// Where whether this device's new conversations may have UI is kept.
     static let cardsKey = "cardsInNewConversations"
-    static let voiceSignalingKey = "voiceSignaling"
+    static let voiceTransportKey = "voiceSignaling"
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Brand.storageKey) private var brand = Brand.stream
     @AppStorage(SettingsScreen.cardsKey) private var cards = true
-    @AppStorage(SettingsScreen.voiceSignalingKey) private var voiceSignaling = VoiceSignaling.default
+    @AppStorage(SettingsScreen.voiceTransportKey) private var voiceTransport = VoiceTransport.default
     @State private var format: ReplyFormat?
     @State private var isChoosing = false
     @State private var failure: String?
@@ -110,15 +133,12 @@ struct SettingsScreen: View {
                     new conversations, so the agent is expected to answer in text.
                     """)
                 }
-                if VoiceSignaling.allCases.count > 1 {
-                    Section("New calls") {
-                        Picker("Voice", selection: $voiceSignaling) {
-                            ForEach(VoiceSignaling.allCases, id: \.self) { signaling in
-                                Text(signaling.title).tag(signaling)
-                            }
-                        }
-                        .pickerStyle(.segmented)
+                Section("New calls") {
+                    Picker("Voice", selection: $voiceTransport) {
+                        Text("WebRTC").tag(VoiceTransport.webrtc)
+                        Text("Piccolo").tag(VoiceTransport.piccolo)
                     }
+                    .pickerStyle(.segmented)
                 }
                 Section {
                     ForEach(Brand.allCases) { choice in
@@ -184,15 +204,6 @@ struct SettingsScreen: View {
                 failure = error.localizedDescription
             }
             isChoosing = false
-        }
-    }
-}
-
-private extension VoiceSignaling {
-    var title: String {
-        switch self {
-        case .webrtc: "WebRTC"
-        case .piccolo: "Piccolo"
         }
     }
 }

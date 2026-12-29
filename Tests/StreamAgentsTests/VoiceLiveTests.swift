@@ -1,4 +1,3 @@
-#if Voice
 import AVFoundation
 import Foundation
 import os
@@ -47,21 +46,27 @@ struct LiveVoice {
 @MainActor
 @Suite(.enabled(if: LiveVoice.available), .serialized)
 struct VoiceLiveTests {
+    init() {
+        VoiceCallBuilder.make = { type, id, coordinator in
+            VoiceCall(type: type, id: id, coordinator: coordinator)
+        }
+    }
+
     /// The whole call: joined, the agent's voice heard as it answers, joined again on a new SFU
     /// connection and heard there too, and left. Started as the demo app starts it: a chat moved
     /// onto its call.
     @Test func aCallWithTheAgentCarriesItsVoice() async throws {
         // The runner may record, but iOS has no identity to ask for it with, so it would refuse.
-        let access = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = access }
+        let access = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = access }
         let session = try await LiveVoice.agents().chat(agent: LiveVoice.agent)
         try await session.startVoice()
         let voice = try VoiceSession(session)
         await voice.join()
         // Ended however the test goes: a call left running keeps WebRTC's audio unit with it.
         do {
-            let call = try #require(voice.call, "\(String(describing: voice.failure))")
+            let call = try #require(voice.call as? VoiceCall, "\(String(describing: voice.failure))")
             #expect(voice.failure == nil)
             // Muted until the end: a simulator's microphone hears the Mac's speakers with nothing
             // to cancel the echo, so the agent would hear itself and take it for the person.
@@ -93,7 +98,7 @@ struct VoiceLiveTests {
             #expect(
                 await until(15) { again.loudest > 0.01 },
                 "the agent was not heard from the new connection: \(again.frames) frames, loudest \(again.loudest)")
-            #expect(voice.call === call && voice.isMuted && voice.failure == nil)
+            #expect(voice.call as AnyObject === call && voice.isMuted && voice.failure == nil)
 
             await voice.setMuted(false)
             #expect(!voice.isMuted && voice.failure == nil)
@@ -129,4 +134,3 @@ private final class Heard: NSObject, RTCAudioRenderer, Sendable {
         }
     }
 }
-#endif

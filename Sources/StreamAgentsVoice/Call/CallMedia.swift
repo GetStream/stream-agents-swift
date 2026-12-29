@@ -1,4 +1,3 @@
-#if Voice
 import AVFoundation
 import StreamWebRTCAudioOnly
 
@@ -53,4 +52,3 @@ final class CallMedia {
         RTCAudioSessionConfiguration.setWebRTC(configuration)
     }
 }
-#endif

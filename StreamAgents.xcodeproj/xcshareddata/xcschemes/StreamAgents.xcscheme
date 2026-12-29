@@ -42,6 +42,20 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "B7E1A0024C8D92F0A3B5C701"
+               BuildableName = "StreamAgentsPiccolo.framework"
+               BlueprintName = "StreamAgentsPiccolo"
+               ReferencedContainer = "container:StreamAgents.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "9BF9913F92F1424972E9A114"
                BuildableName = "StreamAgentsUI.framework"
                BlueprintName = "StreamAgentsUI"

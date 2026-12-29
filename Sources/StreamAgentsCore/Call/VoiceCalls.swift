@@ -1,5 +1,4 @@
 import Foundation
-import StreamAgentsCore
 
 /// The calls joined as one user, kept so that signing out leaves them.
 ///
@@ -11,23 +10,33 @@ import StreamAgentsCore
 final class VoiceCalls: Sendable {
     /// Who the calls are joined as.
     let userID: String
-    private let calls = NSHashTable<VoiceCall>.weakObjects()
+    private var calls: [ObjectIdentifier: WeakCall] = [:]
+
+    private struct WeakCall {
+        weak var call: AnyObject?
+        var session: (any VoiceCallJoining)? { call as? any VoiceCallJoining }
+    }
 
     init(userID: String) {
         self.userID = userID
     }
 
     /// A call this user is about to join, kept so leaving all of them reaches it.
-    func call(type: String, id: String, backend: Backend, signaling: VoiceSignaling) -> VoiceCall {
+    func call(type: String, id: String, backend: Backend) -> any VoiceCallJoining {
+        VoiceCallBuilder.registerLinkedProduct()
+        guard let make = VoiceCallBuilder.make else {
+            preconditionFailure("StreamAgentsVoice or StreamAgentsPiccolo must be linked to join a call")
+        }
         let coordinator = CallCoordinator(backend: backend, userID: userID)
-        let call = VoiceCall(type: type, id: id, coordinator: coordinator, signaling: signaling)
-        calls.add(call)
+        let call = make(type, id, coordinator)
+        calls = calls.filter { $0.value.call != nil }
+        calls[ObjectIdentifier(call as AnyObject)] = WeakCall(call: call as AnyObject)
         return call
     }
 
     func leaveAll() async {
-        let joined = calls.allObjects
-        calls.removeAllObjects()
+        let joined = calls.values.compactMap(\.session)
+        calls = [:]
         for call in joined {
             await call.end(nil)
         }

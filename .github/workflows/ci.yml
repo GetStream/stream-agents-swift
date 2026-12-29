@@ -47,9 +47,9 @@ jobs:
       - name: generate.py tests
         run: uv run --no-project --with pytest --with pyyaml pytest -c /dev/null --rootdir=Scripts --confcutdir=Scripts Scripts/test_generate.py
 
-      # Only voice needs WebRTC or PiccoloRTC, each under its own trait. Resolve every other
-      # product with neither on. The link names the package as the repository is named, since
-      # a package depended on by path is named after its directory.
+      # Only Voice needs WebRTC, and only Piccolo needs PiccoloRTC, each under its own trait.
+      # Resolve every other product with neither on. The link names the package as the
+      # repository is named, since a package depended on by path is named after its directory.
       - name: An app without voice fetches neither WebRTC nor PiccoloRTC
         run: |
           app="$RUNNER_TEMP/no-voice"
@@ -77,6 +77,62 @@ jobs:
           grep -q '"stream-core-swift"' "$app/Package.resolved"
           if grep -qE '"(stream-video-swift|stream-video-swift-webrtc|swift-protobuf|piccolo-rtc-swift)"' "$app/Package.resolved"; then
             echo "An app without StreamAgentsVoice fetched WebRTC, Stream Video, or PiccoloRTC:"
+            grep '"identity"' "$app/Package.resolved"
+            exit 1
+          fi
+
+      - name: The Voice trait fetches WebRTC and not PiccoloRTC
+        run: |
+          app="$RUNNER_TEMP/voice-only"
+          mkdir -p "$app/Sources/App"
+          ln -sfn "$GITHUB_WORKSPACE" "$RUNNER_TEMP/stream-agents-swift"
+          cat > "$app/Package.swift" <<EOF
+          // swift-tools-version:6.1
+          import PackageDescription
+          let package = Package(
+              name: "VoiceOnly",
+              platforms: [.iOS(.v15)],
+              dependencies: [.package(path: "$RUNNER_TEMP/stream-agents-swift", traits: ["Voice"])],
+              targets: [
+                  .target(name: "App", dependencies: [
+                      .product(name: "StreamAgentsVoice", package: "stream-agents-swift"),
+                  ]),
+              ]
+          )
+          EOF
+          touch "$app/Sources/App/App.swift"
+          swift package --package-path "$app" resolve
+          grep -q '"stream-video-swift-webrtc"' "$app/Package.resolved"
+          if grep -q '"piccolo-rtc-swift"' "$app/Package.resolved"; then
+            echo "An app with StreamAgentsVoice fetched PiccoloRTC:"
+            grep '"identity"' "$app/Package.resolved"
+            exit 1
+          fi
+
+      - name: The Piccolo trait fetches PiccoloRTC and not WebRTC
+        run: |
+          app="$RUNNER_TEMP/piccolo-only"
+          mkdir -p "$app/Sources/App"
+          ln -sfn "$GITHUB_WORKSPACE" "$RUNNER_TEMP/stream-agents-swift"
+          cat > "$app/Package.swift" <<EOF
+          // swift-tools-version:6.1
+          import PackageDescription
+          let package = Package(
+              name: "PiccoloOnly",
+              platforms: [.iOS(.v15)],
+              dependencies: [.package(path: "$RUNNER_TEMP/stream-agents-swift", traits: ["Piccolo"])],
+              targets: [
+                  .target(name: "App", dependencies: [
+                      .product(name: "StreamAgentsPiccolo", package: "stream-agents-swift"),
+                  ]),
+              ]
+          )
+          EOF
+          touch "$app/Sources/App/App.swift"
+          swift package --package-path "$app" resolve
+          grep -q '"piccolo-rtc-swift"' "$app/Package.resolved"
+          if grep -qE '"(stream-video-swift|stream-video-swift-webrtc)"' "$app/Package.resolved"; then
+            echo "An app with StreamAgentsPiccolo fetched WebRTC:"
             grep '"identity"' "$app/Package.resolved"
             exit 1
           fi
