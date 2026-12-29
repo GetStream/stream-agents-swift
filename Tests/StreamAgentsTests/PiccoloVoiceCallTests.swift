@@ -136,6 +136,43 @@ import Testing
         #expect(picked === sentinel)
     }
 
+    @Test @MainActor func singlePumpPreservesPreAndPostAttachEventsUntilListenerStarts() async throws {
+        let creds = try CallCoordinator.credentials(
+            in: Data(VoiceCallTests.joinAnswer.utf8), apiKey: "key", userID: "john")
+        let link = try PiccoloLink(credentials: creds, cid: "agent:single-pump", muted: false) { _, _ in }
+        defer { link.stopListening() }
+
+        let (events, send) = AsyncStream<CallEvent>.makeStream()
+        link.startPump(events: events)
+        send.yield(.remoteMuted(RemoteMute(trackID: 1, reason: 0)))
+        let waiter = Task { try await link.waitUntilAttached() }
+        // Let the pump consume the pre-attach remote mute before marking attached.
+        let muteDeadline = Date().addingTimeInterval(2)
+        while !link.pendingRemoteMute, Date() < muteDeadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        link.markAttached()
+        try await waiter.value
+        send.yield(.closed(code: .forbidden, reason: "late refusal"))
+        send.finish()
+
+        // Wait briefly for the single pump to drain the buffered post-attach event and EOF.
+        let deadline = Date().addingTimeInterval(2)
+        while !link.pendingClosed, Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        #expect(link.attached)
+        #expect(link.pendingRemoteMute)
+        #expect(link.pendingClosed)
+        #expect(link.pendingEvents.count == 1)
+        if case .closed(let code, let reason)? = link.pendingEvents.first {
+            #expect(code == .forbidden)
+            #expect(reason == "late refusal")
+        } else {
+            Issue.record("expected buffered forbidden close event, got \(link.pendingEvents)")
+        }
+    }
+
     @Test @MainActor func piccoloBoundsConsecutiveReconnectAttempts() {
         #expect(PiccoloLink.maxRetries == 5)
     }

@@ -30,6 +30,12 @@ final class PiccoloLink: PiccoloConnection {
     private let edge: String
     private var pump: Task<Void, Never>?
     private var muting: Bool?
+    private weak var voice: VoiceCall?
+    private(set) var attached = false
+    private var attachWaiter: CheckedContinuation<Void, Error>?
+    private(set) var pendingEvents: [CallEvent] = []
+    private(set) var pendingRemoteMute = false
+    private(set) var pendingClosed = false
 
     init(
         credentials: CallCredentials, cid: String, muted: Bool,
@@ -69,6 +75,15 @@ final class PiccoloLink: PiccoloConnection {
     func stopListening() {
         pump?.cancel()
         pump = nil
+        voice = nil
+        attached = false
+        pendingEvents.removeAll()
+        pendingRemoteMute = false
+        pendingClosed = false
+        if let waiter = attachWaiter {
+            attachWaiter = nil
+            waiter.resume(throwing: CancellationError())
+        }
     }
 
     func leave() async {
@@ -77,10 +92,152 @@ final class PiccoloLink: PiccoloConnection {
         await call.leave()
     }
 
-    /// Piccolo's join starts the connection. Only an attachment says the SFU took it.
+    /// Piccolo's join starts the connection. One pump consumes `call.events` from join through
+    /// leave so no event can slip between attachment and listener handoff.
     func join() async throws {
         try await call.join()
-        try await Self.attached(call.events, edge: edge)
+        startPump(events: call.events)
+        try await Self.waitForAttachment { [weak self] in
+            guard let self else { throw CancellationError() }
+            try await self.waitUntilAttached()
+        }
+    }
+
+    func startPump(events: AsyncStream<CallEvent>) {
+        pump?.cancel()
+        attached = false
+        pendingEvents.removeAll()
+        pendingRemoteMute = false
+        pendingClosed = false
+        pump = Task { @MainActor [weak self] in
+            for await event in events {
+                guard let self, !Task.isCancelled else { return }
+                if self.handle(event) { return }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.handleStreamEnded()
+        }
+    }
+
+    func waitUntilAttached() async throws {
+        if attached { return }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if attached {
+                    continuation.resume()
+                    return
+                }
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                attachWaiter = continuation
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, let waiter = self.attachWaiter else { return }
+                self.attachWaiter = nil
+                waiter.resume(throwing: CancellationError())
+            }
+        }
+    }
+
+    func markAttached() {
+        attached = true
+        if let waiter = attachWaiter {
+            attachWaiter = nil
+            waiter.resume()
+        }
+    }
+
+    /// Returns true once the pump should stop consuming further events.
+    @discardableResult
+    func handle(_ event: CallEvent) -> Bool {
+        if !attached {
+            if case .attached = event {
+                markAttached()
+                return false
+            }
+            if case .remoteMuted = event {
+                pendingRemoteMute = true
+                return false
+            }
+            let failure: Error?
+            if let end = event.joinEnd {
+                failure = end
+            } else if let migration = event.migration(edge: edge) {
+                failure = migration
+            } else if let message = event.retryableMessage {
+                failure = AgentsError.transport(PiccoloError.transportFailed(message))
+            } else if case .closed(let code, let reason) = event {
+                failure = AgentsError.socketClosed(code: Int(code.rawValue), reason: reason)
+            } else {
+                failure = nil
+            }
+            if let failure {
+                if let waiter = attachWaiter {
+                    attachWaiter = nil
+                    waiter.resume(throwing: failure)
+                }
+                return true
+            }
+            return false
+        }
+        guard let voice else {
+            pendingEvents.append(event)
+            return false
+        }
+        return forward(event, to: voice)
+    }
+
+    func handleStreamEnded() {
+        if !attached {
+            if let waiter = attachWaiter {
+                attachWaiter = nil
+                waiter.resume(throwing: AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join"))
+            }
+            return
+        }
+        guard let voice else {
+            pendingClosed = true
+            return
+        }
+        guard voice.isCurrentPiccolo(self) else { return }
+        voice.rejoin(because: "the SFU closed the connection")
+    }
+
+    /// Returns true once a terminal or rejoin event stopped forwarding for this link.
+    private func forward(_ event: CallEvent, to voice: VoiceCall) -> Bool {
+        guard voice.isCurrentPiccolo(self) else { return true }
+        switch event.joinEnd {
+        case .ended:
+            Task { await voice.end(nil) }
+            return true
+        case .refused(let failure):
+            Task { await voice.end(failure) }
+            return true
+        case nil:
+            break
+        }
+        if let migration = event.migration(edge: edge) {
+            voice.rejoin(because: migration.reason, migratingFrom: migration.migratingFrom)
+            return true
+        }
+        if let message = event.retryableMessage {
+            voice.rejoin(because: message)
+            return true
+        }
+        switch event {
+        case .closed(_, let reason):
+            voice.rejoin(because: reason)
+            return true
+        case .remoteMuted where call.audio.isMuted:
+            if muting != nil { muting = true }
+            voice.mutedBySFU()
+            return false
+        default:
+            return false
+        }
     }
 
     nonisolated static func attached(_ events: AsyncStream<CallEvent>, edge: String = "") async throws {
@@ -123,33 +280,27 @@ final class PiccoloLink: PiccoloConnection {
     }
 
     func listen(on voice: VoiceCall) {
-        let events = call.events
-        pump = Task { [weak self, weak voice] in
-            for await event in events {
-                guard let self, let voice, voice.isCurrentPiccolo(self), !Task.isCancelled else { return }
-                switch event.joinEnd {
-                case .ended: return await voice.end(nil)
-                case .refused(let failure): return await voice.end(failure)
-                case nil: break
-                }
-                if let migration = event.migration(edge: edge) {
-                    return voice.rejoin(because: migration.reason, migratingFrom: migration.migratingFrom)
-                }
-                if let message = event.retryableMessage {
-                    return voice.rejoin(because: message)
-                }
-                switch event {
-                case .closed(_, let reason):
-                    return voice.rejoin(because: reason)
-                case .remoteMuted where call.audio.isMuted:
-                    if muting != nil { muting = true }
-                    voice.mutedBySFU()
-                default:
-                    break
-                }
+        self.voice = voice
+        if pendingRemoteMute {
+            pendingRemoteMute = false
+            if call.audio.isMuted {
+                if muting != nil { muting = true }
+                voice.mutedBySFU()
             }
-            guard let self, let voice, voice.isCurrentPiccolo(self), !Task.isCancelled else { return }
-            voice.rejoin(because: "the SFU closed the connection")
+        }
+        let queued = pendingEvents
+        pendingEvents.removeAll()
+        for event in queued {
+            if forward(event, to: voice) {
+                pendingClosed = false
+                return
+            }
+        }
+        if pendingClosed {
+            pendingClosed = false
+            if voice.isCurrentPiccolo(self) {
+                voice.rejoin(because: "the SFU closed the connection")
+            }
         }
     }
 }
