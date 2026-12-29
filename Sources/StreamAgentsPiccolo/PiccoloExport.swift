@@ -5,11 +5,14 @@
 import Foundation
 import StreamAgentsCore
 
-/// Registers Piccolo as the call `VoiceSession` joins. Core looks this up when a call is made.
+/// Registers Piccolo as the call `VoiceSession` joins. Calling this explicitly overrides any
+/// previously registered transport.
 @used
 @_cdecl("StreamAgentsPiccoloRegister")
 func StreamAgentsPiccoloRegister() {
-    registerLinkedVoiceCall()
+    VoiceCallBuilder.make = { type, id, coordinator in
+        VoiceCall(type: type, id: id, coordinator: coordinator)
+    }
 }
 
 /// Objective-C class metadata survives static-link dead-stripping better than an unused global.

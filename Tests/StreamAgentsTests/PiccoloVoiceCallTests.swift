@@ -149,9 +149,18 @@ import Testing
         let backend = try await Wire.backend(server)
         let sentinel = Self.makeCall(backend: backend, id: "sentinel")
         VoiceCallBuilder.make = { _, _, _ in sentinel }
+        registrar?.registerVoiceCall()
+        let afterRegistrar = VoiceCallBuilder.make?("agent", "other", CallCoordinator(backend: backend, userID: "u"))
+        #expect(afterRegistrar === sentinel)
+
         registerLinkedVoiceCall()
         let picked = VoiceCallBuilder.make?("agent", "other", CallCoordinator(backend: backend, userID: "u"))
         #expect(picked === sentinel)
+
+        StreamAgentsPiccoloRegister()
+        let overridden = VoiceCallBuilder.make?("agent", "override", CallCoordinator(backend: backend, userID: "u"))
+        #expect(overridden is VoiceCall)
+        #expect(overridden !== sentinel)
     }
 
     @Test @MainActor func preAttachFailureAndEOFBufferedBeforeWaitUntilAttachedThrowImmediately() async throws {
