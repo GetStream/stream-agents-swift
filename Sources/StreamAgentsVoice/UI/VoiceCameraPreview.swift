@@ -17,6 +17,7 @@ public struct VoiceCameraPreview: View {
     @ObservedObject private var voice: VoiceSession
 
     public init(voice: VoiceSession) {
+        registerLinkedVoiceCall()
         self.voice = voice
     }
 

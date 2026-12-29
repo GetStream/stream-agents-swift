@@ -38,6 +38,7 @@ public struct VoiceIndicator: View {
         listeningColors: [Color]? = nil,
         showStatusLabel: Bool = true
     ) {
+        registerLinkedVoiceCall()
         self.phase = phase
         self.audioLevel = audioLevel
         self.visual = visual

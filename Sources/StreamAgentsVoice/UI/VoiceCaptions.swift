@@ -34,6 +34,7 @@ public struct VoiceCaptions: View {
     ///     captioned. Nil shows captions only.
     ///   - isMuted: Whether the microphone is off, which shows while nothing is captioned.
     public init(caption: VoiceCaption?, phase: CallConnectionState? = nil, isMuted: Bool = false) {
+        registerLinkedVoiceCall()
         self.caption = caption
         self.phase = phase
         self.isMuted = isMuted

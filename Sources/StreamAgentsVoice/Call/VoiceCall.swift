@@ -4,8 +4,6 @@ import Combine
 import StreamAgentsCore
 import StreamWebRTCAudioOnly
 
-private let keepVoiceCallRegistered: Void = voiceCallRegistered
-
 /// The Stream call a voice session is on, as this device is on it: its microphone published to
 /// the call's SFU and everybody else's audio played.
 ///
@@ -83,6 +81,7 @@ public final class VoiceCall: VoiceCallJoining {
         callId = id
         self.coordinator = coordinator
         self.reconnection = reconnection
+        registerLinkedVoiceCall()
     }
 
     /// Joins the call, creating it if the agent has not yet, publishes the microphone, and

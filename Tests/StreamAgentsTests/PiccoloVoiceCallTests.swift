@@ -111,6 +111,31 @@ import Testing
         #expect(meter.read(rms: 0.5, now: 2) == 1)
     }
 
+    @Test @MainActor func piccoloRegistrarRegistersAndDoesNotOverwriteExistingBuilder() async throws {
+        let previous = VoiceCallBuilder.make
+        defer { VoiceCallBuilder.make = previous }
+
+        VoiceCallBuilder.make = nil
+        let registrar = NSClassFromString("StreamAgentsPiccoloRegistrar") as? NSObject.Type
+        #expect(registrar != nil)
+        let selector = NSSelectorFromString("registerVoiceCall")
+        #expect(registrar?.responds(to: selector) == true)
+        _ = registrar?.perform(selector)
+        #expect(VoiceCallBuilder.make != nil)
+
+        VoiceCallBuilder.make = nil
+        registerLinkedVoiceCall()
+        #expect(VoiceCallBuilder.make != nil)
+
+        let server = try ChatServer()
+        let backend = try await Wire.backend(server)
+        let sentinel = Self.makeCall(backend: backend, id: "sentinel")
+        VoiceCallBuilder.make = { _, _, _ in sentinel }
+        registerLinkedVoiceCall()
+        let picked = VoiceCallBuilder.make?("agent", "other", CallCoordinator(backend: backend, userID: "u"))
+        #expect(picked === sentinel)
+    }
+
     @Test @MainActor func piccoloBoundsConsecutiveReconnectAttempts() {
         #expect(PiccoloLink.maxRetries == 5)
     }

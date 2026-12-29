@@ -53,7 +53,7 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
         title: String? = nil,
         viewFactory: Factory = DefaultVoiceViewFactory.shared
     ) {
-        VoiceCallBuilder.registerLinkedProduct()
+        registerLinkedVoiceCall()
         self.state = state
         self.visual = visual
         self.autoStart = autoStart

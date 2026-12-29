@@ -51,19 +51,35 @@ package enum VoiceCallBuilder {
         set { stored.withLock { $0 = newValue } }
     }
 
-    /// Looks up the linked product's register function. Voice and Piccolo export it with
-    /// `@_cdecl`, so Core can find it without a constructor target.
-    package static func registerLinkedProduct() {
-        if make != nil { return }
-        register(symbol: "StreamAgentsVoiceRegister")
-        if make != nil { return }
-        register(symbol: "StreamAgentsPiccoloRegister")
+    /// Registers a default call builder without overwriting one already chosen by the app.
+    package static func registerIfNeeded(_ make: @escaping Make) {
+        stored.withLock {
+            if $0 == nil {
+                $0 = make
+            }
+        }
     }
 
-    private static func register(symbol: String) {
+    /// Looks up the linked product's registrar class first, then falls back to `@_cdecl` lookup.
+    package static func registerLinkedProduct() {
+        if make != nil { return }
+        register(className: "StreamAgentsVoiceRegistrar", symbol: "StreamAgentsVoiceRegister")
+        if make != nil { return }
+        register(className: "StreamAgentsPiccoloRegistrar", symbol: "StreamAgentsPiccoloRegister")
+    }
+
+    private static func register(className: String, symbol: String) {
+        if let registrar = NSClassFromString(className) as? VoiceCallRegistrar.Type {
+            registrar.registerVoiceCall()
+            if make != nil { return }
+        }
         guard let handle = dlsym(UnsafeMutableRawPointer(bitPattern: -2), symbol) else { return }
         unsafeBitCast(handle, to: (@convention(c) () -> Void).self)()
     }
+}
+
+@objc private protocol VoiceCallRegistrar: AnyObject {
+    @objc static func registerVoiceCall()
 }
 
 /// Whether the person allows the microphone, asked the first time. The live tests answer it
