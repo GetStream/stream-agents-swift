@@ -42,8 +42,8 @@ import Testing
                 try await Task.sleep(nanoseconds: 5_000_000_000)
             }
         } throws: { error in
-            guard case AgentsError.socketClosed(code: 0, _) = error else { return false }
-            return true
+            guard case AgentsError.socketClosed(code: 0, let reason) = error else { return false }
+            return reason == "the SFU did not answer the join in 0.02 seconds"
         }
     }
 
@@ -419,8 +419,8 @@ import Testing
                 onJoin: {
                     eventsLog.append("join-\(idx)")
                     if idx == 1 {
-                        onNeedsRejoin("handover_join", "sfu-a1")
-                        try await Task.sleep(nanoseconds: 5_000_000_000)
+                        await CancelGate.waitUntilCancelled { onNeedsRejoin("handover_join", "sfu-a1") }
+                        try Task.checkCancellation()
                     }
                 },
                 onLeave: { eventsLog.append("leave-\(idx)") })
@@ -467,8 +467,8 @@ import Testing
                 onJoin: {
                     eventsLog.append("join-\(idx)")
                     if idx == 2 {
-                        onNeedsRejoin("handover_join", "sfu-e2")
-                        try await Task.sleep(nanoseconds: 5_000_000_000)
+                        await CancelGate.waitUntilCancelled { onNeedsRejoin("handover_join", "sfu-e2") }
+                        try Task.checkCancellation()
                     } else if idx == 3 {
                         thirdJoined?.resume()
                         thirdJoined = nil
@@ -679,15 +679,7 @@ import Testing
                     edge: creds.edgeName,
                     onNeedsRejoin: onNeedsRejoin,
                     onJoin: {
-                        let gate = CancelGate()
-                        await withTaskCancellationHandler {
-                            await withCheckedContinuation { cont in
-                                gate.arm(cont)
-                                onNeedsRejoin("handover_join", "sfu-a1")
-                            }
-                        } onCancel: {
-                            gate.fire()
-                        }
+                        await CancelGate.waitUntilCancelled { onNeedsRejoin("handover_join", "sfu-a1") }
                         throw terminal
                     },
                     onLeave: {})
@@ -742,6 +734,220 @@ import Testing
         await call1.leave()
     }
 
+    @Test @MainActor func onNeedsRejoinRacingWithJoinReturnRetriesWithMigration() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            let edge = current == 1 ? "sfu-a1" : "sfu-b2"
+            let token = current == 1 ? "tok-1" : "tok-2"
+            return (201, Self.joinResponse(edge: edge, token: token), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "rejoin-race-return")
+
+        var eventsLog: [String] = []
+        var created: [FakePiccoloConnection] = []
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    eventsLog.append("join-\(idx)")
+                    if idx == 1 {
+                        // Return normally after cancellation so checkCurrent() throws instead of CancellationError.
+                        await CancelGate.waitUntilCancelled { onNeedsRejoin("handover_join", "sfu-a1") }
+                    }
+                },
+                onLeave: { eventsLog.append("leave-\(idx)") })
+            created.append(fake)
+            return fake
+        }
+
+        try await call.join()
+        await call.leave()
+
+        #expect(created.count == 2)
+        #expect(created[1].edge == "sfu-b2")
+        #expect(created[1].token == "tok-2")
+        #expect(server.requests.count == 2)
+        #expect(server.requests[1].body["migrating_from"] == "sfu-a1")
+        #expect(eventsLog.prefix(3) == ["join-1", "leave-1", "join-2"])
+    }
+
+    @Test @MainActor func reentrantLeaveAwaitsInFlightTeardown() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
+        let backend = try await Wire.backend(server)
+
+        let call1 = Self.makeCall(backend: backend, id: "reentrant-leave-1")
+        var holdLeave: CheckedContinuation<Void, Never>?
+        var didStartLeave = false
+        var leaveStarted: CheckedContinuation<Void, Never>?
+        var leaveCount = 0
+        call1.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {
+                    leaveCount += 1
+                    didStartLeave = true
+                    leaveStarted?.resume()
+                    leaveStarted = nil
+                    await withCheckedContinuation { cont in
+                        holdLeave = cont
+                    }
+                })
+        }
+        try await call1.join()
+
+        let firstLeave = Task { @MainActor in await call1.leave() }
+        if !didStartLeave {
+            await withCheckedContinuation { cont in
+                leaveStarted = cont
+            }
+        }
+
+        var secondLeaveDone = false
+        let secondLeave = Task { @MainActor in
+            await call1.leave()
+            secondLeaveDone = true
+        }
+        await Task.yield()
+        await Task.yield()
+        #expect(!secondLeaveDone)
+
+        holdLeave?.resume()
+        holdLeave = nil
+        await firstLeave.value
+        await secondLeave.value
+
+        #expect(secondLeaveDone)
+        #expect(leaveCount == 1)
+
+        let call2 = Self.makeCall(backend: backend, id: "reentrant-leave-2")
+        call2.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        try await call2.join()
+        await call2.leave()
+    }
+
+    @Test @MainActor func stackedHandoverAndReconnectPreservesMigratingFrom() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            let edge = current == 1 ? "sfu-a1" : "sfu-b2"
+            let token = current == 1 ? "tok-1" : "tok-2"
+            return (201, Self.joinResponse(edge: edge, token: token), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "stacked-rejoin")
+
+        var created: [FakePiccoloConnection] = []
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    if idx == 1 {
+                        await CancelGate.waitUntilCancelled { onNeedsRejoin("handover_join", "sfu-a1") }
+                        call.rejoin(because: "the SFU asked for a new token (reconnect)", migratingFrom: nil)
+                        try Task.checkCancellation()
+                    }
+                },
+                onLeave: {})
+            created.append(fake)
+            return fake
+        }
+
+        try await call.join()
+        await call.leave()
+
+        #expect(created.count == 2)
+        #expect(server.requests.count == 2)
+        #expect(server.requests[1].body["migrating_from"] == "sfu-a1")
+    }
+
+    @Test @MainActor func migrationExhaustingHandoverBudgetSurfacesSocketClosed() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            return (201, Self.joinResponse(edge: "sfu-e\(current)", token: "tok-\(current)"), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "exhausted-migration")
+
+        var created: [FakePiccoloConnection] = []
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    throw PiccoloMigration(reason: "edge draining", migratingFrom: creds.edgeName)
+                },
+                onLeave: {})
+            created.append(fake)
+            return fake
+        }
+
+        await #expect {
+            try await call.join()
+        } throws: { error in
+            guard case AgentsError.socketClosed(code: 0, reason: "edge draining") = error else { return false }
+            return true
+        }
+
+        let expectedAttempts = VoiceCall.sfuRefusalsAllowed + 1
+        #expect(created.count == expectedAttempts)
+        #expect(server.requests.count == expectedAttempts)
+        for attempt in 1..<expectedAttempts {
+            #expect(server.requests[attempt].body["migrating_from"] == .string("sfu-e\(attempt)"))
+        }
+
+        let next = Self.makeCall(backend: backend, id: "after-exhausted-migration")
+        next.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        try await next.join()
+        await next.leave()
+    }
+
     private static func joinResponse(edge: String, token: String) -> String {
         """
         {"call": {"cid": "agent:c1"}, "created": false, "members": [], "own_capabilities": ["send-audio"],
@@ -779,6 +985,18 @@ private final class CancelGate: @unchecked Sendable {
     private let lock = NSLock()
     private var fired = false
     private var continuation: CheckedContinuation<Void, Never>?
+
+    static func waitUntilCancelled(_ trigger: @Sendable () -> Void) async {
+        let gate = CancelGate()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { cont in
+                gate.arm(cont)
+                trigger()
+            }
+        } onCancel: {
+            gate.fire()
+        }
+    }
 
     func arm(_ continuation: CheckedContinuation<Void, Never>) {
         let shouldResume = lock.withLock {

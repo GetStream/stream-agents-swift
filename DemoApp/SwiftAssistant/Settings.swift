@@ -114,7 +114,7 @@ struct SettingsScreen: View {
                     Section("New calls") {
                         Picker("Voice", selection: $voiceSignaling) {
                             ForEach(VoiceSignaling.allCases, id: \.self) { signaling in
-                                Text(signaling.rawValue == "webrtc" ? "WebRTC" : "Piccolo").tag(signaling)
+                                Text(signaling.title).tag(signaling)
                             }
                         }
                         .pickerStyle(.segmented)
@@ -184,6 +184,15 @@ struct SettingsScreen: View {
                 failure = error.localizedDescription
             }
             isChoosing = false
+        }
+    }
+}
+
+private extension VoiceSignaling {
+    var title: String {
+        switch self {
+        case .webrtc: "WebRTC"
+        case .piccolo: "Piccolo"
         }
     }
 }

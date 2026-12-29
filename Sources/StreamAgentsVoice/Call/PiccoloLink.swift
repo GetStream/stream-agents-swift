@@ -111,7 +111,11 @@ final class PiccoloLink: PiccoloConnection {
             group.addTask {
                 try? await Task.sleep(nanoseconds: timeoutNanoseconds)
                 guard !Task.isCancelled else { return }
-                throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in 10 seconds")
+                let timeout = timeoutNanoseconds.isMultiple(of: 1_000_000_000)
+                    ? "\(timeoutNanoseconds / 1_000_000_000)"
+                    : "\(Double(timeoutNanoseconds) / 1_000_000_000)"
+                let unit = timeoutNanoseconds == 1_000_000_000 ? "second" : "seconds"
+                throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in \(timeout) \(unit)")
             }
             defer { group.cancelAll() }
             try await group.next()
