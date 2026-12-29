@@ -21,6 +21,7 @@ public final class VoiceVisual: Sendable, Hashable {
     public let rawValue: String
 
     public init(rawValue: String) {
+        registerLinkedVoiceCall()
         self.rawValue = rawValue
     }
 

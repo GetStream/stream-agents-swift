@@ -6,18 +6,17 @@ import Foundation
 import StreamAgentsCore
 
 /// Registers WebRTC as the call `VoiceSession` joins. Core looks this up when a call is made.
+@used
 @_cdecl("StreamAgentsVoiceRegister")
 func StreamAgentsVoiceRegister() {
-    VoiceCallBuilder.make = { type, id, coordinator in
-        VoiceCall(type: type, id: id, coordinator: coordinator)
-    }
+    registerLinkedVoiceCall()
 }
 
 /// Objective-C class metadata survives static-link dead-stripping better than an unused global.
 @objc(StreamAgentsVoiceRegistrar)
-final class StreamAgentsVoiceRegistrar: NSObject {
+final class StreamAgentsVoiceRegistrar: NSObject, VoiceCallRegistrar {
     @objc static func registerVoiceCall() {
-        StreamAgentsVoiceRegister()
+        registerLinkedVoiceCall()
     }
 }
 

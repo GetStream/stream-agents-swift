@@ -116,11 +116,29 @@ import Testing
         defer { VoiceCallBuilder.make = previous }
 
         VoiceCallBuilder.make = nil
-        let registrar = NSClassFromString("StreamAgentsPiccoloRegistrar") as? NSObject.Type
+        let registrar = NSClassFromString("StreamAgentsPiccoloRegistrar") as? VoiceCallRegistrar.Type
         #expect(registrar != nil)
-        let selector = NSSelectorFromString("registerVoiceCall")
-        #expect(registrar?.responds(to: selector) == true)
-        _ = registrar?.perform(selector)
+        registrar?.registerVoiceCall()
+        #expect(VoiceCallBuilder.make != nil)
+
+        VoiceCallBuilder.make = nil
+        VoiceCallBuilder.registerLinkedProduct()
+        #expect(VoiceCallBuilder.make != nil)
+
+        VoiceCallBuilder.make = nil
+        let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "StreamAgentsPiccoloRegister")
+        #expect(sym != nil)
+        if let sym {
+            unsafeBitCast(sym, to: (@convention(c) () -> Void).self)()
+        }
+        #expect(VoiceCallBuilder.make != nil)
+
+        VoiceCallBuilder.make = nil
+        _ = VoiceGlow(phase: .idle)
+        #expect(VoiceCallBuilder.make != nil)
+
+        VoiceCallBuilder.make = nil
+        _ = VoiceWave(phase: .idle)
         #expect(VoiceCallBuilder.make != nil)
 
         VoiceCallBuilder.make = nil
@@ -134,6 +152,64 @@ import Testing
         registerLinkedVoiceCall()
         let picked = VoiceCallBuilder.make?("agent", "other", CallCoordinator(backend: backend, userID: "u"))
         #expect(picked === sentinel)
+    }
+
+    @Test @MainActor func preAttachFailureAndEOFBufferedBeforeWaitUntilAttachedThrowImmediately() async throws {
+        let creds = try CallCoordinator.credentials(
+            in: Data(VoiceCallTests.joinAnswer.utf8), apiKey: "key", userID: "john")
+        let cases: [(CallEvent?, (any Error) -> Bool)] = [
+            (
+                .closed(code: .forbidden, reason: "refused"),
+                { error in
+                    guard case JoinEnd.refused(.reported("forbidden", "sfu", "refused")) = error else { return false }
+                    return true
+                }
+            ),
+            (
+                .closed(code: .callEnded, reason: ""),
+                { error in
+                    guard case JoinEnd.ended = error else { return false }
+                    return true
+                }
+            ),
+            (
+                .closed(code: .drain, reason: "draining"),
+                { error in
+                    error as? PiccoloMigration == PiccoloMigration(reason: "draining", migratingFrom: creds.edgeName)
+                }
+            ),
+            (
+                nil,
+                { error in
+                    guard case AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join") = error else {
+                        return false
+                    }
+                    return true
+                }
+            ),
+        ]
+
+        for (index, (event, matches)) in cases.enumerated() {
+            let link = try PiccoloLink(credentials: creds, cid: "agent:pre-attach-\(index)", muted: false) { _, _ in }
+            defer { link.stopListening() }
+            let (events, send) = AsyncStream<CallEvent>.makeStream()
+            link.startPump(events: events)
+            if let event {
+                send.yield(event)
+            }
+            send.finish()
+            // Let the pump consume the buffered terminal event or EOF before installing a waiter.
+            for _ in 0..<20 {
+                await Task.yield()
+            }
+            await #expect {
+                try await PiccoloLink.waitForAttachment(timeoutNanoseconds: 200_000_000) {
+                    try await link.waitUntilAttached()
+                }
+            } throws: { error in
+                matches(error)
+            }
+        }
     }
 
     @Test @MainActor func singlePumpPreservesPreAndPostAttachEventsUntilListenerStarts() async throws {

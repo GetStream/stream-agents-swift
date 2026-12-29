@@ -32,6 +32,7 @@ final class PiccoloLink: PiccoloConnection {
     private var muting: Bool?
     private weak var voice: VoiceCall?
     private(set) var attached = false
+    private var attachFailure: Error?
     private var attachWaiter: CheckedContinuation<Void, Error>?
     private(set) var pendingEvents: [CallEvent] = []
     private(set) var pendingRemoteMute = false
@@ -77,6 +78,7 @@ final class PiccoloLink: PiccoloConnection {
         pump = nil
         voice = nil
         attached = false
+        attachFailure = nil
         pendingEvents.removeAll()
         pendingRemoteMute = false
         pendingClosed = false
@@ -106,6 +108,7 @@ final class PiccoloLink: PiccoloConnection {
     func startPump(events: AsyncStream<CallEvent>) {
         pump?.cancel()
         attached = false
+        attachFailure = nil
         pendingEvents.removeAll()
         pendingRemoteMute = false
         pendingClosed = false
@@ -121,10 +124,15 @@ final class PiccoloLink: PiccoloConnection {
 
     func waitUntilAttached() async throws {
         if attached { return }
+        if let attachFailure { throw attachFailure }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 if attached {
                     continuation.resume()
+                    return
+                }
+                if let attachFailure {
+                    continuation.resume(throwing: attachFailure)
                     return
                 }
                 if Task.isCancelled {
@@ -175,6 +183,7 @@ final class PiccoloLink: PiccoloConnection {
                 failure = nil
             }
             if let failure {
+                attachFailure = failure
                 if let waiter = attachWaiter {
                     attachWaiter = nil
                     waiter.resume(throwing: failure)
@@ -192,9 +201,11 @@ final class PiccoloLink: PiccoloConnection {
 
     func handleStreamEnded() {
         if !attached {
+            let failure = AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join")
+            attachFailure = failure
             if let waiter = attachWaiter {
                 attachWaiter = nil
-                waiter.resume(throwing: AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join"))
+                waiter.resume(throwing: failure)
             }
             return
         }

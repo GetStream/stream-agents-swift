@@ -6,18 +6,17 @@ import Foundation
 import StreamAgentsCore
 
 /// Registers Piccolo as the call `VoiceSession` joins. Core looks this up when a call is made.
+@used
 @_cdecl("StreamAgentsPiccoloRegister")
 func StreamAgentsPiccoloRegister() {
-    VoiceCallBuilder.make = { type, id, coordinator in
-        VoiceCall(type: type, id: id, coordinator: coordinator)
-    }
+    registerLinkedVoiceCall()
 }
 
 /// Objective-C class metadata survives static-link dead-stripping better than an unused global.
 @objc(StreamAgentsPiccoloRegistrar)
-final class StreamAgentsPiccoloRegistrar: NSObject {
+final class StreamAgentsPiccoloRegistrar: NSObject, VoiceCallRegistrar {
     @objc static func registerVoiceCall() {
-        StreamAgentsPiccoloRegister()
+        registerLinkedVoiceCall()
     }
 }
 

@@ -78,7 +78,7 @@ package enum VoiceCallBuilder {
     }
 }
 
-@objc private protocol VoiceCallRegistrar: AnyObject {
+@objc package protocol VoiceCallRegistrar: AnyObject {
     @objc static func registerVoiceCall()
 }
 
