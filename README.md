@@ -93,9 +93,10 @@ Add only the products your app needs. An app that only chats downloads neither W
 
 | Module | What it provides | Depends on |
 | --- | --- | --- |
-| `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
+| `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), a voice session (`VoiceSession`, `VoiceState`), the camera, tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice on Stream Video calls, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` or `Piccolo` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` or `PiccoloRTC` |
+| `StreamAgentsVoice` | Joins a Stream Video call over WebRTC, and the voice views: `VoiceCall`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
+| `StreamAgentsPiccolo` | The same call and views, joining over PiccoloRTC. Needs the `Piccolo` trait. Independent of `StreamAgentsVoice`. | `StreamAgentsCore`, `PiccoloRTC` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
@@ -124,7 +125,7 @@ targets: [
 
 WebRTC comes with the `Voice` trait, so you don't add it yourself. Neither product needs a Stream SDK: `StreamAgentsCore` connects to Stream Chat itself, and `StreamAgentsVoice` joins Stream Video calls itself, audio only.
 
-On this branch the `Piccolo` trait joins calls with PiccoloRTC instead (`traits: ["Piccolo"]`). With both traits on, WebRTC is the default. Pass `signaling: .piccolo` when making the voice session to use Piccolo for that call. A Piccolo call needs the audio session to itself. For the simulator, PiccoloRTC ships arm64 only.
+To join over PiccoloRTC instead, take the `StreamAgentsPiccolo` product with the `Piccolo` trait (`traits: ["Piccolo"]`) and import `StreamAgentsPiccolo`. The two products are independent: an app links one of them. A Piccolo call needs the audio session to itself. For the simulator, PiccoloRTC ships arm64 only.
 
 Add the `Info.plist` usage descriptions for what your app uses:
 

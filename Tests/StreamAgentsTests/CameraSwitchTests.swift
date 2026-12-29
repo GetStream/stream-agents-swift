@@ -1,6 +1,6 @@
 import Testing
 
-@testable import StreamAgentsVoice
+@testable import StreamAgentsCore
 
 @Suite struct CameraSwitchTests {
     /// A second on while the first is starting, as a double tap sends, does nothing: the first

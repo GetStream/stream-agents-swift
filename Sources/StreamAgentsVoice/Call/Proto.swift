@@ -1,4 +1,3 @@
-#if Voice
 import Foundation
 
 /// The protobuf wire format, as much of it as the SFU's messages use: varints, 32-bit floats and
@@ -199,4 +198,3 @@ extension ProtoWriter {
         message(field) { value.write(to: &$0) }
     }
 }
-#endif

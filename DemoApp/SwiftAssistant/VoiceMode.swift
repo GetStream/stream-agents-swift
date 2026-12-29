@@ -2,7 +2,7 @@ import Combine
 import StreamAgentsUI
 import SwiftUI
 import StreamAgentsCore
-import StreamAgentsVoice
+import StreamAgentsPiccolo
 
 /// Talking to Juno, full screen, in the conversation that was open: the SDK's `VoiceView`.
 ///
@@ -133,9 +133,10 @@ private final class JunoCall: ObservableObject {
         }
         // On the chat's own session, so the call has the chat's socket, tools and approvals
         // rather than a second socket of its own.
-        let chosen = UserDefaults.standard.string(forKey: SettingsScreen.voiceSignalingKey)
-            .flatMap(VoiceSignaling.init(rawValue:)) ?? .default
-        let voice = try VoiceSession(session, signaling: chosen)
+        let chosen = UserDefaults.standard.string(forKey: SettingsScreen.voiceTransportKey)
+            .flatMap(VoiceTransport.init(rawValue:)) ?? .default
+        chosen.register()
+        let voice = try VoiceSession(session)
         before = Set(session.turns.map(\.id))
         self.voice = voice
         return voice

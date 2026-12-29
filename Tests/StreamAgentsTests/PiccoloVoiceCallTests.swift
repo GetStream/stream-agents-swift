@@ -1,10 +1,9 @@
-#if Piccolo
 import Foundation
 import PiccoloRTC
 import Testing
 
 @testable import StreamAgentsCore
-@testable import StreamAgentsVoice
+@testable import StreamAgentsPiccolo
 
 @Suite(.serialized) struct PiccoloVoiceCallTests {
     @Test func theSocketNamesTheSFUWithoutItsPathOrQuery() throws {
@@ -117,9 +116,9 @@ import Testing
     }
 
     @Test @MainActor func exhaustedReconnectRejoinsThroughCoordinatorAfterLeavingOldLink() async throws {
-        let prevMic = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = prevMic }
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
 
         let server = try ChatServer()
         let counter = JoinCounter()
@@ -173,9 +172,9 @@ import Testing
     }
 
     @Test @MainActor func tokenRenewalRejoinsOnMigrateAndEndsOnCoordinatorRefusal() async throws {
-        let prevMic = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = prevMic }
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
 
         let server = try ChatServer()
         let counter = JoinCounter()
@@ -244,9 +243,9 @@ import Testing
     }
 
     @Test @MainActor func leavingCallHoldsReservationUntilLeaveCompletes() async throws {
-        let prevMic = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = prevMic }
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
 
         let server = try ChatServer()
         server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
@@ -314,9 +313,9 @@ import Testing
     }
 
     @Test @MainActor func leavingDuringScheduledRejoinHoldsReservationUntilOldLinkLeaves() async throws {
-        let prevMic = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = prevMic }
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
 
         let server = try ChatServer()
         server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
@@ -393,9 +392,9 @@ import Testing
     }
 
     @Test @MainActor func onNeedsRejoinDuringInitialJoinRetriesWithMigration() async throws {
-        let prevMic = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = prevMic }
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
 
         let server = try ChatServer()
         let counter = JoinCounter()
@@ -440,9 +439,9 @@ import Testing
     }
 
     @Test @MainActor func onNeedsRejoinDuringActiveRejoinRetriesWithMigration() async throws {
-        let prevMic = VoiceCall.microphoneAccess
-        VoiceCall.microphoneAccess = { true }
-        defer { VoiceCall.microphoneAccess = prevMic }
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
 
         let server = try ChatServer()
         let counter = JoinCounter()
@@ -512,7 +511,7 @@ import Testing
         reconnection.network = { Connectivity() }
         reconnection.app = { AppState() }
         let coordinator = CallCoordinator(backend: backend, url: backend.chatURL)
-        return VoiceCall(type: "agent", id: id, coordinator: coordinator, signaling: .piccolo, reconnection: reconnection)
+        return VoiceCall(type: "agent", id: id, coordinator: coordinator, reconnection: reconnection)
     }
 }
 
@@ -580,4 +579,3 @@ private final class FakePiccoloConnection: PiccoloConnection {
         }
     }
 }
-#endif

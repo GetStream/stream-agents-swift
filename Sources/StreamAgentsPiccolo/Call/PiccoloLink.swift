@@ -1,4 +1,3 @@
-#if Piccolo
 import Foundation
 import PiccoloRTC
 import StreamAgentsCore
@@ -188,7 +187,7 @@ extension CallEvent {
 
 extension CallCredentials {
     /// Piccolo takes the host and port alone, without the socket's path or query.
-    func piccoloAddress() throws -> String {
+    package func piccoloAddress() throws -> String {
         for url in [webSocketURL, serverURL] {
             guard let host = url.host, !host.isEmpty else { continue }
             let address = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
@@ -198,4 +197,3 @@ extension CallCredentials {
         throw AgentsError.unreadable("Stream Video named an SFU with no address")
     }
 }
-#endif

@@ -1,5 +1,3 @@
-import StreamAgentsCore
-
 extension AgentSessionState {
     /// The same conversation carried on over a call: `voice.start()` puts the agent on the
     /// session's call and joins it, and `voice.hangUp()` takes it back to writing. `close()`
