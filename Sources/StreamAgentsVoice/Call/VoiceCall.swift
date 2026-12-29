@@ -142,6 +142,10 @@ public final class VoiceCall {
                 throw Self.callEnded
             case JoinEnd.refused(let failure):
                 throw failure
+            #if Piccolo
+            case let migration as PiccoloMigration:
+                throw AgentsError.socketClosed(code: 0, reason: migration.reason)
+            #endif
             default:
                 throw error
             }
@@ -156,12 +160,6 @@ public final class VoiceCall {
             #endif
             self?.rejoin(because: reason)
         }
-        #if Piccolo
-        if let pending = pendingPiccoloRejoin {
-            pendingPiccoloRejoin = nil
-            rejoin(because: pending.reason, migratingFrom: pending.migratingFrom)
-        }
-        #endif
     }
 
     /// Turns the microphone off or on here, and tells the SFU.
@@ -317,8 +315,6 @@ public final class VoiceCall {
         #if Voice
         lostWhileConnecting = nil
         #endif
-        let credentials = try await credentials(migratingFrom: migratingFrom)
-        try checkCurrent()
         #if Piccolo
         if !isJoined {
             if Self.active.allObjects.contains(where: { signaling == .piccolo || $0.signaling == .piccolo }) {
@@ -326,6 +322,10 @@ public final class VoiceCall {
             }
             Self.active.add(self)
         }
+        #endif
+        let credentials = try await credentials(migratingFrom: migratingFrom)
+        try checkCurrent()
+        #if Piccolo
         if signaling == .piccolo {
             var nextMigratingFrom = migratingFrom
             var handovers = 0
@@ -368,16 +368,28 @@ public final class VoiceCall {
                     if piccoloJoining == joinTask { piccoloJoining = nil }
                     if piccolo === link {
                         piccolo = nil
+                        leavingPiccolo = link
                         await link.leave()
+                        if leavingPiccolo === link { leavingPiccolo = nil }
                     }
-                    if let pending = pendingPiccoloRejoin, !isOver, !Task.isCancelled {
-                        if !isJoined, handovers < Self.sfuRefusalsAllowed {
-                            pendingPiccoloRejoin = nil
-                            handovers += 1
-                            nextMigratingFrom = pending.migratingFrom
-                            continue
+                    if let pending = pendingPiccoloRejoin {
+                        if error is CancellationError, !isOver, !Task.isCancelled {
+                            if !isJoined, handovers < Self.sfuRefusalsAllowed {
+                                pendingPiccoloRejoin = nil
+                                handovers += 1
+                                nextMigratingFrom = pending.migratingFrom
+                                continue
+                            }
+                            throw AgentsError.socketClosed(code: 0, reason: pending.reason)
                         }
-                        throw AgentsError.socketClosed(code: 0, reason: pending.reason)
+                        pendingPiccoloRejoin = nil
+                    }
+                    if let migration = error as? PiccoloMigration, !isJoined, !isOver, !Task.isCancelled,
+                        handovers < Self.sfuRefusalsAllowed
+                    {
+                        handovers += 1
+                        nextMigratingFrom = migration.migratingFrom
+                        continue
                     }
                     throw error
                 }
@@ -811,12 +823,6 @@ public final class VoiceCall {
                     self.replaced?.close(.rejoining)
                     self.replaced = nil
                     #endif
-                    #if Piccolo
-                    if let pending = self.pendingPiccoloRejoin {
-                        self.pendingPiccoloRejoin = nil
-                        self.rejoin(because: pending.reason, migratingFrom: pending.migratingFrom)
-                    }
-                    #endif
                     return
                 } catch is CancellationError {
                     if self.isOver || Task.isCancelled { return }
@@ -838,7 +844,10 @@ public final class VoiceCall {
                     return await self.end(AgentsError.configuration(problem))
                 } catch {
                     #if Piccolo
-                    if let pending = self.pendingPiccoloRejoin {
+                    if let migration = error as? PiccoloMigration {
+                        nextReason = migration.reason
+                        nextMigratingFrom = migration.migratingFrom
+                    } else if let pending = self.pendingPiccoloRejoin {
                         self.pendingPiccoloRejoin = nil
                         nextReason = pending.reason
                         nextMigratingFrom = pending.migratingFrom

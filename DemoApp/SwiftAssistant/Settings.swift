@@ -110,12 +110,15 @@ struct SettingsScreen: View {
                     new conversations, so the agent is expected to answer in text.
                     """)
                 }
-                Section("New calls") {
-                    Picker("Voice", selection: $voiceSignaling) {
-                        Text("WebRTC").tag(VoiceSignaling.webrtc)
-                        Text("Piccolo").tag(VoiceSignaling.piccolo)
+                if VoiceSignaling.allCases.count > 1 {
+                    Section("New calls") {
+                        Picker("Voice", selection: $voiceSignaling) {
+                            ForEach(VoiceSignaling.allCases, id: \.self) { signaling in
+                                Text(signaling.rawValue == "webrtc" ? "WebRTC" : "Piccolo").tag(signaling)
+                            }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
                 }
                 Section {
                     ForEach(Brand.allCases) { choice in

@@ -494,6 +494,254 @@ import Testing
         #expect(eventsLog.prefix(5) == ["join-1", "leave-1", "join-2", "leave-2", "join-3"])
     }
 
+    @Test func migrationEventsBeforeAttachmentPreserveEdge() async {
+        let cases: [(CallEvent, String, PiccoloMigration)] = [
+            (
+                .error(code: "migrate_host_denied", message: "denied"),
+                "sfu-a1",
+                PiccoloMigration(reason: "denied", migratingFrom: "sfu-a1")
+            ),
+            (
+                .closed(code: .drain, reason: "draining"),
+                "sfu-a1",
+                PiccoloMigration(reason: "draining", migratingFrom: "sfu-a1")
+            ),
+            (
+                .closed(code: .drain, reason: "draining"),
+                "",
+                PiccoloMigration(reason: "draining", migratingFrom: nil)
+            ),
+        ]
+        for (event, edge, expected) in cases {
+            let (events, send) = AsyncStream<CallEvent>.makeStream()
+            send.yield(event)
+            send.finish()
+            await #expect {
+                try await PiccoloLink.attached(events, edge: edge)
+            } throws: { error in
+                error as? PiccoloMigration == expected
+            }
+        }
+    }
+
+    @Test @MainActor func migrationBeforeAttachmentRetriesWithMigratingFrom() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            return (201, Self.joinResponse(edge: "sfu-e\(current)", token: "tok-\(current)"), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "drain-before-attach")
+
+        var created: [FakePiccoloConnection] = []
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    if idx == 1 {
+                        throw PiccoloMigration(reason: "draining", migratingFrom: creds.edgeName)
+                    }
+                },
+                onLeave: {})
+            created.append(fake)
+            return fake
+        }
+
+        try await call.join()
+        await call.leave()
+
+        #expect(created.count == 2)
+        #expect(server.requests.count == 2)
+        #expect(server.requests[1].body["migrating_from"] == "sfu-e1")
+    }
+
+    @Test @MainActor func failedInitialJoinHoldsReservationUntilLeaveCompletes() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
+        let backend = try await Wire.backend(server)
+
+        let call1 = Self.makeCall(backend: backend, id: "failed-join-first")
+        var holdLeave: CheckedContinuation<Void, Never>?
+        var didStartLeave = false
+        var leaveStarted: CheckedContinuation<Void, Never>?
+        call1.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    throw AgentsError.socketClosed(code: 0, reason: "boom")
+                },
+                onLeave: {
+                    if !didStartLeave {
+                        didStartLeave = true
+                        leaveStarted?.resume()
+                        leaveStarted = nil
+                        await withCheckedContinuation { cont in
+                            holdLeave = cont
+                        }
+                    }
+                })
+        }
+
+        let failingJoin = Task { @MainActor in
+            try await call1.join()
+        }
+        if !didStartLeave {
+            await withCheckedContinuation { cont in
+                leaveStarted = cont
+            }
+        }
+
+        let call2 = Self.makeCall(backend: backend, id: "failed-join-second")
+        call2.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        await #expect {
+            try await call2.join()
+        } throws: { error in
+            guard case AgentsError.configuration = error else { return false }
+            return true
+        }
+        #expect(server.requests.count == 1)
+
+        holdLeave?.resume()
+        holdLeave = nil
+        await #expect {
+            try await failingJoin.value
+        } throws: { error in
+            guard case AgentsError.socketClosed(code: 0, reason: "boom") = error else { return false }
+            return true
+        }
+
+        let call3 = Self.makeCall(backend: backend, id: "failed-join-third")
+        call3.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        try await call3.join()
+        await call3.leave()
+    }
+
+    @Test @MainActor func pendingRejoinDoesNotSwallowTerminalJoinFailure() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let cases: [(JoinEnd, (any Error) -> Bool)] = [
+            (
+                .ended,
+                { error in
+                    guard case AgentsError.reported("call_ended", "sfu", _) = error else { return false }
+                    return true
+                }
+            ),
+            (
+                .refused(.transport(MicrophoneNotAllowed())),
+                { error in
+                    guard case AgentsError.transport(let cause) = error, cause is MicrophoneNotAllowed else {
+                        return false
+                    }
+                    return true
+                }
+            ),
+        ]
+
+        for (index, (terminal, matches)) in cases.enumerated() {
+            let server = try ChatServer()
+            server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
+            let backend = try await Wire.backend(server)
+            let call = Self.makeCall(backend: backend, id: "terminal-with-pending-\(index)")
+            call.makePiccolo = { creds, _, _, onNeedsRejoin in
+                FakePiccoloConnection(
+                    token: creds.token,
+                    edge: creds.edgeName,
+                    onNeedsRejoin: onNeedsRejoin,
+                    onJoin: {
+                        let gate = CancelGate()
+                        await withTaskCancellationHandler {
+                            await withCheckedContinuation { cont in
+                                gate.arm(cont)
+                                onNeedsRejoin("handover_join", "sfu-a1")
+                            }
+                        } onCancel: {
+                            gate.fire()
+                        }
+                        throw terminal
+                    },
+                    onLeave: {})
+            }
+
+            await #expect {
+                try await call.join()
+            } throws: { error in
+                matches(error)
+            }
+            #expect(server.requests.count == 1)
+        }
+    }
+
+    @Test @MainActor func secondCallIsRejectedBeforeMintingCredentials() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
+        let backend = try await Wire.backend(server)
+
+        let call1 = Self.makeCall(backend: backend, id: "active-first")
+        call1.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        try await call1.join()
+        #expect(server.requests.count == 1)
+
+        let call2 = Self.makeCall(backend: backend, id: "active-second")
+        call2.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        await #expect {
+            try await call2.join()
+        } throws: { error in
+            guard case AgentsError.configuration = error else { return false }
+            return true
+        }
+        #expect(server.requests.count == 1)
+        await call1.leave()
+    }
+
     private static func joinResponse(edge: String, token: String) -> String {
         """
         {"call": {"cid": "agent:c1"}, "created": false, "members": [], "own_capabilities": ["send-audio"],
@@ -524,6 +772,33 @@ private final class JoinCounter: @unchecked Sendable {
             value += 1
             return value
         }
+    }
+}
+
+private final class CancelGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func arm(_ continuation: CheckedContinuation<Void, Never>) {
+        let shouldResume = lock.withLock {
+            if fired { return true }
+            self.continuation = continuation
+            return false
+        }
+        if shouldResume {
+            continuation.resume()
+        }
+    }
+
+    func fire() {
+        let continuation = lock.withLock {
+            fired = true
+            let current = self.continuation
+            self.continuation = nil
+            return current
+        }
+        continuation?.resume()
     }
 }
 
