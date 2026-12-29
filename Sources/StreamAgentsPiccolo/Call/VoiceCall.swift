@@ -77,11 +77,12 @@ public final class VoiceCall: VoiceCallJoining {
     /// plays everybody else's audio. Throws what refused it, a microphone the person did not
     /// allow included; a call that throws is left.
     package func join() async throws {
+        let link: any PiccoloConnection
         do {
             try checkCurrent()
             guard try await VoiceMicrophone.access() else { throw AgentsError.transport(MicrophoneNotAllowed()) }
             try checkCurrent()
-            try await connect()
+            link = try await connect()
         } catch {
             await leave()
             // Stream ended the call while it was being joined, which the join then stopped on:
@@ -104,6 +105,7 @@ public final class VoiceCall: VoiceCallJoining {
             guard !inBackground else { return }
             // Piccolo follows a change of network itself, on the same call.
         }
+        link.listen(on: self)
     }
 
     /// Turns the microphone off or on here, and tells the SFU.
@@ -176,7 +178,7 @@ public final class VoiceCall: VoiceCallJoining {
 
     /// Asks the coordinator for an SFU, joins it, publishes the microphone and subscribes to
     /// everybody's audio. The connection becomes the call's once the SFU took the join.
-    private func connect(migratingFrom: String? = nil, reason: String = "", attempt: UInt32 = 0) async throws {
+    private func connect(migratingFrom: String? = nil, reason: String = "", attempt: UInt32 = 0) async throws -> any PiccoloConnection {
         if !isJoined {
             if !Self.active.allObjects.isEmpty {
                 throw AgentsError.configuration("a Piccolo call needs the microphone to itself: leave the other call first")
@@ -243,8 +245,7 @@ public final class VoiceCall: VoiceCallJoining {
                 throw error
             }
             linkedAt = ProcessInfo.processInfo.systemUptime
-            link.listen(on: self)
-            return
+            return link
         }
     }
 
@@ -310,9 +311,10 @@ public final class VoiceCall: VoiceCallJoining {
                 guard let self, !self.isOver, !Task.isCancelled else { return }
                 attempt += 1
                 do {
-                    try await self.connect(migratingFrom: nextMigratingFrom, reason: nextReason, attempt: attempt)
+                    let link = try await self.connect(migratingFrom: nextMigratingFrom, reason: nextReason, attempt: attempt)
                     self.rejoining = nil
                     self.sfuRefusals = 0
+                    link.listen(on: self)
                     return
                 } catch is CancellationError {
                     if self.isOver || Task.isCancelled { return }

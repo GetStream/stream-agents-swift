@@ -20,13 +20,20 @@ import Testing
     }
 
     /// The join started, but the SFU closed before it took it.
-    @Test func aRefusalBeforeAttachmentFailsTheJoin() async {
+    @Test @MainActor func aRefusalBeforeAttachmentFailsTheJoin() async throws {
+        let creds = try CallCoordinator.credentials(
+            in: Data(VoiceCallTests.joinAnswer.utf8), apiKey: "key", userID: "john")
+        let link = try PiccoloLink(credentials: creds, cid: "agent:refusal", muted: false) { _, _ in }
+        defer { link.stopListening() }
         let (events, send) = AsyncStream<CallEvent>.makeStream()
+        link.startPump(events: events)
         send.yield(.stateChanged(from: .idle, to: .connecting))
         send.yield(.closed(code: .forbidden, reason: "refused"))
         send.finish()
         await #expect {
-            try await PiccoloLink.attached(events)
+            try await PiccoloLink.waitForAttachment {
+                try await link.waitUntilAttached()
+            }
         } throws: { error in
             guard case JoinEnd.refused(.reported("forbidden", "sfu", "refused")) = error else { return false }
             return true
@@ -46,10 +53,19 @@ import Testing
         }
     }
 
-    @Test func cancellingAJoinStopsWaitingForTheSFU() async {
+    @Test @MainActor func cancellingAJoinStopsWaitingForTheSFU() async throws {
+        let creds = try CallCoordinator.credentials(
+            in: Data(VoiceCallTests.joinAnswer.utf8), apiKey: "key", userID: "john")
+        let link = try PiccoloLink(credentials: creds, cid: "agent:cancel", muted: false) { _, _ in }
+        defer { link.stopListening() }
         let (events, send) = AsyncStream<CallEvent>.makeStream()
         defer { send.finish() }
-        let joining = Task { try await PiccoloLink.attached(events) }
+        link.startPump(events: events)
+        let joining = Task {
+            try await PiccoloLink.waitForAttachment {
+                try await link.waitUntilAttached()
+            }
+        }
         joining.cancel()
         await #expect(throws: CancellationError.self) { try await joining.value }
     }
@@ -63,17 +79,24 @@ import Testing
         #expect(CallEvent.error(code: "other", message: "").joinEnd == nil)
     }
 
-    @Test func transientLinkErrorsAreRejoinableNotRefused() async {
+    @Test @MainActor func transientLinkErrorsAreRejoinableNotRefused() async throws {
+        let creds = try CallCoordinator.credentials(
+            in: Data(VoiceCallTests.joinAnswer.utf8), apiKey: "key", userID: "john")
         for code in ["media_unavailable", "subscribe_failed", "transport_failed"] {
             let event = CallEvent.error(code: code, message: "boom")
             #expect(event.joinEnd == nil)
             #expect(event.retryableMessage == "boom")
 
+            let link = try PiccoloLink(credentials: creds, cid: "agent:transient-\(code)", muted: false) { _, _ in }
+            defer { link.stopListening() }
             let (events, send) = AsyncStream<CallEvent>.makeStream()
+            link.startPump(events: events)
             send.yield(event)
             send.finish()
             await #expect {
-                try await PiccoloLink.attached(events)
+                try await PiccoloLink.waitForAttachment {
+                    try await link.waitUntilAttached()
+                }
             } throws: { error in
                 guard case AgentsError.transport(PiccoloError.transportFailed("boom")) = error else { return false }
                 return true
@@ -640,7 +663,7 @@ import Testing
         #expect(eventsLog.prefix(5) == ["join-1", "leave-1", "join-2", "leave-2", "join-3"])
     }
 
-    @Test func migrationEventsBeforeAttachmentPreserveEdge() async {
+    @Test @MainActor func migrationEventsBeforeAttachmentPreserveEdge() async throws {
         let cases: [(CallEvent, String, PiccoloMigration)] = [
             (
                 .error(code: "migrate_host_denied", message: "denied"),
@@ -658,16 +681,129 @@ import Testing
                 PiccoloMigration(reason: "draining", migratingFrom: nil)
             ),
         ]
-        for (event, edge, expected) in cases {
+        for (index, (event, edge, expected)) in cases.enumerated() {
+            var creds = try CallCoordinator.credentials(
+                in: Data(VoiceCallTests.joinAnswer.utf8), apiKey: "key", userID: "john")
+            creds.edgeName = edge
+            let link = try PiccoloLink(credentials: creds, cid: "agent:migrate-\(index)", muted: false) { _, _ in }
+            defer { link.stopListening() }
             let (events, send) = AsyncStream<CallEvent>.makeStream()
+            link.startPump(events: events)
             send.yield(event)
             send.finish()
             await #expect {
-                try await PiccoloLink.attached(events, edge: edge)
+                try await PiccoloLink.waitForAttachment {
+                    try await link.waitUntilAttached()
+                }
             } throws: { error in
                 error as? PiccoloMigration == expected
             }
         }
+    }
+
+    @Test @MainActor func postAttachCloseReplayedOnListenAfterInitialJoinTriggersRejoin() async throws {
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            return (201, Self.joinResponse(edge: "sfu-e\(current)", token: "tok-\(current)"), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "replay-after-initial-join")
+
+        var eventsLog: [String] = []
+        var created: [FakePiccoloConnection] = []
+        var secondJoined: CheckedContinuation<Void, Never>?
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    eventsLog.append("join-\(idx)")
+                    if idx == 2 {
+                        secondJoined?.resume()
+                        secondJoined = nil
+                    }
+                },
+                onLeave: { eventsLog.append("leave-\(idx)") },
+                onListen: { voice in
+                    if idx == 1 {
+                        voice.rejoin(because: "closed right after attach")
+                    }
+                })
+            created.append(fake)
+            return fake
+        }
+
+        await withCheckedContinuation { cont in
+            secondJoined = cont
+            Task { @MainActor in
+                try? await call.join()
+            }
+        }
+        await call.leave()
+
+        #expect(created.count == 2)
+        #expect(created[1].edge == "sfu-e2")
+        #expect(eventsLog.prefix(3) == ["join-1", "leave-1", "join-2"])
+    }
+
+    @Test @MainActor func postAttachCloseReplayedOnListenDuringRejoinTriggersAnotherRejoin() async throws {
+        let prevMic = VoiceMicrophone.access
+        VoiceMicrophone.access = { true }
+        defer { VoiceMicrophone.access = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            return (201, Self.joinResponse(edge: "sfu-e\(current)", token: "tok-\(current)"), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "replay-after-rejoin-attach")
+
+        var eventsLog: [String] = []
+        var created: [FakePiccoloConnection] = []
+        var thirdJoined: CheckedContinuation<Void, Never>?
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    eventsLog.append("join-\(idx)")
+                    if idx == 3 {
+                        thirdJoined?.resume()
+                        thirdJoined = nil
+                    }
+                },
+                onLeave: { eventsLog.append("leave-\(idx)") },
+                onListen: { voice in
+                    if idx == 2 {
+                        voice.rejoin(because: "closed right after rejoin attach")
+                    }
+                })
+            created.append(fake)
+            return fake
+        }
+
+        try await call.join()
+        await withCheckedContinuation { cont in
+            thirdJoined = cont
+            created[0].simulateClose(.unavailable, reason: "lost")
+        }
+        await call.leave()
+
+        #expect(created.count == 3)
+        #expect(created[2].edge == "sfu-e3")
+        #expect(eventsLog.prefix(5) == ["join-1", "leave-1", "join-2", "leave-2", "join-3"])
     }
 
     @Test @MainActor func migrationBeforeAttachmentRetriesWithMigratingFrom() async throws {
@@ -1173,6 +1309,7 @@ private final class FakePiccoloConnection: PiccoloConnection {
     let onNeedsRejoin: @Sendable (String, String) -> Void
     private let onJoin: @MainActor () async throws -> Void
     private let onLeave: @MainActor () async -> Void
+    private let onListen: @MainActor (VoiceCall) -> Void
     private weak var voice: VoiceCall?
     private var listening = false
 
@@ -1181,13 +1318,15 @@ private final class FakePiccoloConnection: PiccoloConnection {
         edge: String,
         onNeedsRejoin: @escaping @Sendable (String, String) -> Void,
         onJoin: @escaping @MainActor () async throws -> Void,
-        onLeave: @escaping @MainActor () async -> Void
+        onLeave: @escaping @MainActor () async -> Void,
+        onListen: @escaping @MainActor (VoiceCall) -> Void = { _ in }
     ) {
         self.token = token
         self.edge = edge
         self.onNeedsRejoin = onNeedsRejoin
         self.onJoin = onJoin
         self.onLeave = onLeave
+        self.onListen = onListen
     }
 
     var levels: (agent: Float, person: Float) { (0, 0) }
@@ -1200,6 +1339,7 @@ private final class FakePiccoloConnection: PiccoloConnection {
     func listen(on voice: VoiceCall) {
         self.voice = voice
         listening = true
+        onListen(voice)
     }
 
     func stopListening() {

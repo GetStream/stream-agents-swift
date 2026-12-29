@@ -251,24 +251,6 @@ final class PiccoloLink: PiccoloConnection {
         }
     }
 
-    nonisolated static func attached(_ events: AsyncStream<CallEvent>, edge: String = "") async throws {
-        try await waitForAttachment {
-            for await event in events {
-                if case .attached = event { return }
-                if let end = event.joinEnd { throw end }
-                if let migration = event.migration(edge: edge) { throw migration }
-                if let message = event.retryableMessage {
-                    throw AgentsError.transport(PiccoloError.transportFailed(message))
-                }
-                if case .closed(let code, let reason) = event {
-                    throw AgentsError.socketClosed(code: Int(code.rawValue), reason: reason)
-                }
-            }
-            try Task.checkCancellation()
-            throw AgentsError.socketClosed(code: 0, reason: "the SFU closed before taking the join")
-        }
-    }
-
     nonisolated static func waitForAttachment(
         timeoutNanoseconds: UInt64 = 10_000_000_000,
         _ wait: @escaping @Sendable () async throws -> Void
