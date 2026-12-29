@@ -84,6 +84,9 @@ final class PiccoloLink: PiccoloConnection {
             for await event in events {
                 if case .attached = event { return }
                 if let end = event.joinEnd { throw end }
+                if let message = event.retryableMessage {
+                    throw AgentsError.transport(PiccoloError.transportFailed(message))
+                }
                 if case .closed(let code, let reason) = event {
                     throw AgentsError.socketClosed(code: Int(code.rawValue), reason: reason)
                 }
@@ -119,6 +122,9 @@ final class PiccoloLink: PiccoloConnection {
                 case .ended: return await voice.end(nil)
                 case .refused(let failure): return await voice.end(failure)
                 case nil: break
+                }
+                if let message = event.retryableMessage {
+                    return voice.rejoin(because: message)
                 }
                 switch event {
                 case .closed(let code, let reason):
@@ -162,9 +168,18 @@ extension CallEvent {
             return .refused(.transport(MicrophoneNotAllowed()))
         case .error("audio_start_failed", let message):
             return .refused(.transport(PiccoloError.audioStartFailed(message)))
-        case .error("media_unavailable", let message), .error("subscribe_failed", let message),
+        default:
+            return nil
+        }
+    }
+
+    /// Transient link, media, or subscription errors that trigger a rejoin instead of ending the call.
+    var retryableMessage: String? {
+        switch self {
+        case .error("media_unavailable", let message),
+            .error("subscribe_failed", let message),
             .error("transport_failed", let message):
-            return .refused(.transport(PiccoloError.transportFailed(message)))
+            return message
         default:
             return nil
         }

@@ -44,7 +44,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/GetStream/stream-core-swift.git", from: "0.18.0"),
         .package(url: "https://github.com/GetStream/stream-video-swift-webrtc.git", from: "156.0.8"),
-        .package(url: "https://github.com/GetStream/piccolo-rtc-swift.git", from: "2.0.0"),
+        .package(url: "https://github.com/GetStream/piccolo-rtc-swift.git", from: "2.1.0"),
     ],
     targets: [
         .target(

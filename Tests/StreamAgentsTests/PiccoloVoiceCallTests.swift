@@ -64,6 +64,25 @@ import Testing
         #expect(CallEvent.error(code: "other", message: "").joinEnd == nil)
     }
 
+    @Test func transientLinkErrorsAreRejoinableNotRefused() async {
+        for code in ["media_unavailable", "subscribe_failed", "transport_failed"] {
+            let event = CallEvent.error(code: code, message: "boom")
+            #expect(event.joinEnd == nil)
+            #expect(event.retryableMessage == "boom")
+
+            let (events, send) = AsyncStream<CallEvent>.makeStream()
+            send.yield(event)
+            send.finish()
+            await #expect {
+                try await PiccoloLink.attached(events)
+            } throws: { error in
+                guard case AgentsError.transport(PiccoloError.transportFailed("boom")) = error else { return false }
+                return true
+            }
+        }
+        #expect(CallEvent.error(code: "other", message: "boom").retryableMessage == nil)
+    }
+
     @Test func onlyAConnectionLostIsJoinedAgain() {
         for code: CloseCode in [.leave, .callEnded] {
             guard case .ended? = CallEvent.closed(code: code, reason: "").joinEnd else {
@@ -224,7 +243,7 @@ import Testing
         #expect(eventsLog.contains("leave-2"))
     }
 
-    @Test @MainActor func leavingCallDoesNotBlockImmediateNextPiccoloJoin() async throws {
+    @Test @MainActor func leavingCallHoldsReservationUntilLeaveCompletes() async throws {
         let prevMic = VoiceCall.microphoneAccess
         VoiceCall.microphoneAccess = { true }
         defer { VoiceCall.microphoneAccess = prevMic }
@@ -270,12 +289,209 @@ import Testing
                 onJoin: {},
                 onLeave: {})
         }
-        try await call2.join()
-        await call2.leave()
+        await #expect {
+            try await call2.join()
+        } throws: { error in
+            guard case AgentsError.configuration = error else { return false }
+            return true
+        }
 
         holdLeave?.resume()
         holdLeave = nil
         await leaveTask.value
+
+        let call3 = Self.makeCall(backend: backend, id: "third")
+        call3.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        try await call3.join()
+        await call3.leave()
+    }
+
+    @Test @MainActor func leavingDuringScheduledRejoinHoldsReservationUntilOldLinkLeaves() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        server.answerQueries { _ in (201, Self.joinResponse(edge: "sfu-a1", token: "tok-1"), 0) }
+        let backend = try await Wire.backend(server)
+
+        let call1 = Self.makeCall(backend: backend, id: "rejoin-leave")
+        var holdLeaves: [CheckedContinuation<Void, Never>] = []
+        var didStartLeave = false
+        var leaveStarted: CheckedContinuation<Void, Never>?
+        var created: [FakePiccoloConnection] = []
+        call1.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {
+                    if !didStartLeave {
+                        didStartLeave = true
+                        leaveStarted?.resume()
+                        leaveStarted = nil
+                    }
+                    await withCheckedContinuation { cont in
+                        holdLeaves.append(cont)
+                    }
+                })
+            created.append(fake)
+            return fake
+        }
+        try await call1.join()
+
+        created[0].simulateClose(.unavailable, reason: "lost")
+        let leaveTask = Task { @MainActor in await call1.leave() }
+        if !didStartLeave {
+            await withCheckedContinuation { cont in
+                leaveStarted = cont
+            }
+        }
+
+        let call2 = Self.makeCall(backend: backend, id: "blocked-during-old-leave")
+        call2.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        await #expect {
+            try await call2.join()
+        } throws: { error in
+            guard case AgentsError.configuration = error else { return false }
+            return true
+        }
+
+        let toResume = holdLeaves
+        holdLeaves.removeAll()
+        for cont in toResume {
+            cont.resume()
+        }
+        await leaveTask.value
+
+        let call3 = Self.makeCall(backend: backend, id: "after-old-leave")
+        call3.makePiccolo = { creds, _, _, onNeedsRejoin in
+            FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {},
+                onLeave: {})
+        }
+        try await call3.join()
+        await call3.leave()
+    }
+
+    @Test @MainActor func onNeedsRejoinDuringInitialJoinRetriesWithMigration() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            let edge = current == 1 ? "sfu-a1" : "sfu-b2"
+            let token = current == 1 ? "tok-1" : "tok-2"
+            return (201, Self.joinResponse(edge: edge, token: token), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "handover-initial-join")
+
+        var eventsLog: [String] = []
+        var created: [FakePiccoloConnection] = []
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    eventsLog.append("join-\(idx)")
+                    if idx == 1 {
+                        onNeedsRejoin("handover_join", "sfu-a1")
+                        try await Task.sleep(nanoseconds: 5_000_000_000)
+                    }
+                },
+                onLeave: { eventsLog.append("leave-\(idx)") })
+            created.append(fake)
+            return fake
+        }
+
+        try await call.join()
+        await call.leave()
+
+        #expect(created.count == 2)
+        #expect(created[1].edge == "sfu-b2")
+        #expect(created[1].token == "tok-2")
+        #expect(server.requests.count == 2)
+        #expect(server.requests[1].body["migrating_from"] == "sfu-a1")
+        #expect(eventsLog.prefix(3) == ["join-1", "leave-1", "join-2"])
+    }
+
+    @Test @MainActor func onNeedsRejoinDuringActiveRejoinRetriesWithMigration() async throws {
+        let prevMic = VoiceCall.microphoneAccess
+        VoiceCall.microphoneAccess = { true }
+        defer { VoiceCall.microphoneAccess = prevMic }
+
+        let server = try ChatServer()
+        let counter = JoinCounter()
+        server.answerQueries { _ in
+            let current = counter.next()
+            let edge = "sfu-e\(current)"
+            let token = "tok-\(current)"
+            return (201, Self.joinResponse(edge: edge, token: token), 0)
+        }
+        let backend = try await Wire.backend(server)
+        let call = Self.makeCall(backend: backend, id: "handover-active-rejoin")
+
+        var eventsLog: [String] = []
+        var created: [FakePiccoloConnection] = []
+        var thirdJoined: CheckedContinuation<Void, Never>?
+        call.makePiccolo = { creds, _, _, onNeedsRejoin in
+            let idx = created.count + 1
+            let fake = FakePiccoloConnection(
+                token: creds.token,
+                edge: creds.edgeName,
+                onNeedsRejoin: onNeedsRejoin,
+                onJoin: {
+                    eventsLog.append("join-\(idx)")
+                    if idx == 2 {
+                        onNeedsRejoin("handover_join", "sfu-e2")
+                        try await Task.sleep(nanoseconds: 5_000_000_000)
+                    } else if idx == 3 {
+                        thirdJoined?.resume()
+                        thirdJoined = nil
+                    }
+                },
+                onLeave: { eventsLog.append("leave-\(idx)") })
+            created.append(fake)
+            return fake
+        }
+
+        try await call.join()
+        await withCheckedContinuation { cont in
+            thirdJoined = cont
+            created[0].simulateClose(.unavailable, reason: "lost")
+        }
+        await call.leave()
+
+        #expect(created.count == 3)
+        #expect(created[2].edge == "sfu-e3")
+        #expect(created[2].token == "tok-3")
+        #expect(server.requests.count == 3)
+        #expect(server.requests[2].body["migrating_from"] == "sfu-e2")
+        #expect(eventsLog.prefix(5) == ["join-1", "leave-1", "join-2", "leave-2", "join-3"])
     }
 
     private static func joinResponse(edge: String, token: String) -> String {
@@ -316,7 +532,7 @@ private final class FakePiccoloConnection: PiccoloConnection {
     let token: String
     let edge: String
     let onNeedsRejoin: @Sendable (String, String) -> Void
-    private let onJoin: @MainActor () -> Void
+    private let onJoin: @MainActor () async throws -> Void
     private let onLeave: @MainActor () async -> Void
     private weak var voice: VoiceCall?
     private var listening = false
@@ -325,7 +541,7 @@ private final class FakePiccoloConnection: PiccoloConnection {
         token: String,
         edge: String,
         onNeedsRejoin: @escaping @Sendable (String, String) -> Void,
-        onJoin: @escaping @MainActor () -> Void,
+        onJoin: @escaping @MainActor () async throws -> Void,
         onLeave: @escaping @MainActor () async -> Void
     ) {
         self.token = token
@@ -339,7 +555,7 @@ private final class FakePiccoloConnection: PiccoloConnection {
     func setMuted(_ muted: Bool) async {}
 
     func join() async throws {
-        onJoin()
+        try await onJoin()
     }
 
     func listen(on voice: VoiceCall) {
