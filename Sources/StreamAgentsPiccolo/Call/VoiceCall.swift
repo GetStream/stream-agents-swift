@@ -58,6 +58,7 @@ public final class VoiceCall: VoiceCallJoining {
     /// another SFU and mints a new token, so one refusal is tried again, but not for good.
     private var sfuRefusals = 0
     private var rejoining: Task<Void, Never>?
+    private var leaveTask: Task<Void, Never>?
     private var recovery: Recovery?
     private lazy var retries = reconnection.retries()
     private var linkedAt: TimeInterval = 0
@@ -92,6 +93,8 @@ public final class VoiceCall: VoiceCallJoining {
                 throw Self.callEnded
             case JoinEnd.refused(let failure):
                 throw failure
+            case let migration as PiccoloMigration:
+                throw AgentsError.socketClosed(code: 0, reason: migration.reason)
             default:
                 throw error
             }
@@ -101,10 +104,6 @@ public final class VoiceCall: VoiceCallJoining {
             // A call keeps the app running in the background, and its audio with it.
             guard !inBackground else { return }
             // Piccolo follows a change of network itself, on the same call.
-        }
-        if let pending = pendingPiccoloRejoin {
-            pendingPiccoloRejoin = nil
-            rejoin(because: pending.reason, migratingFrom: pending.migratingFrom)
         }
     }
 
@@ -119,13 +118,16 @@ public final class VoiceCall: VoiceCallJoining {
     /// device go, and the connections are closed. A join under way stops too. Leaving twice is
     /// harmless.
     package func leave() async {
+        if let leaveTask {
+            await leaveTask.value
+            return
+        }
         guard !isOver else { return }
         isOver = true
         rejoining?.cancel()
         rejoining = nil
         recovery?.stop()
         recovery = nil
-        defer { Self.active.remove(self) }
         pendingPiccoloRejoin = nil
         piccoloJoining?.cancel()
         piccoloJoining = nil
@@ -134,10 +136,18 @@ public final class VoiceCall: VoiceCallJoining {
         piccolo = nil
         leavingPiccolo = nil
         link?.stopListening()
-        await link?.leave()
-        if let leaving, leaving !== link {
-            await leaving.leave()
+        let task = Task { @MainActor in
+            defer {
+                Self.active.remove(self)
+                self.leaveTask = nil
+            }
+            await link?.leave()
+            if let leaving, leaving !== link {
+                await leaving.leave()
+            }
         }
+        leaveTask = task
+        await task.value
     }
 
     /// Leaves the call from where nothing can wait for it, as a `deinit`.
@@ -168,73 +178,74 @@ public final class VoiceCall: VoiceCallJoining {
     /// Asks the coordinator for an SFU, joins it, publishes the microphone and subscribes to
     /// everybody's audio. The connection becomes the call's once the SFU took the join.
     private func connect(migratingFrom: String? = nil, reason: String = "", attempt: UInt32 = 0) async throws {
-        let credentials = try await credentials(migratingFrom: migratingFrom)
-        try checkCurrent()
         if !isJoined {
             if !Self.active.allObjects.isEmpty {
                 throw AgentsError.configuration("a Piccolo call needs the microphone to itself: leave the other call first")
             }
             Self.active.add(self)
         }
-        do {
-            var nextMigratingFrom = migratingFrom
-            var handovers = 0
-            while true {
-                let joinCredentials = handovers == 0
-                    ? credentials : try await self.credentials(migratingFrom: nextMigratingFrom)
-                try checkCurrent()
-                let box = PiccoloLinkBox()
-                let onNeedsRejoin: @Sendable (String, String) -> Void = { [weak self] reason, edge in
-                    Task { @MainActor [weak self] in
-                        guard let self, let current = box.link, self.piccolo === current else { return }
-                        self.rejoin(
-                            because: "the SFU asked for a new token (\(reason))",
-                            migratingFrom: reason == "handover_join" && !edge.isEmpty ? edge : nil)
-                    }
+        var nextMigratingFrom = migratingFrom
+        var handovers = 0
+        while true {
+            let joinCredentials = try await self.credentials(migratingFrom: nextMigratingFrom)
+            let box = PiccoloLinkBox()
+            let onNeedsRejoin: @Sendable (String, String) -> Void = { [weak self] reason, edge in
+                Task { @MainActor [weak self] in
+                    guard let self, let current = box.link, self.piccolo === current else { return }
+                    self.rejoin(
+                        because: "the SFU asked for a new token (\(reason))",
+                        migratingFrom: reason == "handover_join" && !edge.isEmpty ? edge : nil)
                 }
-                let link: any PiccoloConnection
-                if let makePiccolo {
-                    link = try makePiccolo(joinCredentials, cId, isMuted, onNeedsRejoin)
-                } else {
-                    link = try PiccoloLink(
-                        credentials: joinCredentials, cid: cId, muted: isMuted, onNeedsRejoin: onNeedsRejoin)
-                }
-                box.link = link
-                piccolo = link
-                pendingPiccoloRejoin = nil
-                let joinTask = Task { @MainActor in
-                    try await link.join()
-                }
-                piccoloJoining = joinTask
-                do {
-                    try await withTaskCancellationHandler {
-                        try await joinTask.value
-                    } onCancel: {
-                        joinTask.cancel()
-                    }
-                    if piccoloJoining == joinTask { piccoloJoining = nil }
-                    try checkCurrent()
-                } catch {
-                    if piccoloJoining == joinTask { piccoloJoining = nil }
-                    if piccolo === link {
-                        piccolo = nil
-                        await link.leave()
-                    }
-                    if let pending = pendingPiccoloRejoin, !isOver, !Task.isCancelled {
-                        if !isJoined, handovers < Self.sfuRefusalsAllowed {
-                            pendingPiccoloRejoin = nil
-                            handovers += 1
-                            nextMigratingFrom = pending.migratingFrom
-                            continue
-                        }
-                        throw AgentsError.socketClosed(code: 0, reason: pending.reason)
-                    }
-                    throw error
-                }
-                linkedAt = ProcessInfo.processInfo.systemUptime
-                link.listen(on: self)
-                return
             }
+            let link: any PiccoloConnection
+            if let makePiccolo {
+                link = try makePiccolo(joinCredentials, cId, isMuted, onNeedsRejoin)
+            } else {
+                link = try PiccoloLink(
+                    credentials: joinCredentials, cid: cId, muted: isMuted, onNeedsRejoin: onNeedsRejoin)
+            }
+            box.link = link
+            piccolo = link
+            pendingPiccoloRejoin = nil
+            let joinTask = Task { @MainActor in
+                try await link.join()
+            }
+            piccoloJoining = joinTask
+            do {
+                try await withTaskCancellationHandler {
+                    try await joinTask.value
+                } onCancel: {
+                    joinTask.cancel()
+                }
+                if piccoloJoining == joinTask { piccoloJoining = nil }
+                try checkCurrent()
+            } catch {
+                if piccoloJoining == joinTask { piccoloJoining = nil }
+                let pending = pendingPiccoloRejoin
+                pendingPiccoloRejoin = nil
+                if piccolo === link {
+                    piccolo = nil
+                    leavingPiccolo = link
+                    await link.leave()
+                    if leavingPiccolo === link { leavingPiccolo = nil }
+                }
+                let isConfiguration: Bool = if case AgentsError.configuration = error { true } else { false }
+                if !(error is JoinEnd), !isConfiguration, !isOver, !Task.isCancelled,
+                    let retry = (error as? PiccoloMigration)
+                        ?? pending.map({ PiccoloMigration(reason: $0.reason, migratingFrom: $0.migratingFrom) })
+                {
+                    if !isJoined, handovers < Self.sfuRefusalsAllowed {
+                        handovers += 1
+                        nextMigratingFrom = retry.migratingFrom
+                        continue
+                    }
+                    throw retry
+                }
+                throw error
+            }
+            linkedAt = ProcessInfo.processInfo.systemUptime
+            link.listen(on: self)
+            return
         }
     }
 
@@ -260,7 +271,7 @@ public final class VoiceCall: VoiceCallJoining {
         guard !isOver else { return }
         guard isJoined, rejoining == nil else {
             if piccolo != nil {
-                pendingPiccoloRejoin = (reason, migratingFrom)
+                pendingPiccoloRejoin = (reason, migratingFrom ?? pendingPiccoloRejoin?.migratingFrom)
                 piccoloJoining?.cancel()
             }
             return
@@ -303,10 +314,6 @@ public final class VoiceCall: VoiceCallJoining {
                     try await self.connect(migratingFrom: nextMigratingFrom, reason: nextReason, attempt: attempt)
                     self.rejoining = nil
                     self.sfuRefusals = 0
-                    if let pending = self.pendingPiccoloRejoin {
-                        self.pendingPiccoloRejoin = nil
-                        self.rejoin(because: pending.reason, migratingFrom: pending.migratingFrom)
-                    }
                     return
                 } catch is CancellationError {
                     if self.isOver || Task.isCancelled { return }
@@ -327,10 +334,9 @@ public final class VoiceCall: VoiceCallJoining {
                     self.rejoining = nil
                     return await self.end(AgentsError.configuration(problem))
                 } catch {
-                    if let pending = self.pendingPiccoloRejoin {
-                        self.pendingPiccoloRejoin = nil
-                        nextReason = pending.reason
-                        nextMigratingFrom = pending.migratingFrom
+                    if let migration = error as? PiccoloMigration {
+                        nextReason = migration.reason
+                        nextMigratingFrom = migration.migratingFrom
                     }
                     continue
                 }

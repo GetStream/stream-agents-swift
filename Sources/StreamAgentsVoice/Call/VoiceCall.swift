@@ -69,6 +69,7 @@ public final class VoiceCall: VoiceCallJoining {
     /// another SFU and mints a new token, so one refusal is tried again, but not for good.
     private var sfuRefusals = 0
     private var rejoining: Task<Void, Never>?
+    private var leaveTask: Task<Void, Never>?
     private var recovery: Recovery?
     private lazy var retries = reconnection.retries()
     private var linkedAt: TimeInterval = 0
@@ -188,6 +189,10 @@ public final class VoiceCall: VoiceCallJoining {
     /// device go, and the connections are closed. A join under way stops too. Leaving twice is
     /// harmless.
     package func leave() async {
+        if let leaveTask {
+            await leaveTask.value
+            return
+        }
         guard !isOver else { return }
         isOver = true
         rejoining?.cancel()
@@ -202,9 +207,14 @@ public final class VoiceCall: VoiceCallJoining {
         replaced = nil
         connecting?.close(.normalClosure)
         connecting = nil
-        guard let link else { return }
+        let link = self.link
         self.link = nil
-        await link.leave(reason: "left the call")
+        let task = Task { @MainActor in
+            defer { self.leaveTask = nil }
+            await link?.leave(reason: "left the call")
+        }
+        leaveTask = task
+        await task.value
     }
 
     /// Leaves the call from where nothing can wait for it, as a `deinit`.

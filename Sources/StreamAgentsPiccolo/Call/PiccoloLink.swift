@@ -2,6 +2,11 @@ import Foundation
 import PiccoloRTC
 import StreamAgentsCore
 
+struct PiccoloMigration: Error, Equatable {
+    let reason: String
+    let migratingFrom: String?
+}
+
 @MainActor
 protocol PiccoloConnection: AnyObject {
     var levels: (agent: Float, person: Float) { get }
@@ -75,14 +80,15 @@ final class PiccoloLink: PiccoloConnection {
     /// Piccolo's join starts the connection. Only an attachment says the SFU took it.
     func join() async throws {
         try await call.join()
-        try await Self.attached(call.events)
+        try await Self.attached(call.events, edge: edge)
     }
 
-    nonisolated static func attached(_ events: AsyncStream<CallEvent>) async throws {
+    nonisolated static func attached(_ events: AsyncStream<CallEvent>, edge: String = "") async throws {
         try await waitForAttachment {
             for await event in events {
                 if case .attached = event { return }
                 if let end = event.joinEnd { throw end }
+                if let migration = event.migration(edge: edge) { throw migration }
                 if let message = event.retryableMessage {
                     throw AgentsError.transport(PiccoloError.transportFailed(message))
                 }
@@ -104,7 +110,11 @@ final class PiccoloLink: PiccoloConnection {
             group.addTask {
                 try? await Task.sleep(nanoseconds: timeoutNanoseconds)
                 guard !Task.isCancelled else { return }
-                throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in 10 seconds")
+                let timeout = timeoutNanoseconds.isMultiple(of: 1_000_000_000)
+                    ? "\(timeoutNanoseconds / 1_000_000_000)"
+                    : "\(Double(timeoutNanoseconds) / 1_000_000_000)"
+                let unit = timeoutNanoseconds == 1_000_000_000 ? "second" : "seconds"
+                throw AgentsError.socketClosed(code: 0, reason: "the SFU did not answer the join in \(timeout) \(unit)")
             }
             defer { group.cancelAll() }
             try await group.next()
@@ -122,14 +132,15 @@ final class PiccoloLink: PiccoloConnection {
                 case .refused(let failure): return await voice.end(failure)
                 case nil: break
                 }
+                if let migration = event.migration(edge: edge) {
+                    return voice.rejoin(because: migration.reason, migratingFrom: migration.migratingFrom)
+                }
                 if let message = event.retryableMessage {
                     return voice.rejoin(because: message)
                 }
                 switch event {
-                case .closed(let code, let reason):
-                    return voice.rejoin(because: reason, migratingFrom: code == .drain && !edge.isEmpty ? edge : nil)
-                case .error("migrate_host_denied", let msg):
-                    return voice.rejoin(because: msg, migratingFrom: !edge.isEmpty ? edge : nil)
+                case .closed(_, let reason):
+                    return voice.rejoin(because: reason)
                 case .remoteMuted where call.audio.isMuted:
                     if muting != nil { muting = true }
                     voice.mutedBySFU()
@@ -169,6 +180,18 @@ extension CallEvent {
             return .refused(.transport(PiccoloError.audioStartFailed(message)))
         default:
             return nil
+        }
+    }
+
+    /// Migration events that should reconnect through the coordinator with `edge`.
+    func migration(edge: String) -> PiccoloMigration? {
+        switch self {
+        case .closed(.drain, let reason):
+            PiccoloMigration(reason: reason, migratingFrom: edge.isEmpty ? nil : edge)
+        case .error("migrate_host_denied", let message):
+            PiccoloMigration(reason: message, migratingFrom: edge.isEmpty ? nil : edge)
+        default:
+            nil
         }
     }
 
