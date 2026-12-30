@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 
 /// What an `AgentSessionState` shows of its conversation, as the messages, the person's actions

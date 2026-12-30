@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import SwiftUI
 
 /// A type that provides syntax highlighting to code blocks in a Markdown view.

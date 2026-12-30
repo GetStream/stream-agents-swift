@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 // `User`, `RawJSON` and `UserToken` cross the public API, so an app importing this has them, as
 // Stream Video hands over its own.

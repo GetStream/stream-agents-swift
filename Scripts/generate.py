@@ -58,6 +58,12 @@ GENERATED = TARGET / "Generated"
 GENERATOR = ROOT.parent / "chat" / "tools" / "openapi"
 FINGERPRINT = ROOT / "Contract" / "generated.json"
 STALE = "Swift client is stale: run uv run Scripts/generate.py"
+STREAM_HEADER = """\
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
+"""
 
 # What a client is allowed to reach: opening a conversation, finding and ending one, a guest
 # to do it as, looking something up, and the user's own scheduled tasks. Everything else about
@@ -428,6 +434,22 @@ def slim_generated(generated: Path) -> None:
         path.write_text("".join(parts).rstrip() + "\n")
 
 
+def add_stream_header(generated: Path) -> None:
+    """Put the Stream copyright header on every generated Swift file.
+
+    The generator does not write it, and Stream Chat's generated client carries it, so a
+    regeneration would otherwise drop the header the committed files have.
+    """
+    for path in generated.rglob("*.swift"):
+        if not path.is_file():
+            continue
+        text = path.read_text()
+        head = "\n".join(text.splitlines()[:6])
+        if "Copyright © 2026 Stream.io Inc. All rights reserved." in head:
+            continue
+        path.write_text(STREAM_HEADER + text.lstrip("\n"))
+
+
 def main(argv: list[str]) -> int:
     if not SPEC.exists():
         print(f"no spec at {SPEC}", file=sys.stderr)
@@ -491,6 +513,7 @@ def main(argv: list[str]) -> int:
         shutil.move(str(generated), str(GENERATED / "Models" / generated.name))
     shutil.rmtree(work, ignore_errors=True)
     slim_generated(GENERATED)
+    add_stream_header(GENERATED)
     FINGERPRINT.write_text(
         json.dumps(fingerprint(text) | {"generator": generator_commit()}, indent=2)
         + "\n"

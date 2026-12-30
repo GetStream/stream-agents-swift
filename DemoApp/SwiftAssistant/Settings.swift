@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import SwiftUI
 
 /// How the agent answers: in Markdown, or with interactive UI in A2UI or OpenUI.

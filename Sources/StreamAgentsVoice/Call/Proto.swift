@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 
 /// The protobuf wire format, as much of it as the SFU's messages use: varints, 32-bit floats and

@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 
 // The messages a voice call exchanges with Stream's SFU, with the field numbers of
