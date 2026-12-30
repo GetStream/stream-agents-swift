@@ -42,6 +42,7 @@ public struct VoiceWave: View {
         expressivity: Double = 1,
         audioLevel: Double? = nil
     ) {
+        registerLinkedVoiceCall()
         self.state = AIVoiceAgentState(state)
         self.colors = colors
         self.expressivity = expressivity

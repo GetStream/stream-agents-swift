@@ -9,6 +9,12 @@ import Testing
 /// since a token let through asks Stream Video's coordinator for the call at once.
 @MainActor
 @Suite struct VoiceSessionTests {
+    init() {
+        VoiceCallBuilder.make = { type, id, coordinator in
+            VoiceCall(type: type, id: id, coordinator: coordinator)
+        }
+    }
+
     @Test func aJoinWhileOneIsUnderWayReturnsAtOnce() async throws {
         let gate = TokenGate()
         let voice = Self.voice(gate)

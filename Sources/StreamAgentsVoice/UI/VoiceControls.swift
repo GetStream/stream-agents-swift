@@ -26,6 +26,7 @@ public struct VoiceControls: View {
         onToggleMute: (@MainActor () -> Void)? = nil,
         onHangUp: (@MainActor () -> Void)? = nil
     ) {
+        registerLinkedVoiceCall()
         self.state = state
         self.onStart = onStart
         self.onToggleMute = onToggleMute

@@ -211,6 +211,22 @@ import Testing
         #expect(server.requests.count == 2)
     }
 
+    /// Rejoining or renewing the SFU's token may outlast the user who joined.
+    @Test func aCallIsNotJoinedAgainAsTheNextUser() async throws {
+        let server = try ChatServer()
+        let backend = try await Wire.backend(server)
+        let coordinator = CallCoordinator(backend: backend, url: backend.chatURL, userID: "jlahey")
+        backend.setUser(User(id: "somebody-else"), token: "their-token")
+
+        await #expect {
+            try await coordinator.join(type: "agent", id: "s1", location: "auto", migratingFrom: nil)
+        } throws: { error in
+            guard case AgentsError.configuration = error else { return false }
+            return true
+        }
+        #expect(server.requests.isEmpty)
+    }
+
     /// A token refused for somebody who signed out meanwhile is not renewed as the next user's:
     /// their call is not joined as them.
     @Test func anExpiredTokenIsNotRenewedForTheNextUser() async throws {

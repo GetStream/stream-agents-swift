@@ -1,9 +1,6 @@
-import AVFoundation
 import Combine
 import Foundation
-import StreamAgentsCore
 import StreamCore
-import StreamWebRTCAudioOnly
 
 /// A call with an agent as a screen of your own shows it: where the call is, how loud whoever is
 /// talking is, a caption of what is being said, the tools the agent calls, and a tool's question
@@ -35,7 +32,7 @@ public final class VoiceState: ObservableObject {
     /// What went wrong, for a person to read, or nil. A failure of the agent's speech
     /// recognition, model or voice shows here while the call stays up.
     @Published public private(set) var error: String?
-    /// How loud whoever is talking is, from 0 to 1, measured from every 10 ms of the call's audio:
+    /// How loud whoever is talking is, from 0 to 1, measured from the call's audio:
     /// the agent while it speaks, the person while they do, and nil otherwise.
     @Published public private(set) var audioLevel: Double?
 
@@ -47,7 +44,7 @@ public final class VoiceState: ObservableObject {
     /// Joining the call, which hands over the voice session it made once `leave` cancelled it:
     /// the agent may be on the call by then.
     private var starting: Task<VoiceSession?, Never>?
-    private var metering: CallListener?
+    private var metered: (any VoiceCallJoining)?
     private var ticking: Task<Void, Never>?
     private var leaving: Task<Void, Never>?
     private var following: Set<AnyCancellable> = []
@@ -322,12 +319,12 @@ public final class VoiceState: ObservableObject {
         }
     }
 
-    private func joined(_ call: VoiceCall?, on voice: VoiceSession) {
+    private func joined(_ call: (any VoiceCallSession)?, on voice: VoiceSession) {
         let wasJoined = isCallJoined
         isCallJoined = call != nil
         callStartedAt = call == nil ? nil : callStartedAt ?? Date()
         stopMetering()
-        if let call {
+        if let call = call as? any VoiceCallJoining {
             meter(call, on: voice)
         } else if wasJoined {
             // The call went without a hang-up here: the agent ended it, Stream would not have
@@ -371,16 +368,14 @@ public final class VoiceState: ObservableObject {
     /// Hears the call's audio, and thirty times a second works out the phase, the level and the
     /// caption from it and from the conversation. What was said before the call, in writing,
     /// is neither captioned nor waited on.
-    private func meter(_ call: VoiceCall, on voice: VoiceSession) {
-        let agentMeter = VoiceMeter(audible: 0.04)
-        let personMeter = VoiceMeter(audible: 0.02)
+    private func meter(_ call: any VoiceCallJoining, on voice: VoiceSession) {
         let earlier = Set(voice.session.turns.map(\.id))
-        let metering = CallListener(call, agent: agentMeter, person: personMeter)
-        self.metering = metering
+        metered = call
+        call.startMetering()
         ticking = Task { [weak self] in
             // Hearing the call holds it, so it stops with the ticks: once the call changes or
             // nobody holds this state any more.
-            defer { metering.stop() }
+            defer { call.stopMetering() }
             let start = ProcessInfo.processInfo.systemUptime
             var phases = VoicePhases(now: start)
             var captions = VoiceCaptionTracker()
@@ -389,12 +384,11 @@ public final class VoiceState: ObservableObject {
                 // Held only for the tick, so a state nobody holds any more is let go.
                 guard let self, voice.call === call else { return }
                 let now = ProcessInfo.processInfo.systemUptime
-                let agent = agentMeter.read()
-                let person = personMeter.read()
+                let (agent, person, speaking) = call.readMeter(now: now)
                 let conversation = voice.session.conversation
                 let turn = VoicePhases.liveTurn(in: conversation.turns, excluding: earlier)
                 let phase = phases.update(
-                    agentIsAudible: agent != nil, personSpeaking: call.isSpeaking,
+                    agentIsAudible: agent != nil, personSpeaking: speaking,
                     state: conversation.state, turn: turn, now: now)
                 let caption = captions.update(
                     turn: turn, agentIsAudible: agent != nil, agentIsAnswering: conversation.state.isAnswering, now: now,
@@ -426,9 +420,9 @@ public final class VoiceState: ObservableObject {
     }
 
     private func stopMetering() {
-        metering?.stop()
         ticking?.cancel()
-        metering = nil
+        metered?.stopMetering()
+        metered = nil
         ticking = nil
         audioLevel = nil
     }
@@ -574,153 +568,4 @@ struct VoiceCaptionTracker {
         }
         return said.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-}
-
-/// Meters a call while it is shown: this device's microphone through the call's tap, which reads
-/// each 10 ms after WebRTC's processing and leaves it as it was, and the agent's voice from its
-/// track, which can change when the call joins again.
-@MainActor
-private final class CallListener {
-    private let call: VoiceCall
-    private let agent: VoiceMeter
-    private let person: VoiceMeter
-    private var metered: RTCAudioTrack?
-    private var following: AnyCancellable?
-
-    init(_ call: VoiceCall, agent: VoiceMeter, person: VoiceMeter) {
-        self.call = call
-        self.agent = agent
-        self.person = person
-        call.microphoneTap = person.tap
-        // Published from the main actor, so it is handed over there.
-        following = call.$remoteAudio.sink { [weak self] track in
-            MainActor.assumeIsolated { self?.meter(track) }
-        }
-    }
-
-    private func meter(_ track: RTCAudioTrack?) {
-        guard track !== metered else { return }
-        metered?.remove(agent.renderer)
-        track?.add(agent.renderer)
-        metered = track
-    }
-
-    /// Stops metering. Stopping twice is harmless.
-    func stop() {
-        following?.cancel()
-        following = nil
-        meter(nil)
-        if call.microphoneTap === person.tap {
-            call.microphoneTap = nil
-        }
-    }
-}
-
-/// How loud one side of a call is, measured from its audio as it flows.
-///
-/// The call's own audio levels arrive a few times a second, too coarse to move with the words.
-/// This hears every 10 ms of audio instead. The agent is heard through `renderer`, added to its
-/// track; this device's microphone through `tap`, the call's microphone tap, which reads the
-/// audio after WebRTC's processing and passes it on unchanged. Both are called on WebRTC's audio
-/// threads, and read on the main actor.
-final class VoiceMeter: Sendable {
-    private struct Window {
-        var sumOfSquares: Float = 0
-        var samples = 0
-        var lastAudible: TimeInterval = -.infinity
-    }
-
-    /// How long a voice counts as talking after it was last heard, so the gaps between words read
-    /// as pauses rather than the end of what is being said.
-    private static let hold: TimeInterval = 0.6
-
-    let renderer: TrackRenderer
-    let tap: MicrophoneTap
-    private let window: AllocatedUnfairLock<Window>
-
-    /// - Parameter audible: The level, from 0 to 1, below which the voice counts as silent.
-    init(audible: Float) {
-        let window = AllocatedUnfairLock(Window())
-        let measure: @Sendable (Float, Int) -> Void = { sumOfSquares, samples in
-            guard samples > 0 else { return }
-            let level = Self.level(sumOfSquares: sumOfSquares, samples: samples)
-            let now = ProcessInfo.processInfo.systemUptime
-            window.withLock { window in
-                window.sumOfSquares += sumOfSquares
-                window.samples += samples
-                if level > audible {
-                    window.lastAudible = now
-                }
-            }
-        }
-        self.window = window
-        renderer = TrackRenderer(measure: measure)
-        tap = MicrophoneTap(measure: measure)
-    }
-
-    /// The voice's level since the last reading, from 0 to 1, or nil when it is not talking.
-    func read() -> Double? {
-        let now = ProcessInfo.processInfo.systemUptime
-        return window.withLock { window in
-            defer {
-                window.sumOfSquares = 0
-                window.samples = 0
-            }
-            guard now - window.lastAudible < Self.hold else { return nil }
-            guard window.samples > 0 else { return 0 }
-            return Double(Self.level(sumOfSquares: window.sumOfSquares, samples: window.samples))
-        }
-    }
-
-    /// RMS scaled so normal speech peaks near 1.
-    private static func level(sumOfSquares: Float, samples: Int) -> Float {
-        min(1, (sumOfSquares / Float(samples)).squareRoot() * 4.2)
-    }
-
-    /// The agent's audio, as its track plays.
-    final class TrackRenderer: NSObject, RTCAudioRenderer, Sendable {
-        private let measure: @Sendable (Float, Int) -> Void
-
-        fileprivate init(measure: @escaping @Sendable (Float, Int) -> Void) {
-            self.measure = measure
-        }
-
-        func render(pcmBuffer: AVAudioPCMBuffer) {
-            let frames = Int(pcmBuffer.frameLength)
-            if let channel = pcmBuffer.floatChannelData?[0] {
-                measure(sumOfSquares(frames) { channel[$0] }, frames)
-            } else if let channel = pcmBuffer.int16ChannelData?[0] {
-                measure(sumOfSquares(frames) { Float(channel[$0]) / 32768 }, frames)
-            }
-        }
-    }
-
-    /// This device's microphone, after WebRTC's processing. Its samples are WebRTC's, scaled to
-    /// 16-bit range, and pass through unchanged.
-    final class MicrophoneTap: NSObject, RTCAudioCustomProcessingDelegate, Sendable {
-        private let measure: @Sendable (Float, Int) -> Void
-
-        fileprivate init(measure: @escaping @Sendable (Float, Int) -> Void) {
-            self.measure = measure
-        }
-
-        func audioProcessingInitialize(sampleRate sampleRateHz: Int, channels: Int) {}
-
-        func audioProcessingProcess(audioBuffer: RTCAudioBuffer) {
-            let frames = Int(audioBuffer.frames)
-            let channel = audioBuffer.rawBuffer(forChannel: 0)
-            measure(sumOfSquares(frames) { channel[$0] / 32768 }, frames)
-        }
-
-        func audioProcessingRelease() {}
-    }
-}
-
-private func sumOfSquares(_ frames: Int, sample: (Int) -> Float) -> Float {
-    var sum: Float = 0
-    for index in 0..<frames {
-        let value = sample(index)
-        sum += value * value
-    }
-    return sum
 }

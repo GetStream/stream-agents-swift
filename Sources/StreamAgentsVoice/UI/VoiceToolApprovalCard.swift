@@ -22,6 +22,7 @@ public struct VoiceToolApprovalCard: View {
         approval: ToolApproval,
         onDecide: @escaping @MainActor @Sendable (_ allowed: Bool) -> Void
     ) {
+        registerLinkedVoiceCall()
         self.approval = approval
         self.onDecide = onDecide
     }

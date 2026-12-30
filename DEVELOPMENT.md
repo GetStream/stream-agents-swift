@@ -7,10 +7,10 @@ This repository holds the iOS SDK alone:
 
 | Path | What it is |
 | --- | --- |
-| `Package.swift`, `Sources/`, `Tests/` | The package: `StreamAgentsCore`, `StreamAgentsVoice`, `StreamAgentsUI` (with `StreamAgentsCMark`), `StreamAgentsA2UI`, `StreamAgentsOpenUI`, and one test target |
+| `Package.swift`, `Sources/`, `Tests/` | The package: `StreamAgentsCore`, `StreamAgentsVoice`, `StreamAgentsPiccolo`, `StreamAgentsUI` (with `StreamAgentsCMark`), `StreamAgentsA2UI`, `StreamAgentsOpenUI`, and one test target |
 | `StreamAgents.xcodeproj` | Every product as a framework built from `Sources/`, the tests and the demo app: the `StreamAgents` scheme builds and tests the frameworks, a scheme per product builds it alone, `SwiftAssistant` runs the app |
 | `DemoApp/` | The demo app, Juno, and the backend that configures its agent ([DemoApp/README.md](DemoApp/README.md)) |
-| `Integration/SPM/` | An app that takes every product from `Package.swift`, as apps do, so CI builds the manifest that ships |
+| `Integration/SPM/` | An app that takes the package's products from `Package.swift`, with the `Voice` trait on, as apps do, so CI builds the manifest that ships |
 | `Contract/` | The parts of the router the SDK is generated from and tested against, copied from GetStream/Agents |
 | `Scripts/` | `generate.py` (the client), `sync-contract.sh` (`Contract/`) |
 
@@ -118,10 +118,12 @@ xcodebuild test -project StreamAgents.xcodeproj -scheme StreamAgents -destinatio
 The project does not read `Package.swift`: as in stream-chat-swift, each product is a framework
 target over its folder in `Sources/` (a synchronized folder, so a new file needs no project
 change), `StreamAgentsCMark` is a static library, and the tests and the demo app link the
-frameworks. The SDK's targets define `Voice`, as SwiftPM does when the package's `Voice` trait
-is on, so `StreamAgentsVoice` and the tests build. It pins its own versions of Stream Core and
-Stream Video, in its `Package.resolved`, so a change to a dependency's version in
-`Package.swift` has to be made in the project too.
+frameworks. `StreamAgentsVoice` defines `Voice` and `StreamAgentsPiccolo` defines `Piccolo`, as
+SwiftPM does when those traits are on, so each product and the tests build. `VoiceSession`,
+`VoiceState` and the camera are in `StreamAgentsCore`. The voice views live in
+`Sources/StreamAgentsVoice/UI`; Piccolo compiles the same files through a link. The project pins its own versions of
+Stream Core, WebRTC and PiccoloRTC, in its `Package.resolved`, so a change to a dependency's
+version in `Package.swift` has to be made in the project too.
 `Integration/SPM/SwiftPackageManager.xcodeproj` builds the package as an app gets it, from
 `Package.swift` at the versions it allows, with the `Voice` trait on; CI builds it on every
 pull request:

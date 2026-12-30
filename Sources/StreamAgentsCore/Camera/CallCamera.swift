@@ -1,6 +1,5 @@
 import AVFoundation
 import CoreImage
-import StreamAgentsCore
 import UIKit
 
 /// This device's back camera, run beside a call so the agent can look through it.
@@ -12,7 +11,7 @@ import UIKit
 ///
 /// The camera takes no audio input, so it never touches the audio session WebRTC owns.
 @MainActor
-final class CallCamera {
+package final class CallCamera {
     let frames: CameraFrames
     /// The capture session, driven on a queue of its own.
     private let capture = Capture()
@@ -29,7 +28,7 @@ final class CallCamera {
 
     /// The session a preview shows: `AVCaptureVideoPreviewLayer` reads it on the main thread,
     /// which AVFoundation allows while the session runs on its own queue.
-    var previewSession: AVCaptureSession { capture.session }
+    package var previewSession: AVCaptureSession { capture.session }
 
     /// Starts the back camera, after whatever was asked of it before. Throws when the device has
     /// none, as the simulator does not, and leaves stopping to the caller, who knows whether a

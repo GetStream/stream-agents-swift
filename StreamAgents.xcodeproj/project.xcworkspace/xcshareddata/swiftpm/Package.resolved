@@ -1,6 +1,15 @@
 {
-  "originHash" : "7b8c307530a133f58394275b36e848a357acfc2f01c802810966478d78f08c99",
+  "originHash" : "f9e9938ce71b02025a8e8a36bf414053e4237e7b97289cfd2c2d0278a2fa68f6",
   "pins" : [
+    {
+      "identity" : "piccolo-rtc-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/GetStream/piccolo-rtc-swift.git",
+      "state" : {
+        "revision" : "d43fcd0ba45514af5d73570f73239198b76a6bf2",
+        "version" : "2.1.4"
+      }
+    },
     {
       "identity" : "stream-core-swift",
       "kind" : "remoteSourceControl",

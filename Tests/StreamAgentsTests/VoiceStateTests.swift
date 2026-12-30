@@ -8,6 +8,12 @@ import Testing
 /// does not flicker, and a caption revealed at the pace of the agent's voice.
 @MainActor
 @Suite struct VoiceStateTests {
+    init() {
+        VoiceCallBuilder.make = { type, id, coordinator in
+            VoiceCall(type: type, id: id, coordinator: coordinator)
+        }
+    }
+
     private static let at = Date(timeIntervalSince1970: 1)
 
     @Test func thePhaseIsWhoIsHeardAndThenWhatTheAgentIsDoing() {

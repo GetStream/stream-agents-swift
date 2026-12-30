@@ -89,13 +89,14 @@ iOS 15 or later (iOS only), Swift 6.1 and Xcode 26 or later.
 
 ## Modules
 
-Add only the products your app needs. An app that only chats never downloads, compiles or links WebRTC: it comes with the package's `Voice` trait, which only `StreamAgentsVoice` needs.
+Add only the products your app needs. An app that only chats downloads neither WebRTC nor PiccoloRTC.
 
 | Module | What it provides | Depends on |
 | --- | --- | --- |
-| `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
+| `StreamAgentsCore` | The client (`StreamAgents`), sessions (`AgentSession`), the conversation state (`AgentSessionState`), a voice session (`VoiceSession`, `VoiceState`), the camera, tools (`AgentTool`) and theming (`AIAppearance`). No UI. | `StreamCore` |
 | `StreamAgentsUI` | Drop-in SwiftUI chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in. Re-exports `StreamAgentsCore`. | `StreamAgentsCore` |
-| `StreamAgentsVoice` | Real-time voice on Stream Video calls, with an audio-only WebRTC, and the camera for an agent to look through: `VoiceSession`, `VoiceState`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
+| `StreamAgentsVoice` | Joins a Stream Video call over WebRTC, and the voice views: `VoiceCall`, `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. Needs the `Voice` trait. | `StreamAgentsCore`, `StreamWebRTCAudioOnly` |
+| `StreamAgentsPiccolo` | The same call and views, joining over PiccoloRTC. Needs the `Piccolo` trait. Independent of `StreamAgentsVoice`. | `StreamAgentsCore`, `PiccoloRTC` |
 | `StreamAgentsOpenUI` | Renders the interactive UI an agent writes in OpenUI (`OpenUIRenderer`). | `StreamAgentsUI` |
 | `StreamAgentsA2UI` | Renders the interactive UI an agent writes in A2UI (`A2UIRenderer`). | `StreamAgentsUI` |
 
@@ -122,11 +123,13 @@ targets: [
 ]
 ```
 
-WebRTC comes with the `Voice` trait, so you don't add it yourself. Without the trait, `StreamAgentsVoice` fails to build and says so. Neither needs a Stream SDK: `StreamAgentsCore` connects to Stream Chat itself, and `StreamAgentsVoice` joins Stream Video calls itself, audio only.
+WebRTC comes with the `Voice` trait, so you don't add it yourself. Neither product needs a Stream SDK: `StreamAgentsCore` connects to Stream Chat itself, and `StreamAgentsVoice` joins Stream Video calls itself, audio only.
+
+To join over PiccoloRTC instead, take the `StreamAgentsPiccolo` product with the `Piccolo` trait (`traits: ["Piccolo"]`) and import `StreamAgentsPiccolo`. The two products are independent: an app links one of them. A Piccolo call needs the audio session to itself. For the simulator, PiccoloRTC ships arm64 only.
 
 Add the `Info.plist` usage descriptions for what your app uses:
 
-- Voice calls: `NSMicrophoneUsageDescription`. iOS stops the app if it is missing when a call starts. Showing the agent the camera on a call: `NSCameraUsageDescription`.
+- Voice calls: `NSMicrophoneUsageDescription`. A call without it fails with `.configuration`. Showing the agent the camera on a call: `NSCameraUsageDescription`.
 - Dictation and the camera in the composer: `NSSpeechRecognitionUsageDescription`, `NSCameraUsageDescription`. Photos come from the system photo picker, which needs no permission.
 
 ## Quickstart

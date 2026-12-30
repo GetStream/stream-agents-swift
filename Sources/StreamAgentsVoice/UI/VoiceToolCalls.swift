@@ -18,6 +18,7 @@ public struct VoiceToolCalls: View {
     @Injected(\.aiAppearance.tokens.layout) private var layout
 
     public init(toolCalls: [ToolCall]) {
+        registerLinkedVoiceCall()
         self.toolCalls = toolCalls
     }
 

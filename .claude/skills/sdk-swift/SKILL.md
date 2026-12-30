@@ -1,6 +1,6 @@
 ---
 name: sdk-swift
-description: How to build and extend the Stream Agents Swift SDK in this repository. Read this before changing StreamAgentsCore, StreamAgentsVoice, StreamAgentsUI, StreamAgentsA2UI or StreamAgentsOpenUI, the demo app's use of them, or before adding a Swift client for a new endpoint.
+description: How to build and extend the Stream Agents Swift SDK in this repository. Read this before changing StreamAgentsCore, StreamAgentsVoice, StreamAgentsPiccolo, StreamAgentsUI, StreamAgentsA2UI or StreamAgentsOpenUI, the demo app's use of them, or before adding a Swift client for a new endpoint.
 ---
 
 # Swift SDK conventions
@@ -19,20 +19,21 @@ Assume Swift 6 language mode with complete strict concurrency, iOS 15, SPM only.
 One package, published from this repository, with these products:
 
 - `StreamAgentsCore` (`Sources/StreamAgentsCore`): the generated client, the socket, the conversation
-  state, `session.chat()` (the Stream Chat channel a text session is kept in) and
-  `AIAppearance`, the colors, fonts, icons and strings the views of ui and voice share. It
-  depends on StreamCore's `StreamCore` and `StreamCoreUI` only: never on `stream-chat-swift`,
-  which it reads the channel without (see [Stream Chat](#stream-chat)), Stream Video or
-  `StreamChatAI`. The module is not named after its
+  state, `session.chat()` (the Stream Chat channel a text session is kept in), `VoiceSession`,
+  `VoiceState`, the camera, and `AIAppearance`, the colors, fonts, icons and strings the views
+  of ui and voice share. It depends on StreamCore's `StreamCore` and `StreamCoreUI` only: never
+  on `stream-chat-swift`, which it reads the channel without (see [Stream Chat](#stream-chat)),
+  Stream Video, WebRTC, PiccoloRTC or `StreamChatAI`. The module is not named after its
   client, `StreamAgents`, so `StreamAgentsCore.Session` picks the SDK's type over an app's.
-- `StreamAgentsVoice` (`Sources/StreamAgentsVoice`): `VoiceSession` (joining the agent's call with
-  the SDK's own audio-only client, `VoiceCall`; see [Calls](#calls)), `agents.voice` and the
-  views that show a voice agent (`AIVoiceGlowView`, `AIVoiceWaveView`). It depends on
+  Joining a call still needs `StreamAgentsVoice` or `StreamAgentsPiccolo` linked: each exports
+  a register function that Core looks up when a call is made.
+- `StreamAgentsVoice` (`Sources/StreamAgentsVoice`): joins the agent's call over WebRTC with
+  the SDK's own audio-only client, `VoiceCall`; see [Calls](#calls). It depends on
   `StreamAgentsCore` and `StreamWebRTCAudioOnly`, the audio-only WebRTC `stream-video-swift-webrtc`
   releases beside its `StreamWebRTC` from 156.0.8 (GetStream/webrtc built with
   `stream_audio_only`: Opus only, no video, data channels, frame encryption or legacy stats;
   4.2 MB on a device rather than 13 MB),
-  never on `stream-video-swift` or `StreamAgentsUI`, so only an app that takes it compiles and
+  never on `stream-video-swift`, `StreamAgentsPiccolo` or `StreamAgentsUI`, so only an app that takes it compiles and
   links WebRTC. Nor does it download it: `StreamWebRTCAudioOnly` is voice's dependency only under the
   package's `Voice` trait, which is off by default, so SwiftPM and Xcode fetch nothing of it for
   an app that leaves it off (checked on 2026-12-17 with `swift package resolve`). Its classes
@@ -42,9 +43,19 @@ One package, published from this repository, with these products:
   only a device shows (the simulator finds it in the build folder). An app on a call
   turns the trait on (`traits: ["Voice"]`, or the Traits column of an Xcode project's package
   dependencies), as `Integration/SPM` does. `StreamAgents.xcodeproj` does not read the
-  manifest: its SDK targets define `Voice` themselves, so voice and the test target build there.
+  manifest: `StreamAgentsVoice` defines `Voice` itself, so voice and the test target build there.
   Without it, `VoiceTrait.swift`'s `#error` says what is missing beside
   `import StreamWebRTCAudioOnly` failing. CI resolves an app that takes every other product and fails if WebRTC is fetched.
+- `StreamAgentsPiccolo` (`Sources/StreamAgentsPiccolo`): the same voice session, joining over
+  PiccoloRTC. It depends on `StreamAgentsCore` and `PiccoloRTC`,
+  never on `StreamAgentsVoice` or WebRTC. `PiccoloRTC` is its dependency only under the
+  package's `Piccolo` trait, which is off by default and independent of `Voice`.
+  `StreamAgents.xcodeproj` defines `Piccolo` on this target. Without the trait,
+  `PiccoloTrait.swift`'s `#error` says what is missing. An app links one of the two products:
+  each names its call class `VoiceCall`.
+  The voice views live in `Sources/StreamAgentsVoice/UI`. Piccolo compiles the same files
+  through `Sources/StreamAgentsPiccolo/UI`, a link to that folder. The strings stay in core's
+  `Localizable.strings` and are read through `AIAppearance.localizationProvider`.
 - `StreamAgentsUI` (`Sources/StreamAgentsUI`, with the C Markdown parser in `StreamAgentsCMark`): the views, Stream Chat's AI components ported onto this
   SDK's own types; see [Views](#views). `StreamAgentsOpenUI` and `StreamAgentsA2UI` beside it
   draw a reply's generated UI, one product per format.
@@ -57,7 +68,7 @@ not see (`Backend.shared`, `AgentSession.backend`, `Backend.client`, `Reconnecti
 **The camera never goes over the call.** An agent with the `vision` skill looks by sending a
 `get_video_frames` tool call (`at_ms`, `limit`), which any watcher that does not declare its tools
 runs, and the router takes the answer's JPEG parts as video (`SawVideo`). So the camera is
-AVFoundation's, on the device beside the call (`CallCamera`, voice's: the back lens, an
+AVFoundation's, on the device beside the call (`CallCamera`, core's: the back lens, an
 `AVCaptureVideoDataOutput`, no audio input and `automaticallyConfiguresApplicationAudioSession`
 off, so WebRTC stays the audio session's one owner), turned upright by how the device is held, and
 sampled twice a second into core's `package` `CameraFrames`, the newest eight. A session answers
@@ -103,10 +114,11 @@ It does not read `Package.swift`, so a new target, resource, dependency or depen
 goes in both; `Integration/SPM/SwiftPackageManager.xcodeproj` takes every product from
 `Package.swift` as an app does, and CI builds it. The frameworks share the package's iOS 15
 floor and Swift 6, and `SWIFT_PACKAGE_NAME` so `package` declarations reach across them. The
-project links Stream Core and `StreamWebRTCAudioOnly` as packages, and Xcode builds a package that more
-than one of its targets needs as one dynamic framework (`PackageFrameworks/`); link
-`StreamCoreUI`, not `StreamCore`, into `StreamAgentsCore`, or core gets a static copy of
-Stream Core beside the dynamic one the other frameworks use. SwiftPM names the package after the
+project links Stream Core, `StreamWebRTCAudioOnly` and `PiccoloRTC` as packages, and Xcode builds a
+package that more than one of its targets needs as one dynamic framework (`PackageFrameworks/`);
+link `StreamCoreUI`, not `StreamCore`, into `StreamAgentsCore` and into every other target that
+imports Stream Core, or that target fails to link once Stream Core is dynamic. Core alone would
+otherwise get a static copy of Stream Core beside the dynamic one the other frameworks use. SwiftPM names the package after the
 repository's URL, so an app writes `.product(name: …, package: "stream-agents-swift")`, and
 the manifest's `name:` is the same.
 A release is a `X.Y.Z` tag of this repository: there is nothing to upload. Releases up to
@@ -627,7 +639,8 @@ an app writes. The view factories (`AIConversationViewFactory`, `AIComposerViewF
 one kind of protocol it keeps, so an app puts views of its own in their slots. Reading the
 channel lives in core's `MessageFeed`, over core's own `ChatChannel`, and is tested there.
 The demo app (`DemoApp`, the `SwiftAssistant` target) uses it, and its voice mode uses
-`StreamAgentsVoice`'s views. What the router writes is what it renders:
+`StreamAgentsPiccolo`'s views. Settings still chooses WebRTC or Piccolo for the next call;
+the demo links both products and registers the one chosen. What the router writes is what it renders:
 
 - A text session's reply is a message marked `ai_generated`, with `generating` true until done:
   `StreamingMessageView(content:isGenerating:)`.
@@ -735,12 +748,12 @@ Three layers, in order of how much they cost to run:
    (`ChatFixtures.swift`).
 
 One test target, `StreamAgentsTests`, covers every product: the voice tests stand on the fake
-router and fixtures the core tests define, and `@testable import StreamAgentsVoice` beside
-`StreamAgentsCore`. Build the `StreamAgentsCore` scheme alone to check that core still compiles
-without WebRTC, and the `StreamAgentsUI` and `StreamAgentsVoice` schemes alone to check
-that neither needs the other; the shared test target would hide a stray import. Build each on
-clean DerivedData: a module another scheme left in the build products imports without error.
-The project shares a scheme for each product.
+router and fixtures the core tests define, and `@testable import StreamAgentsCore` beside
+`StreamAgentsVoice` or `StreamAgentsPiccolo`. Build the `StreamAgentsCore` scheme alone to check that core still compiles
+without WebRTC, and the `StreamAgentsUI`, `StreamAgentsVoice` and `StreamAgentsPiccolo` schemes
+alone to check that none of them needs another; the shared test target would hide a stray import.
+Build each on clean DerivedData: a module another scheme left in the build products imports
+without error. The project shares a scheme for each product.
 
 The package is iOS only, so the tests run on a simulator, from the root of the repository,
 through the project's `StreamAgents` scheme:
@@ -772,8 +785,8 @@ forwarding; it is machine-produced.
 ## Calls
 
 `VoiceCall` is a Stream Video participant that only speaks and listens, after the Rust SDK
-(`stream-video-rust`, `src/rtc`) and JavaScript's `StreamSfuClient`. Everything is in
-`Sources/StreamAgentsVoice/Call`:
+(`stream-video-rust`, `src/rtc`) and JavaScript's `StreamSfuClient`. The coordinator is in
+`Sources/StreamAgentsCore/Call`. WebRTC's join is in `Sources/StreamAgentsVoice/Call`:
 
 - `CallCoordinator`: `POST video.stream-io-api.com/video/call/{type}/{id}/join` with the user's
   token (`Authorization`, `stream-auth-type: jwt`), `create: true` and the location the CDN
@@ -861,10 +874,13 @@ Reject it if it:
 - wraps `CancellationError`, or reports an HTTP status as a transport failure;
 - hand-edits generated code, or adds a client method for an `x-server-side-only` operation;
 - adds a view to core, or a second package beside it;
-- imports `StreamWebRTCAudioOnly` into `StreamAgentsCore` or `StreamAgentsUI` rather than
-  `StreamAgentsVoice`, or makes voice and the UI depend on each other;
+- imports `StreamWebRTCAudioOnly` into `StreamAgentsCore`, `StreamAgentsUI` or
+  `StreamAgentsPiccolo` rather than `StreamAgentsVoice`, or
+  imports `PiccoloRTC` outside `StreamAgentsPiccolo`, or makes Voice and Piccolo depend on
+  each other, or makes voice and the UI depend on each other;
 - makes any target depend on `StreamWebRTCAudioOnly` other than under the `Voice` trait, or on
-  `stream-video-swift` or SwiftProtobuf at all;
+  `PiccoloRTC` other than under the `Piccolo` trait, or on `stream-video-swift` or SwiftProtobuf
+  at all;
 - uses anything of WebRTC the audio-only build leaves out (video, data channels, frame
   encryption, legacy stats, the factory initializers with codec factories), or publishes the
   camera to the call;

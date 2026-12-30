@@ -2,9 +2,6 @@
 // Copyright © 2026 Stream.io Inc. All rights reserved.
 //
 
-#if canImport(AVFoundation)
-import AVFoundation
-#endif
 import StreamAgentsCore
 import StreamCore
 import SwiftUI
@@ -31,7 +28,7 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
     @ScaledMetric(relativeTo: .body) private var captionGrowth: CGFloat = VoiceCaptions.twoLines
 
     @State private var permissionError: String?
-    @State private var didAutoStart = false
+    @State private var startRequested: Bool
 
     @Injected(\.aiAppearance.tokens.colors) private var tokenColors
     @Injected(\.aiAppearance.tokens.fonts) private var tokenFonts
@@ -56,9 +53,11 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
         title: String? = nil,
         viewFactory: Factory = DefaultVoiceViewFactory.shared
     ) {
+        registerLinkedVoiceCall()
         self.state = state
         self.visual = visual
         self.autoStart = autoStart
+        _startRequested = State(initialValue: autoStart && !state.isActive)
         self.containerColor = containerColor
         self.indicatorColors = indicatorColors
         self.listeningColors = listeningColors
@@ -99,14 +98,24 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
                 options: .init(caption: state.caption, phase: state.phase, isMuted: state.isMuted)
             )
 
-            viewFactory.makeControls(options: .init(state: state, onStart: requestPermissionAndStart))
+            viewFactory.makeControls(options: .init(state: state, onStart: { startRequested = true }))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg.ignoresSafeArea())
-        .task {
-            if autoStart, !didAutoStart, !state.isActive {
-                didAutoStart = true
-                requestPermissionAndStart()
+        .task(id: startRequested) {
+            guard startRequested else { return }
+            defer { startRequested = false }
+            permissionError = nil
+            do {
+                let allowed = try await VoiceMicrophone.access()
+                guard !Task.isCancelled else { return }
+                if allowed {
+                    state.start()
+                } else {
+                    permissionError = MicrophoneNotAllowed().localizedDescription
+                }
+            } catch {
+                permissionError = error.localizedDescription
             }
         }
     }
@@ -140,37 +149,5 @@ public struct VoiceView<Factory: VoiceViewFactory>: View {
                 }
             }
         }
-    }
-
-    @MainActor
-    private func requestPermissionAndStart() {
-        permissionError = nil
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        switch session.recordPermission {
-        case .granted:
-            state.start()
-        case .denied:
-            permissionError = "Microphone permission is required to talk to the agent. Enable it in Settings."
-        case .undetermined:
-            Task { @MainActor in
-                let granted = await withCheckedContinuation { continuation in
-                    session.requestRecordPermission { allowed in
-                        continuation.resume(returning: allowed)
-                    }
-                }
-                if granted {
-                    permissionError = nil
-                    state.start()
-                } else {
-                    permissionError = "Microphone permission is required to talk to the agent."
-                }
-            }
-        @unknown default:
-            state.start()
-        }
-        #else
-        state.start()
-        #endif
     }
 }

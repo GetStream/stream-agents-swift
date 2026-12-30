@@ -24,6 +24,7 @@ struct VoiceTopBar: View {
     ///   - phase: Where the call is, such as `VoiceState.phase`.
     ///   - callStartedAt: When the call was joined, such as `VoiceState.callStartedAt`.
     init(title: String? = nil, phase: CallConnectionState, callStartedAt: Date?) {
+        registerLinkedVoiceCall()
         self.title = title
         self.phase = phase
         self.callStartedAt = callStartedAt

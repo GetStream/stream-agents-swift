@@ -13,24 +13,26 @@ let package = Package(
     platforms: [.iOS(.v15)],
     // Products of one package. `StreamAgentsCore` is every app's: the conversation comes off the
     // session socket, a text session's channel is read from Stream Chat over a connection of its
-    // own as the user `setUser` named, and `AIAppearance` styles the views of the others. `StreamAgentsVoice` is for an app that
-    // talks to an agent too: `VoiceSession` joins the agent's call with a client of its own over
-    // StreamWebRTCAudioOnly, so only an app that takes it links WebRTC, and the views that
-    // show a voice agent are there too.
+    // own as the user `setUser` named, `VoiceSession` holds a call, and `AIAppearance` styles
+    // the views of the others. `StreamAgentsVoice` joins that call over WebRTC.
+    // `StreamAgentsPiccolo` joins the same call over PiccoloRTC. The two products do not
+    // depend on each other. Each compiles the voice views: Voice from `Sources/StreamAgentsVoice/UI`,
+    // Piccolo from the same files through `Sources/StreamAgentsPiccolo/UI`.
     // `StreamAgentsUI` is the views, which show an `AgentSessionState`, and `StreamAgentsA2UI`
     // and `StreamAgentsOpenUI` show the UI an agent writes in those formats.
     products: [
         .library(name: "StreamAgentsCore", targets: ["StreamAgentsCore"]),
         .library(name: "StreamAgentsVoice", targets: ["StreamAgentsVoice"]),
+        .library(name: "StreamAgentsPiccolo", targets: ["StreamAgentsPiccolo"]),
         .library(name: "StreamAgentsUI", targets: ["StreamAgentsUI"]),
         .library(name: "StreamAgentsA2UI", targets: ["StreamAgentsA2UI"]),
         .library(name: "StreamAgentsOpenUI", targets: ["StreamAgentsOpenUI"]),
     ],
-    // `Voice` is off by default, so an app that only writes never fetches or links WebRTC.
-    // An app that takes `StreamAgentsVoice` turns it on: `traits: ["Voice"]` where it adds this
-    // package, or Voice in the Traits column of an Xcode project's package dependencies.
+    // Both are off by default, so an app that only writes fetches neither. Voice and Piccolo
+    // are independent: an app turns on the one it joins calls with.
     traits: [
         .trait(name: "Voice", description: "StreamAgentsVoice, and the audio-only WebRTC it joins calls with."),
+        .trait(name: "Piccolo", description: "StreamAgentsPiccolo, and the PiccoloRTC it joins calls with."),
     ],
     // StreamCore is what Chat and Video stand on: the generated client runs on its runtime, as
     // theirs does, and `User`, `RawJSON` and `UserToken` are its own. `AIAppearance` and the views
@@ -45,6 +47,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/GetStream/stream-core-swift.git", from: "0.18.0"),
         .package(url: "https://github.com/GetStream/stream-video-swift-webrtc.git", from: "156.0.8"),
+        .package(url: "https://github.com/GetStream/piccolo-rtc-swift.git", from: "2.1.4"),
     ],
     targets: [
         .target(
@@ -59,7 +62,18 @@ let package = Package(
             name: "StreamAgentsVoice",
             dependencies: [
                 "StreamAgentsCore",
+                .product(name: "StreamCore", package: "stream-core-swift"),
+                .product(name: "StreamCoreUI", package: "stream-core-swift"),
                 .product(name: "StreamWebRTCAudioOnly", package: "stream-video-swift-webrtc", condition: .when(traits: ["Voice"])),
+            ]
+        ),
+        .target(
+            name: "StreamAgentsPiccolo",
+            dependencies: [
+                "StreamAgentsCore",
+                .product(name: "StreamCore", package: "stream-core-swift"),
+                .product(name: "StreamCoreUI", package: "stream-core-swift"),
+                .product(name: "PiccoloRTC", package: "piccolo-rtc-swift", condition: .when(traits: ["Piccolo"])),
             ]
         ),
         .target(
@@ -82,11 +96,14 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         // One test target for every module: the voice and UI tests stand on the fake router and
-        // fixtures the core tests define. It needs Voice on. StreamAgents.xcodeproj builds and runs
+        // fixtures the core tests define. StreamAgents.xcodeproj builds and runs
         // it from Sources/ and Tests/ without this manifest.
         .testTarget(
             name: "StreamAgentsTests",
-            dependencies: ["StreamAgentsCore", "StreamAgentsVoice", "StreamAgentsUI", "StreamAgentsA2UI", "StreamAgentsOpenUI"]
+            dependencies: [
+                "StreamAgentsCore", "StreamAgentsVoice", "StreamAgentsPiccolo",
+                "StreamAgentsUI", "StreamAgentsA2UI", "StreamAgentsOpenUI",
+            ]
         ),
     ]
 )

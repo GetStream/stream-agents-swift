@@ -1,13 +1,14 @@
 import Combine
 import Foundation
-import StreamAgentsCore
 
 private let kind = "video"
 
 extension StreamAgents {
     /// Puts an agent on a new session's own call, `agent:<session id>`, and follows it, which is
     /// `VoiceSession.start`. `join()` puts this device on the same call.
-    public func voice(agent: String? = nil, tools: [AgentTool] = []) async throws -> VoiceSession {
+    public func voice(
+        agent: String? = nil, tools: [AgentTool] = []
+    ) async throws -> VoiceSession {
         try await VoiceSession.start(agents: self, agent: agent, tools: tools)
     }
 
@@ -40,9 +41,9 @@ public final class VoiceSession: ObservableObject {
 
     /// The Stream call this device is on, once it has joined. Nil again once it is left, or once
     /// it ended without being left here, as when the agent ended it.
-    @Published public private(set) var call: VoiceCall? {
+    @Published public private(set) var call: (any VoiceCallSession)? {
         didSet {
-            joined.withLock { $0 = call }
+            joined.withLock { $0 = joinedCall }
             // Whichever way the call went, the camera goes with it: nothing looks through a call
             // this device is no longer on.
             if call == nil, oldValue != nil {
@@ -51,8 +52,11 @@ public final class VoiceSession: ObservableObject {
         }
     }
 
-    /// `call`, held where `deinit`, which is not on the main actor, can read it.
-    private let joined = AllocatedUnfairLock<VoiceCall?>(nil)
+    /// The call as the session joins and meters it.
+    private var joinedCall: (any VoiceCallJoining)?
+
+    /// `joinedCall`, held where `deinit`, which is not on the main actor, can read it.
+    private let joined = AllocatedUnfairLock<(any VoiceCallJoining)?>(nil)
 
     /// Whether this device's microphone is off.
     @Published public private(set) var isMuted = false
@@ -68,7 +72,7 @@ public final class VoiceSession: ObservableObject {
 
     /// The back camera, and what it showed lately while it is on, made the first time it is
     /// turned on, so a call that never shows it makes no capture session.
-    var camera: CallCamera {
+    package var camera: CallCamera {
         if let made = madeCamera.withLock({ $0 }) {
             return made
         }
@@ -85,7 +89,7 @@ public final class VoiceSession: ObservableObject {
 
     /// The call `join()` is joining, until it is `call` or given up on, so a leave meanwhile
     /// stops it at once.
-    private var joining: VoiceCall?
+    private var joining: (any VoiceCallJoining)?
 
     /// Why joining or muting failed, or why the call ended, or nil. Set rather than thrown because
     /// joining happens in a `task`, where there is nobody to throw to. A call Stream refused is
@@ -128,7 +132,9 @@ public final class VoiceSession: ObservableObject {
     /// Starts an agent on a new session's own call, configured in full: its title, where a
     /// sign-in goes back to, whether it is incognito, what it remembers. `startVoice` and
     /// `watch` are always on, since the call and its transcript are what this is for.
-    public static func start(agents: StreamAgents, _ options: SessionOptions) async throws -> VoiceSession {
+    public static func start(
+        agents: StreamAgents, _ options: SessionOptions
+    ) async throws -> VoiceSession {
         var options = options
         options.startVoice = true
         options.watch = true
@@ -238,15 +244,6 @@ public final class VoiceSession: ObservableObject {
             }
             return false
         }
-        // The call from when it starts joining. Unless it became `call`, because joining failed,
-        // was cancelled or lost to a leave, it is left again rather than kept open with its
-        // microphone on and nobody to hang it up.
-        var joining: VoiceCall?
-        defer {
-            if let joining, joining !== call {
-                joining.hangUp()
-            }
-        }
         do {
             let backend = session.backend
             let calls = try await backend.shared(
@@ -254,19 +251,22 @@ public final class VoiceSession: ObservableObject {
             try backend.check("video", connectedAs: calls.userID, opening: "call")
             guard phase.isCurrent(generation) else { return false }
 
-            let call = calls.call(type: session.session.callType, id: session.session.callID, backend: backend)
+            let call = calls.call(
+                type: session.session.callType, id: session.session.callID, backend: backend)
             joining = call
-            self.joining = call
-            defer {
-                if self.joining === call { self.joining = nil }
-            }
+            defer { joining = nil }
             call.onEnd = { [weak self, weak call] failure in
                 guard let self, let call else { return }
                 self.ended(call, failure)
             }
+            call.onRemoteMute = { [weak self] in self?.isMuted = true }
             try await call.join()
-            try Task.checkCancellation()
-            guard phase.joined(generation) else { return false }
+            guard !Task.isCancelled, phase.joined(generation) else {
+                await call.leave()
+                _ = phase.failed(generation)
+                return false
+            }
+            joinedCall = call
             self.call = call
             failure = nil
             return true
@@ -282,7 +282,7 @@ public final class VoiceSession: ObservableObject {
     /// The microphone changes at once, and `isMuted` with it, so the two never disagree. The SFU
     /// is told too, at best: what it shows others of this device is not worth failing the call.
     public func setMuted(_ muted: Bool) async {
-        guard let call else { return }
+        guard let call = joinedCall else { return }
         isMuted = muted
         await call.setMuted(muted)
     }
@@ -356,13 +356,14 @@ public final class VoiceSession: ObservableObject {
 
     /// The call ended without being left here: the agent ended it, or Stream would not have this
     /// device back on it. It is over as a leave would end it, and `session` is left as it is.
-    private func ended(_ ended: VoiceCall, _ failure: AgentsError?) {
-        guard ended === call else { return }
+    private func ended(_ ended: any VoiceCallSession, _ failure: AgentsError?) {
+        guard ended === joinedCall else { return }
         phase.leave()
         // Why, before the call goes, so whoever follows `call` reads why it went.
         if let failure {
             self.failure = failure
         }
+        joinedCall = nil
         call = nil
         phase.left()
     }
@@ -370,7 +371,8 @@ public final class VoiceSession: ObservableObject {
     /// Leaves the call, then does to `session` what leaving one held as `held` does.
     private func leaveCall(_ held: Holding) async {
         phase.leave()
-        let left = call ?? joining
+        let left = joinedCall ?? joining
+        joinedCall = nil
         call = nil
         joining = nil
         await left?.leave()

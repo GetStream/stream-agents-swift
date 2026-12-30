@@ -46,6 +46,30 @@ enum ReplyFormat: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// How the next call joins: WebRTC, or PiccoloRTC.
+enum VoiceTransport: String {
+    case webrtc
+    case piccolo
+
+    /// Piccolo, so the demo's new calls take the pilot unless Settings says otherwise.
+    static let `default` = Self.piccolo
+
+    /// Registers the linked product this choice joins with. Both products export a register
+    /// function; Core keeps whichever was registered last.
+    func register() {
+        switch self {
+        case .webrtc: StreamAgentsVoiceRegister()
+        case .piccolo: StreamAgentsPiccoloRegister()
+        }
+    }
+}
+
+@_silgen_name("StreamAgentsVoiceRegister")
+func StreamAgentsVoiceRegister()
+
+@_silgen_name("StreamAgentsPiccoloRegister")
+func StreamAgentsPiccoloRegister()
+
 /// What the backend said instead of doing what it was asked.
 struct BackendError: LocalizedError {
     let said: String
@@ -60,10 +84,12 @@ struct BackendError: LocalizedError {
 struct SettingsScreen: View {
     /// Where whether this device's new conversations may have UI is kept.
     static let cardsKey = "cardsInNewConversations"
+    static let voiceTransportKey = "voiceSignaling"
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Brand.storageKey) private var brand = Brand.stream
     @AppStorage(SettingsScreen.cardsKey) private var cards = true
+    @AppStorage(SettingsScreen.voiceTransportKey) private var voiceTransport = VoiceTransport.default
     @State private var format: ReplyFormat?
     @State private var isChoosing = false
     @State private var failure: String?
@@ -73,7 +99,7 @@ struct SettingsScreen: View {
             Form {
                 Section {
                     if let format {
-                        Picker("Replies", selection: Binding(get: { format }, set: choose)) {
+                        Picker("Replies", selection: Binding(get: { format }, set: { choose($0) })) {
                             ForEach(ReplyFormat.allCases) { format in
                                 Text(format.title).tag(format)
                             }
@@ -106,6 +132,13 @@ struct SettingsScreen: View {
                     Off leaves the UI instructions the replies above chose out of this device's \
                     new conversations, so the agent is expected to answer in text.
                     """)
+                }
+                Section("New calls") {
+                    Picker("Voice", selection: $voiceTransport) {
+                        Text("WebRTC").tag(VoiceTransport.webrtc)
+                        Text("Piccolo").tag(VoiceTransport.piccolo)
+                    }
+                    .pickerStyle(.segmented)
                 }
                 Section {
                     ForEach(Brand.allCases) { choice in
