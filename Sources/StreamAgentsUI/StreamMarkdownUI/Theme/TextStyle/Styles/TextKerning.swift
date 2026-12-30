@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 
 /// A text style that sets the spacing, or kerning, between the characters of the text.

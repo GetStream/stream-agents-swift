@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import SwiftUI
 
 /// A type that provides a view that asynchronously loads and displays an image in a Markdown view.

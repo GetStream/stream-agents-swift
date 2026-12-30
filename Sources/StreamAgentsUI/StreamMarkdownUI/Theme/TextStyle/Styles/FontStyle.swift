@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 
 /// A text style that sets whether the font should be styled with a normal or italic face from its font family.

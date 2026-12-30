@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 /// Whether a voice session's camera is off, starting or on, which says what a change arriving
 /// while another waits may do.
 ///

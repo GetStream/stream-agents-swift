@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 import Foundation
 
 /// Frames and answers captured from Stream Chat's v2 API (`chat.stream-io-api.com`) on 2026-12-10,

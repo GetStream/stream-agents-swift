@@ -1,3 +1,7 @@
+//
+// Copyright © 2026 Stream.io Inc. All rights reserved.
+//
+
 /// Where a voice session is with its call: joining it, on it, leaving it, or done with it.
 ///
 /// Joining awaits Stream's SDK several times, and a leave or a second join can arrive at any of
