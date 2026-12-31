@@ -1577,7 +1577,7 @@
 			repositoryURL = "https://github.com/GetStream/piccolo-rtc-swift.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.2.0;
+				minimumVersion = 2.2.2;
 			};
 		};
 		A12AC91B46AD3933B5BBBEA2 /* XCRemoteSwiftPackageReference "stream-core-swift" */ = {
